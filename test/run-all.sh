@@ -18,7 +18,7 @@ log "Microservices — suites PHPUnit"
 for svc in auth-subscription-service catalog-boutique-service escrow-payment-service notification-chat-service troc-engine-service; do
   log "$svc"
   docker compose exec -T \
-    -e DB_DATABASE="${TEST_DB[$svc]}" -e DB_HOST=postgres -e DB_USERNAME=postgres \
+    -e DB_DATABASE="${TEST_DB[$svc]}" -e DB_HOST=postgres -e DB_PORT=5432 -e DB_USERNAME=postgres \
     -e DB_PASSWORD=djassa_dev -e CACHE_STORE=array \
     "$svc" ./vendor/bin/phpunit || echo "ÉCHEC: $svc"
 done
