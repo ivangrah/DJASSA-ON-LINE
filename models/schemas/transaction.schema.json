@@ -7,8 +7,8 @@
     "id": {"type": "string", "format": "uuid"},
     "type": {"enum": ["achat", "troc_mixte"]},
     "montant_fcfa": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"},
-    "statut": {"enum": ["initiated", "held", "released", "refunded", "failed"]},
-    "escrow_status": {"enum": ["initiated", "held", "released", "refunded", "failed"]},
+    "statut": {"enum": ["initiated", "held", "released", "refunded", "failed", "disputed"]},
+    "escrow_status": {"enum": ["initiated", "held", "released", "refunded", "failed", "disputed"]},
     "geniuspay_ref": {"type": ["string", "null"]},
     "pin_attempts": {"type": "integer", "minimum": 0, "maximum": 5},
     "pin_visible": {"const": false},
@@ -18,6 +18,8 @@
     "vendeur_id": {"type": "string", "format": "uuid"},
     "held_at": {"type": ["string", "null"], "format": "date-time"},
     "released_at": {"type": ["string", "null"], "format": "date-time"},
+    "disputed_at": {"type": ["string", "null"], "format": "date-time"},
+    "motif_litige": {"type": ["string", "null"]},
     "created_at": {"type": ["string", "null"], "format": "date-time"}
   }
 }

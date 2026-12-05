@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Publicite",
+  "description": "Publicité ou promo de la page d'accueil. L'API publique ne renvoie que la projection minimale (id, titre, sous_titre, image_url, cta_label, cta_url, type, ordre) ; actif, ordre de gestion et dates ne sortent que côté admin.",
+  "type": "object",
+  "required": [
+    "id",
+    "titre",
+    "type",
+    "ordre"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "titre": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 150
+    },
+    "sous_titre": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 255
+    },
+    "image_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 2048
+    },
+    "cta_label": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 50
+    },
+    "cta_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 2048
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "pub",
+        "promo"
+      ]
+    },
+    "actif": {
+      "type": "boolean",
+      "default": true
+    },
+    "ordre": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0
+    },
+    "date_debut": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "date_fin": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "created_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    }
+  }
+}

@@ -23,6 +23,7 @@
       "enum": [
         "particulier",
         "vendeur_pro",
+        "livreur",
         "admin"
       ]
     },
@@ -49,6 +50,13 @@
     },
     "has_active_pro_plan": {
       "type": "boolean"
+    },
+    "is_livreur": {
+      "type": "boolean"
+    },
+    "statut_livreur": {
+      "type": ["string", "null"],
+      "enum": ["pending", "approved", "rejected", "suspended", null]
     }
   },
   "additionalProperties": true

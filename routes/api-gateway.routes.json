@@ -37,30 +37,160 @@
       "note": "Choix initial uniquement ; n'accorde pas d'entitlement Pro"
     },
     {
-      "path": "/catalog/articles",
+      "path": "/auth/email/verify/send",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": false,
+      "note": "OTP e-mail public cote service (aucune session requise, reponse generique anti-enumeration)"
+    },
+    {
+      "path": "/auth/email/verify/check",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": false,
+      "note": "OTP e-mail public cote service (aucune session requise, code consomme atomiquement)"
+    },
+    {
+      "path": "/livreur/candidature",
+      "method": "GET",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "note": "Consultation de la propre candidature livreur ; role verifie en base (middleware livreur)"
+    },
+    {
+      "path": "/livreur/candidature",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "note": "Depot idempotent de candidature livreur (compte reste particulier jusqu'a approbation admin)"
+    },
+    {
+      "path": "/livreur/missions",
+      "method": "GET",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "note": "Missions du livreur connecte ; middleware livreur (candidature approuvee) cote service"
+    },
+    {
+      "path": "/livreur/missions/{id}",
+      "method": "GET",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "note": "Detail d'une mission livreur ; middleware livreur cote service"
+    },
+    {
+      "path": "/livreur/missions/{id}/accept",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "note": "Acceptation de mission ; machine d'etats cote service, aucun acces escrow direct"
+    },
+    {
+      "path": "/livreur/missions/{id}/refuse",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "note": "Refus de mission ; machine d'etats cote service"
+    },
+    {
+      "path": "/livreur/missions/{id}/start",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "note": "Demarrage de mission ; machine d'etats cote service"
+    },
+    {
+      "path": "/livreur/missions/{id}/echec",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "note": "Signalement d'echec de mission ; machine d'etats cote service"
+    },
+    {
+      "path": "/livreur/missions/{id}/reprise",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "note": "Reprise de mission apres echec ; machine d'etats cote service"
+    },
+    {
+      "path": "/admin/livreur/candidatures",
+      "method": "GET",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin"
+    },
+    {
+      "path": "/admin/livreur/candidatures/{id}",
+      "method": "GET",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin"
+    },
+    {
+      "path": "/admin/livreur/candidatures/{id}/approve",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin"
+    },
+    {
+      "path": "/admin/livreur/candidatures/{id}/reject",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin"
+    },
+    {
+      "path": "/admin/livreur/candidatures/{id}/suspend",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin"
+    },
+    {
+      "path": "/admin/livreur/candidatures/{id}/reactivate",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin"
+    },
+    {
+      "path": "/admin/livreur/candidatures/{id}/historique",
+      "method": "GET",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin"
+    },
+    {
+      "path": "/admin/livreur/missions",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin",
+      "note": "Creation/attribution de mission apres verification escrow signee cote service"
+    },
+    {
+      "path": "/products/mine",
       "method": "GET",
       "service": "catalog-boutique-service",
-      "auth": false
-    },
-    {
-      "path": "/catalog/articles",
-      "method": "POST",
-      "service": "catalog-boutique-service",
       "auth": true,
-      "role": "vendeur_pro"
+      "note": "Articles de l'utilisateur connecte ; filtre sur X-User-Id injecte par le gateway"
     },
     {
-      "path": "/catalog/boutiques",
-      "method": "POST",
-      "service": "catalog-boutique-service",
-      "auth": true,
-      "role": "vendeur_pro"
-    },
-    {
-      "path": "/catalog/boutiques/{slug}",
+      "path": "/souhaits/mine",
       "method": "GET",
       "service": "catalog-boutique-service",
-      "auth": false
+      "auth": true,
+      "note": "Souhaits de l'utilisateur connecte ; filtre sur X-User-Id injecte par le gateway"
+    },
+    {
+      "path": "/boutiques/me/dashboard",
+      "method": "GET",
+      "service": "catalog-boutique-service",
+      "auth": true,
+      "role": "vendeur_pro",
+      "note": "Boutique de l'utilisateur connecte ; filtre sur X-User-Id injecte par le gateway (auth_request requis)"
     },
     {
       "path": "/troc/offres",
@@ -76,11 +206,120 @@
       "auth": true
     },
     {
+      "path": "/escrow/transactions",
+      "method": "GET",
+      "service": "escrow-payment-service",
+      "auth": true
+    },
+    {
+      "path": "/escrow/transactions/{transaction}",
+      "method": "GET",
+      "service": "escrow-payment-service",
+      "auth": true
+    },
+    {
+      "path": "/escrow/transactions/{transaction}/receipt",
+      "method": "GET",
+      "service": "escrow-payment-service",
+      "auth": true
+    },
+    {
+      "path": "/escrow/transactions/{transaction}/verify-pin",
+      "method": "POST",
+      "service": "escrow-payment-service",
+      "auth": true,
+      "note": "Validation PIN remise (acheteur) ; tentatives limitees cote service, X-User-Id injecte par le gateway"
+    },
+    {
       "path": "/escrow/webhooks/geniuspay",
       "method": "POST",
       "service": "escrow-payment-service",
       "auth": false,
       "signed": "hmac-sha256"
+    },
+    {
+      "path": "/payments/geniuspay/init",
+      "method": "POST",
+      "service": "escrow-payment-service",
+      "auth": true,
+      "note": "Alias de transition (ancien monolithe) utilise par web/mobile ; meme controleur que /escrow/checkout"
+    },
+    {
+      "path": "/transactions",
+      "method": "GET",
+      "service": "escrow-payment-service",
+      "auth": true,
+      "note": "Alias de transition ; meme controleur que /escrow/transactions"
+    },
+    {
+      "path": "/transactions/{transaction}",
+      "method": "GET",
+      "service": "escrow-payment-service",
+      "auth": true,
+      "note": "Alias de transition ; meme controleur que /escrow/transactions/{transaction}"
+    },
+    {
+      "path": "/transactions/{transaction}/verify-pin",
+      "method": "POST",
+      "service": "escrow-payment-service",
+      "auth": true,
+      "note": "Alias de transition utilise par web/mobile ; meme controleur que /escrow/transactions/{transaction}/verify-pin"
+    },
+    {
+      "path": "/webhooks/geniuspay",
+      "method": "POST",
+      "service": "escrow-payment-service",
+      "auth": false,
+      "signed": "hmac-sha256",
+      "note": "Alias de transition utilise par web/mobile ; route vers internal/webhooks/geniuspay, jamais de JWT, HMAC verifie par le service"
+    },
+    {
+      "path": "/escrow/admin/transactions/{transaction}/refund",
+      "method": "POST",
+      "service": "escrow-payment-service",
+      "auth": true,
+      "role": "admin",
+      "note": "Remboursement total/partiel ; Idempotency-Key obligatoire"
+    },
+    {
+      "path": "/escrow/admin/transactions/{transaction}/payout",
+      "method": "POST",
+      "service": "escrow-payment-service",
+      "auth": true,
+      "role": "admin",
+      "note": "Reversement Mobile Money vendeur/livreur ; Idempotency-Key obligatoire"
+    },
+    {
+      "path": "/internal/escrow/transactions/{id}/refund",
+      "method": "POST",
+      "service": "escrow-payment-service",
+      "auth": false,
+      "signed": "hmac-sha256",
+      "note": "Réseau Docker privé (port 8081) + signature X-Djassa-Signature ; jamais exposé publiquement"
+    },
+    {
+      "path": "/internal/escrow/transactions/{id}/payout",
+      "method": "POST",
+      "service": "escrow-payment-service",
+      "auth": false,
+      "signed": "hmac-sha256",
+      "note": "Réseau Docker privé (port 8081) + signature X-Djassa-Signature ; jamais exposé publiquement"
+    },
+    {
+      "path": "/internal/escrow/transactions/{id}/remise-requise",
+      "method": "POST",
+      "service": "escrow-payment-service",
+      "auth": false,
+      "signed": "hmac-sha256",
+      "note": "Réseau Docker privé (port 8081) + signature X-Djassa-Signature ; jamais exposé publiquement"
+    },
+    {
+      "path": "/internal/escrow/transactions/{id}/remise-confirmee",
+      "method": "POST",
+      "service": "escrow-payment-service",
+      "auth": false,
+      "signed": "hmac-sha256",
+      "note": "Réseau Docker privé (port 8081) + signature X-Djassa-Signature ; jamais exposé publiquement"
     },
     {
       "path": "/messages/conversations",
@@ -105,6 +344,55 @@
       "method": "PATCH",
       "service": "notification-chat-service",
       "auth": true
+    },
+    {
+      "path": "/publicites",
+      "method": "GET",
+      "service": "catalog-boutique-service",
+      "auth": false,
+      "note": "Carrousel page d'accueil : uniquement les publicités actives et dans leur fenêtre de dates, projection minimale"
+    },
+    {
+      "path": "/admin/publicites",
+      "method": "GET",
+      "service": "catalog-boutique-service",
+      "auth": true,
+      "role": "admin"
+    },
+    {
+      "path": "/admin/publicites",
+      "method": "POST",
+      "service": "catalog-boutique-service",
+      "auth": true,
+      "role": "admin"
+    },
+    {
+      "path": "/admin/publicites/{id}",
+      "method": "GET",
+      "service": "catalog-boutique-service",
+      "auth": true,
+      "role": "admin"
+    },
+    {
+      "path": "/admin/publicites/{id}",
+      "method": "PUT",
+      "service": "catalog-boutique-service",
+      "auth": true,
+      "role": "admin"
+    },
+    {
+      "path": "/admin/publicites/{id}",
+      "method": "DELETE",
+      "service": "catalog-boutique-service",
+      "auth": true,
+      "role": "admin"
+    },
+    {
+      "path": "/admin/publicites/{id}/toggle",
+      "method": "POST",
+      "service": "catalog-boutique-service",
+      "auth": true,
+      "role": "admin"
     }
   ]
 }

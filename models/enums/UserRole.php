@@ -8,6 +8,7 @@ enum UserRole: string
 {
     case PARTICULIER = 'particulier';
     case VENDEUR_PRO = 'vendeur_pro';
+    case LIVREUR     = 'livreur';
     case ADMIN       = 'admin';
 
     public static function values(): array { return array_column(self::cases(), 'value'); }

@@ -19,7 +19,7 @@
       "properties": {
         "id": { "type": "string", "format": "uuid" },
         "nom": { "type": "string" },
-        "role": { "type": "string", "enum": ["particulier", "vendeur_pro", "admin"] },
+        "role": { "type": "string", "enum": ["particulier", "vendeur_pro", "livreur", "admin"] },
         "is_pro": { "type": "boolean" },
         "boutique": {
           "type": ["object", "null"],
