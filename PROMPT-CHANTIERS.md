@@ -24,7 +24,7 @@ Travaille UNIQUEMENT sur le chantier que j'indique. Donne d'abord un plan court 
 - Vérifie dans le navigateur : publication, achat avec PIN, troc, admin ; aucune erreur console.
 
 ## Chantier D — Vidéo promo (video/djassa-promo/)
-La V1 n'inclut pas la livraison intégrée : remplace les plans "livreur à moto" par la remise en main propre ou le retrait en boutique, et adapte voix off et sous-titres. Logo officiel en SVG uniquement (pas de texte généré par IA dans les images).
+V1.3 : la livraison encadrée est une extension officielle ; conserver la remise en main propre et le retrait en boutique, ajouter la livraison par un livreur vérifié (FR-54 à FR-58) ; voix off et sous-titres cohérents avec ce périmètre. Logo officiel en SVG uniquement (aucun texte généré par IA dans les images).
 
 ## Fin de chaque chantier
 Résumé de 10 lignes maximum : ce qui a changé, fichiers touchés, tests lancés avec leur résultat réel, décisions qui m'attendent.

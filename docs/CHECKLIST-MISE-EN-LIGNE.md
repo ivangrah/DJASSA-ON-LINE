@@ -49,6 +49,6 @@
 - [ ] Catégorie et communes de départ choisies ; 20 à 30 vendeurs recrutés avant l'ouverture.
 - [ ] Support défini (numéro WhatsApp ou e-mail, délai de réponse promis).
 - [ ] Modèle économique décidé (commission, abonnements Pro) et affiché.
-- [ ] Vidéo promo cohérente avec la V1 (pas de livraison intégrée), voix off et sous-titres à jour, logo officiel en SVG.
+- [ ] Vidéo promo cohérente avec la V1.3 (remise en main propre, retrait boutique et livraison encadrée), voix off et sous-titres à jour, logo officiel en SVG.
 - [ ] Page d'attente ou d'inscription en ligne avant la campagne.
 - [ ] Indicateurs suivis dès le premier jour : inscriptions, annonces publiées, offres de troc, paiements séquestrés, litiges.
