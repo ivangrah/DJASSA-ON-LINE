@@ -15,15 +15,25 @@ class PinValidationBruteForceTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function transaction(int $tentatives = 0): Transaction
+    /** Pepper de test : le pepper est obligatoire pour vérifier un PIN. */
+    private const PEPPER = 'pepper-de-test';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config()->set('services.security.pin_pepper', self::PEPPER);
+    }
+
+    private function transaction(int $tentatives = 0, ?string $pinHash = null): Transaction
     {
         return Transaction::create([
             'acheteur_id' => (string) Str::uuid(),
-            'vendeur_id' => $vendeur = (string) Str::uuid(),
+            'vendeur_id' => (string) Str::uuid(),
             'article_id' => (string) Str::uuid(),
             'montant' => 10000,
             'escrow_status' => Transaction::ESCROW_HELD,
-            'pin_hash' => Hash::make('1234'),
+            'pin_hash' => $pinHash ?? Hash::make('1234'.self::PEPPER),
             'pin_attempts' => $tentatives,
         ]);
     }
@@ -70,29 +80,33 @@ class PinValidationBruteForceTest extends TestCase
 
     public function test_pin_hache_avec_pepper_est_accepte(): void
     {
-        config()->set('services.security.pin_pepper', 'pepper-de-test');
-
-        $tx = Transaction::create([
-            'acheteur_id' => (string) Str::uuid(),
-            'vendeur_id' => (string) Str::uuid(),
-            'article_id' => (string) Str::uuid(),
-            'montant' => 10000,
-            'escrow_status' => Transaction::ESCROW_HELD,
-            'pin_hash' => Hash::make('1234'.'pepper-de-test'),
-        ]);
+        $tx = $this->transaction();
 
         $result = app(EscrowService::class)->verifierPin($tx, $tx->vendeur_id, '1234');
         $this->assertSame(Transaction::ESCROW_RELEASED, $result->escrow_status);
     }
 
-    public function test_pin_hache_sans_pepper_reste_accepte_en_retrocompatibilite(): void
+    public function test_pin_refuse_quand_le_pepper_est_vide_meme_si_le_hash_correspond_au_pin_sans_pepper(): void
     {
-        config()->set('services.security.pin_pepper', 'pepper-de-test');
+        config()->set('services.security.pin_pepper', '');
 
-        $tx = $this->transaction(); // Hash::make('1234') sans pepper
-        $result = app(EscrowService::class)->verifierPin($tx, $tx->vendeur_id, '1234');
+        // Hash volontairement calculé sans pepper : sans pepper configuré, il ne doit jamais être accepté.
+        $tx = $this->transaction(pinHash: Hash::make('1234'));
 
-        $this->assertSame(Transaction::ESCROW_RELEASED, $result->escrow_status);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Code PIN incorrect');
+
+        app(EscrowService::class)->verifierPin($tx, $tx->vendeur_id, '1234');
+    }
+
+    public function test_pin_hache_sans_pepper_est_refuse_quand_un_pepper_est_configure(): void
+    {
+        $tx = $this->transaction(pinHash: Hash::make('1234'));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Code PIN incorrect');
+
+        app(EscrowService::class)->verifierPin($tx, $tx->vendeur_id, '1234');
     }
 
     public function test_limite_ip_bloque_apres_trop_d_echecs(): void

@@ -151,6 +151,33 @@ class BrevoNotificationService
         );
     }
 
+    /**
+     * Litige ouvert sur une transaction : informe chaque partie, sans jamais
+     * exposer le PIN, un solde ou une coordonnée de paiement.
+     */
+    public function litigeOuvertEmail(object $utilisateur, string $role, string $motif, float $montant): bool
+    {
+        $libelleRole = $role === 'vendeur' ? 'vendeur' : 'acheteur';
+        $libelleMotif = match ($motif) {
+            'remise_non_confirmee' => 'la remise n’a pas été confirmée dans le délai',
+            'pin_non_saisi' => 'le code PIN de remise n’a pas été saisi dans le délai',
+            default => 'le délai de confirmation est dépassé',
+        };
+
+        return $this->sendEmail(
+            $utilisateur->email,
+            $utilisateur->nom,
+            'Djassa Online — litige ouvert sur votre transaction',
+            ['ROLE' => $libelleRole, 'MOTIF' => $libelleMotif, 'MONTANT' => number_format($montant, 0, ',', ' ')],
+            $this->renderFallback('Litige ouvert', [
+                'Bonjour '.e($utilisateur->nom).',',
+                'En tant que <strong>'.e($libelleRole).'</strong>, vous êtes informé qu’un litige a été ouvert sur une transaction de <strong>'.number_format($montant, 0, ',', ' ').' FCFA</strong> : '.e($libelleMotif).'.',
+                '<p>Aucun fonds n’a été versé automatiquement. Un administrateur Djassa Online va examiner la situation et décider du versement ou du remboursement.</p>',
+                '<p>Merci de ne jamais communiquer votre code PIN à qui que ce soit.</p>',
+            ])
+        );
+    }
+
     public function boutiqueVerifieeSms(object $pro, string $boutiqueNom): bool
     {
         return $this->sendSms($pro->telephone ?? '', 'DJASSA ONLINE : Félicitations ! Votre boutique « '.$boutiqueNom.' » est vérifiée. Le badge Vendeur Vérifié est actif.');

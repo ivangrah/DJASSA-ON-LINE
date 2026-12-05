@@ -30,11 +30,17 @@ class InternalApiClient
             'Content-Type' => 'application/json',
             'X-Djassa-Signature' => $signature,
         ])->withBody($body, 'application/json')
-            ->timeout(10)
+            ->connectTimeout(3)
+            ->timeout(8)
             ->{$method}(rtrim($this->baseUrl, '/').$path);
 
         if ($response->failed()) {
-            throw new RuntimeException("Appel interne $method $path échoué ({$response->status()}).");
+            // Le code HTTP est conservé : 422 = refus métier net (ex. solde
+            // insuffisant), toute autre erreur = état inconnu à reprendre.
+            throw new RuntimeException(
+                (string) ($response->json('message') ?? "Appel interne $method $path échoué ({$response->status()})."),
+                $response->status(),
+            );
         }
 
         return $response->json() ?? [];
@@ -64,10 +70,43 @@ class InternalApiClient
         return $this->request('post', '/catalog/articles/'.$articleId.'/statut', ['statut' => $statut]);
     }
 
-    /** Auth : crédit du portefeuille vendeur. */
-    public function creditWallet(string $userId, float $montant): array
+    /**
+     * Auth : crédit wallet (libération ou compensation). Le montant part
+     * toujours en centimes entiers ; avec clé d'idempotence, auth écrit
+     * une seule écriture ledger même si la réponse se perd.
+     */
+    public function creditWallet(string $userId, float $montant, ?string $idempotencyKey = null, ?string $nature = null, ?string $transactionRef = null, ?string $sourceType = null, ?string $sourceId = null): array
     {
-        return $this->request('post', '/auth/users/'.$userId.'/wallet/credit', ['montant' => $montant]);
+        return $this->request('post', '/auth/users/'.$userId.'/wallet/credit', array_filter([
+            'montant_centimes' => $this->enCentimes($montant),
+            'idempotency_key' => $idempotencyKey,
+            'nature' => $nature,
+            'transaction_ref' => $transactionRef,
+            'source_type' => $sourceType,
+            'source_id' => $sourceId,
+        ], fn ($v) => $v !== null));
+    }
+
+    /**
+     * Auth : débit wallet atomique avant payout. Retourne l'écriture
+     * ledger (`ecriture_id`) ; lève RuntimeException code 422 si le solde
+     * est insuffisant (refus net, aucun payout ne doit suivre).
+     */
+    public function debitWallet(string $userId, float $montant, string $idempotencyKey, ?string $transactionRef = null, ?string $sourceType = null, ?string $sourceId = null): array
+    {
+        return $this->request('post', '/auth/users/'.$userId.'/wallet/debit', array_filter([
+            'montant_centimes' => $this->enCentimes($montant),
+            'idempotency_key' => $idempotencyKey,
+            'transaction_ref' => $transactionRef,
+            'source_type' => $sourceType,
+            'source_id' => $sourceId,
+        ], fn ($v) => $v !== null));
+    }
+
+    /** Convertit un montant FCFA en centimes entiers (frontière API interne). */
+    private function enCentimes(float $montant): int
+    {
+        return (int) round(round($montant, 2) * 100);
     }
 
     /** Troc : clôture d'une offre après troc mixte payé. */

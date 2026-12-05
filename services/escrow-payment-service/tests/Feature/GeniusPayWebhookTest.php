@@ -66,4 +66,22 @@ class GeniusPayWebhookTest extends TestCase
         $this->assertContains('escrow.held', array_column($this->events->events, 'event'));
         $this->assertStringNotContainsString('pin', json_encode($this->events->events));
     }
+
+    public function test_webhook_ne_convertit_jamais_le_montant_geniuspay_en_centimes_en_base(): void
+    {
+        $ref = 'DJASSA-ACHAT-'.(string) Str::uuid();
+        $transaction = Transaction::create([
+            'acheteur_id' => (string) Str::uuid(), 'vendeur_id' => (string) Str::uuid(),
+            'article_id' => (string) Str::uuid(), 'montant' => 5000,
+            'geniuspay_ref' => $ref, 'escrow_status' => Transaction::ESCROW_INITIATED,
+        ]);
+
+        // GeniusPay notifie 500 000 centimes : la transaction locale reste en FCFA.
+        $this->callWebhook(json_encode([
+            'event_id' => 'evt-3', 'reference' => $ref, 'status' => 'success',
+            'amount' => 500000, 'currency' => 'XOF',
+        ]))->assertStatus(200);
+
+        $this->assertSame('5000.00', $transaction->fresh()->montant);
+    }
 }

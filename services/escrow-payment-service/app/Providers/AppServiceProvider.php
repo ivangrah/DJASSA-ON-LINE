@@ -7,6 +7,7 @@ use App\Services\EscrowService;
 use App\Services\GeniusPayService;
 use App\Services\InternalApiClient;
 use App\Services\RedisStreamPublisher;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
 
@@ -37,16 +38,51 @@ class AppServiceProvider extends ServiceProvider
     {
         \Illuminate\Database\Eloquent\Model::preventLazyLoading(! app()->isProduction());
 
-        // B5 : échec immédiat en production si la configuration GeniusPay est incomplète.
-        if (config('app.env') === 'production' && (
+        $this->verifierSecretsObligatoires();
+    }
+
+    /**
+     * B5 : en production, un secret absent ou trop court bloque le démarrage.
+     * Hors production (local/testing), on avertit seulement pour les clés présentes
+     * mais courtes, afin de ne jamais casser les tests ni le développement local.
+     */
+    private function verifierSecretsObligatoires(): void
+    {
+        $production = config('app.env') === 'production';
+
+        // Clés GeniusPay historiquement obligatoires en production (B5).
+        if ($production && (
             empty(config('services.geniuspay.api_key')) ||
-            empty(config('services.geniuspay.api_secret')) ||
-            empty(config('services.geniuspay.webhook_secret')) ||
-            empty(config('services.internal.signing_key'))
+            empty(config('services.geniuspay.api_secret'))
         )) {
             throw new RuntimeException(
-                'escrow-payment-service : clés GeniusPay et DJASSA_INTERNAL_SIGNING_KEY obligatoires en production.'
+                'escrow-payment-service : clés GENIUSPAY_API_KEY et GENIUSPAY_API_SECRET obligatoires en production.'
             );
+        }
+
+        $secrets = [
+            'GENIUSPAY_WEBHOOK_SECRET' => (string) config('services.geniuspay.webhook_secret'),
+            'DJASSA_INTERNAL_SIGNING_KEY' => (string) config('services.internal.signing_key'),
+        ];
+
+        foreach ($secrets as $nom => $valeur) {
+            if (strlen($valeur) >= 32) {
+                continue;
+            }
+
+            if ($production) {
+                throw new RuntimeException(sprintf(
+                    'escrow-payment-service : %s est obligatoire en production et doit faire au moins 32 caractères.',
+                    $nom
+                ));
+            }
+
+            if ($valeur !== '') {
+                Log::warning(
+                    'escrow-payment-service : secret trop court hors production (32 caractères recommandés).',
+                    ['variable' => $nom]
+                );
+            }
         }
     }
 }

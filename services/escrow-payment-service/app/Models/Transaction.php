@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Modèle du domaine escrow — aucune relation Eloquent vers un autre domaine (D2). */
 class Transaction extends Model
@@ -14,7 +15,11 @@ class Transaction extends Model
         'acheteur_id', 'vendeur_id', 'article_id', 'offre_troc_id', 'boutique_id',
         'type', 'montant', 'frais_escrow', 'geniuspay_ref', 'escrow_status',
         'pin_hash', 'pin_attempts', 'held_at', 'released_at', 'refunded_at',
-        'idempotency_key',
+        'idempotency_key', 'prix_produit', 'montant_total', 'frais_operateur',
+        'operateur', 'commission', 'vendeur_pro', 'part_livraison_acheteur',
+        'part_livraison_vendeur', 'part_vendeur', 'part_livreur', 'livreur_id',
+        'commission_encaissee', 'rembourse', 'statut_remboursement',
+        'remise_requise', 'remise_confirmee_at', 'disputed_at', 'motif_litige',
     ];
 
     protected $hidden = ['pin_hash'];
@@ -23,8 +28,15 @@ class Transaction extends Model
     {
         return [
             'montant' => 'decimal:2', 'frais_escrow' => 'decimal:2',
+            'prix_produit' => 'decimal:2', 'montant_total' => 'decimal:2',
+            'frais_operateur' => 'decimal:2', 'commission' => 'decimal:2',
+            'part_livraison_acheteur' => 'decimal:2', 'part_livraison_vendeur' => 'decimal:2',
+            'part_vendeur' => 'decimal:2', 'part_livreur' => 'decimal:2',
+            'commission_encaissee' => 'decimal:2', 'rembourse' => 'decimal:2',
+            'vendeur_pro' => 'boolean', 'remise_requise' => 'boolean',
             'pin_attempts' => 'integer', 'held_at' => 'datetime',
             'released_at' => 'datetime', 'refunded_at' => 'datetime',
+            'remise_confirmee_at' => 'datetime', 'disputed_at' => 'datetime',
         ];
     }
 
@@ -37,4 +49,38 @@ class Transaction extends Model
     public const ESCROW_FAILED = 'failed';
     public const ESCROW_DISPUTED = 'disputed';
     public const PIN_MAX_TENTATIVES = 5;
+
+    public const REMBOURSEMENT_PARTIEL = 'partiel';
+    public const REMBOURSEMENT_TOTAL = 'total';
+    public const REMBOURSEMENT_TRESORERIE = 'tresorerie';
+
+    /**
+     * Transitions autorisées par la SPEC (§ 3). `released`, `refunded` et `failed`
+     * sont terminaux. Une transition hors de cette table est refusée par
+     * l'application ; la contrainte CHECK en base garantit les états valides.
+     */
+    public const TRANSITIONS = [
+        self::ESCROW_INITIATED => [self::ESCROW_HELD, self::ESCROW_FAILED],
+        self::ESCROW_HELD => [self::ESCROW_RELEASED, self::ESCROW_REFUNDED, self::ESCROW_DISPUTED],
+        self::ESCROW_DISPUTED => [self::ESCROW_RELEASED, self::ESCROW_REFUNDED],
+        self::ESCROW_RELEASED => [],
+        self::ESCROW_REFUNDED => [],
+        self::ESCROW_FAILED => [],
+    ];
+
+    /** Vrai si la transition `$cible` est autorisée depuis l'état courant. */
+    public function peutTransitionnerVers(string $cible): bool
+    {
+        return in_array($cible, self::TRANSITIONS[$this->escrow_status] ?? [], true);
+    }
+
+    public function remboursements(): HasMany
+    {
+        return $this->hasMany(Remboursement::class);
+    }
+
+    public function reversements(): HasMany
+    {
+        return $this->hasMany(Reversement::class);
+    }
 }

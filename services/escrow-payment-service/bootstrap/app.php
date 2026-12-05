@@ -1,5 +1,8 @@
 <?php
 
+use App\Console\Commands\ReconcilierEscrow;
+use App\Console\Commands\VerifierDelaisEscrow;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -20,4 +23,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(api: __DIR__.'/../routes/api.php', apiPrefix: '', health: '/up')
     ->withMiddleware(fn (Middleware $middleware) => $middleware->append(\App\Http\Middleware\MaintenanceMode::class))
     ->withExceptions(fn (Exceptions $exceptions) => null)
+    ->withCommands([ReconcilierEscrow::class, VerifierDelaisEscrow::class])
+    ->withSchedule(function (Schedule $schedule): void {
+        // Délais du séquestre : passage en litige (jamais de libération), toutes les heures.
+        // Pas de withoutOverlapping() : la commande est idempotente et verrouille
+        // chaque transaction ; cela évite d'exiger une table de verrous de cache.
+        $schedule->command('escrow:delais --appliquer')->hourly();
+    })
     ->create();

@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\Remboursement;
+use App\Models\Reversement;
 use App\Models\Transaction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use RuntimeException;
 
@@ -36,17 +39,17 @@ class EscrowService
     }
 
     /**
-     * Vérification avec pepper ; repli sur le hash historique sans pepper pour ne pas
-     * invalider les transactions déjà en séquestre lors du déploiement du pepper.
+     * Vérification avec pepper OBLIGATOIRE : sans pepper configuré, la vérification
+     * échoue toujours (aucun repli sur un hash sans pepper).
      */
     private function checkPin(string $pin, string $hash): bool
     {
         $pepper = (string) config('services.security.pin_pepper', '');
-        if ($pepper !== '' && Hash::check($pin.$pepper, $hash)) {
-            return true;
+        if ($pepper === '') {
+            return false;
         }
 
-        return Hash::check($pin, $hash);
+        return Hash::check($pin.$pepper, $hash);
     }
 
     /** Clé de limitation par IP : jamais l'IP en clair dans la clé de cache. */
@@ -90,6 +93,91 @@ class EscrowService
         return $pin;
     }
 
+    /**
+     * Marque la remise comme obligatoire avant toute libération (mission livreur
+     * attribuée). Idempotent : un second appel ne change rien.
+     */
+    public function marquerRemiseRequise(Transaction $transaction): Transaction
+    {
+        if ($transaction->remise_requise) {
+            return $transaction;
+        }
+
+        $transaction->update(['remise_requise' => true]);
+
+        return $transaction->refresh();
+    }
+
+    /**
+     * Enregistre la preuve de remise. Idempotent : une remise déjà confirmée
+     * n'est jamais réécrite ni republiée. Refusé si la transaction est annulée
+     * (échec de paiement) ou remboursée.
+     */
+    public function confirmerRemise(Transaction $transaction): Transaction
+    {
+        return DB::transaction(function () use ($transaction): Transaction {
+            /** @var Transaction $tx */
+            $tx = Transaction::query()->lockForUpdate()->findOrFail($transaction->id);
+
+            if (in_array($tx->escrow_status, [Transaction::ESCROW_REFUNDED, Transaction::ESCROW_FAILED], true)) {
+                throw new RuntimeException('Transaction annulée ou remboursée : la remise ne peut plus être confirmée.', 409);
+            }
+            if ($tx->remise_confirmee_at !== null) {
+                return $tx; // idempotent : aucun second événement
+            }
+
+            $tx->update(['remise_confirmee_at' => now()]);
+
+            $this->events->publish('escrow.delivery_confirmed', [
+                'transaction_id' => $tx->id,
+                'reference' => $tx->geniuspay_ref,
+                'livreur_id' => $tx->livreur_id,
+                'remise_confirmee_at' => $tx->remise_confirmee_at?->toIso8601String(),
+                'user_id' => $tx->vendeur_id,
+                'acheteur_id' => $tx->acheteur_id,
+                'vendeur_id' => $tx->vendeur_id,
+            ]);
+
+            return $tx->refresh();
+        });
+    }
+
+    /**
+     * held → disputed : ouvre un litige SANS jamais libérer de fonds.
+     *
+     * Idempotent : une transaction déjà en litige (ou terminale) n'est pas
+     * modifiée et la méthode retourne null. Le verrou de ligne empêche deux
+     * passages concurrents (cron + arbitrage) d'ouvrir deux fois le litige.
+     */
+    public function ouvrirLitige(Transaction $transaction, string $motif): ?Transaction
+    {
+        return DB::transaction(function () use ($transaction, $motif): ?Transaction {
+            /** @var ?Transaction $tx */
+            $tx = Transaction::query()->lockForUpdate()->find($transaction->id);
+            if ($tx === null || $tx->escrow_status !== Transaction::ESCROW_HELD || ! $tx->peutTransitionnerVers(Transaction::ESCROW_DISPUTED)) {
+                return null;
+            }
+
+            $tx->update([
+                'escrow_status' => Transaction::ESCROW_DISPUTED,
+                'disputed_at' => now(),
+                'motif_litige' => mb_substr($motif, 0, 160),
+            ]);
+
+            $this->events->publish('escrow.disputed', [
+                'transaction_id' => $tx->id,
+                'reference' => $tx->geniuspay_ref,
+                'motif' => $tx->motif_litige,
+                'montant' => (string) $tx->montant,
+                'user_id' => $tx->acheteur_id,
+                'acheteur_id' => $tx->acheteur_id,
+                'vendeur_id' => $tx->vendeur_id,
+            ]);
+
+            return $tx->refresh();
+        });
+    }
+
     /** Vérifie le PIN du vendeur et libère les fonds. $ip est optionnelle (appels internes signés). */
     public function verifierPin(Transaction $transaction, string $vendeurId, string $pin, ?string $ip = null): Transaction
     {
@@ -98,7 +186,7 @@ class EscrowService
             throw new RuntimeException('Trop de tentatives de PIN depuis cette adresse. Réessayez plus tard.', 429);
         }
 
-        return DB::transaction(function () use ($transaction, $vendeurId, $pin, $throttleKey): Transaction {
+        $resultat = DB::transaction(function () use ($transaction, $vendeurId, $pin, $throttleKey): array {
             /** @var Transaction $tx */
             $tx = Transaction::query()->lockForUpdate()->findOrFail($transaction->id);
 
@@ -106,10 +194,27 @@ class EscrowService
                 throw new RuntimeException('Seul le vendeur de la transaction peut valider le code PIN.');
             }
             if ($tx->escrow_status === Transaction::ESCROW_RELEASED) {
-                return $tx; // idempotent
+                // Idempotent : la libération est déjà committée, mais les
+                // crédits wallet sont rejoués hors transaction ci-dessous
+                // (clé unique par transaction/bénéficiaire/rôle côté auth :
+                // aucun double crédit si la première réponse s'est perdue).
+                [$partVendeurIdem, $partLivreurIdem] = $this->repartitionEffective($tx);
+                $creditsIdem = [];
+                if ($partVendeurIdem > 0) {
+                    $creditsIdem[] = ['user_id' => $tx->vendeur_id, 'montant' => $partVendeurIdem, 'role' => Reversement::ROLE_VENDEUR];
+                }
+                if ($tx->livreur_id !== null && $partLivreurIdem > 0) {
+                    $creditsIdem[] = ['user_id' => (string) $tx->livreur_id, 'montant' => $partLivreurIdem, 'role' => Reversement::ROLE_LIVREUR];
+                }
+
+                return ['transaction' => $tx, 'credits' => $creditsIdem];
             }
             if ($tx->escrow_status !== Transaction::ESCROW_HELD) {
                 throw new RuntimeException('Les fonds ne sont pas bloqués (statut : '.$tx->escrow_status.').');
+            }
+            // Aucun déblocage sans preuve de remise quand une mission livreur existe.
+            if ($tx->remise_requise && $tx->remise_confirmee_at === null) {
+                throw new RuntimeException('Remise non confirmée : la libération des fonds est impossible avant confirmation de la livraison.', 409);
             }
             if ($tx->pin_attempts >= Transaction::PIN_MAX_TENTATIVES) {
                 throw new RuntimeException('Code PIN bloqué après 5 tentatives erronées.', 423);
@@ -127,10 +232,29 @@ class EscrowService
                 throw new RuntimeException('GeniusPay n’a pas confirmé la libération des fonds.');
             }
 
-            $tx->update(['escrow_status' => Transaction::ESCROW_RELEASED, 'released_at' => now()]);
+            // Répartition figée à la création : les frais F ont déjà été payés par
+            // l'acheteur (T = N + F) et ne sont jamais déduits une seconde fois.
+            // Un remboursement partiel antérieur réduit d'abord la part du vendeur.
+            [$partVendeur, $partLivreur, $commission] = $this->repartitionEffective($tx);
 
-            // Effets cross-domaines : API interne signée + événements, jamais d'écriture directe.
-            $this->internal->creditWallet($tx->vendeur_id, (float) $tx->montant);
+            $tx->update([
+                'escrow_status' => Transaction::ESCROW_RELEASED,
+                'released_at' => now(),
+                'commission_encaissee' => $commission, // comptabilisée seulement à la libération
+            ]);
+
+            // Les crédits wallet partent APRÈS le commit (saga, aucun HTTP
+            // dans une transaction PG ouverte pour l'argent) : la liste est
+            // retournée par la transaction et rejouée à l'identique si la
+            // libération est déjà committée — auth déduplique par clé.
+            $credits = [];
+            if ($partVendeur > 0) {
+                $credits[] = ['user_id' => $tx->vendeur_id, 'montant' => $partVendeur, 'role' => Reversement::ROLE_VENDEUR];
+            }
+            if ($tx->livreur_id !== null && $partLivreur > 0) {
+                $credits[] = ['user_id' => (string) $tx->livreur_id, 'montant' => $partLivreur, 'role' => Reversement::ROLE_LIVREUR];
+            }
+
             if ($tx->article_id) {
                 $this->internal->setArticleStatut($tx->article_id, 'sold');
             }
@@ -141,6 +265,11 @@ class EscrowService
                 'transaction_id' => $tx->id,
                 'vendeur_id' => $tx->vendeur_id,
                 'montant' => (string) $tx->montant,
+                'montant_bloque' => (string) $tx->montant,
+                'part_vendeur' => (string) $partVendeur,
+                'part_livreur' => (string) $partLivreur,
+                'commission' => (string) $commission,
+                'rembourse' => (string) $tx->rembourse,
                 'article_id' => $tx->article_id,
                 'offre_troc_id' => $tx->offre_troc_id,
                 'user_id' => $tx->vendeur_id,
@@ -148,12 +277,666 @@ class EscrowService
                 'vendeur_id' => $tx->vendeur_id,
             ]);
 
-            return $tx->refresh();
+            return ['transaction' => $tx->refresh(), 'credits' => $credits];
+        });
+
+        // Hors transaction ouverte : crédit wallet idempotent par
+        // (transaction, bénéficiaire, rôle). Si cet appel échoue, la
+        // libération reste committée et un rejeu du PIN la complète —
+        // jamais un second crédit (ledger auth).
+        $tx = $resultat['transaction'];
+        foreach ($resultat['credits'] as $credit) {
+            $this->internal->creditWallet(
+                $credit['user_id'],
+                $credit['montant'],
+                'escrow-release:'.$tx->id.':'.$credit['role'],
+                'credit',
+                $tx->id,
+                'transaction',
+                $tx->id,
+            );
+        }
+
+        return $tx;
+    }
+
+    /**
+     * Part du vendeur : P − C − Lv. Figée à la création ; recalculée pour les
+     * anciennes lignes qui n'ont pas encore les champs financiers.
+     */
+    private function partVendeur(Transaction $tx): float
+    {
+        if ($tx->part_vendeur !== null) {
+            return max(0.0, (float) $tx->part_vendeur);
+        }
+
+        $prix = (float) ($tx->prix_produit ?? $tx->montant);
+
+        return max(0.0, $prix - (float) $tx->commission - (float) $tx->part_livraison_vendeur);
+    }
+
+    /** Part du livreur : L seulement si une mission livreur existe sur la transaction. */
+    private function partLivreur(Transaction $tx): float
+    {
+        if ($tx->livreur_id === null) {
+            return 0.0;
+        }
+        if ($tx->part_livreur !== null) {
+            return max(0.0, (float) $tx->part_livreur);
+        }
+
+        return max(0.0, (float) $tx->part_livraison_acheteur + (float) $tx->part_livraison_vendeur);
+    }
+
+    /**
+     * Répartition effective à la libération : une somme déjà remboursée à
+     * l'acheteur ne peut pas être versée en plus aux bénéficiaires.
+     * Le vendeur absorbe d'abord, puis le livreur, puis la commission, de sorte
+     * que N = versé vendeur + versé livreur + commission + remboursé.
+     *
+     * @return array{0: float, 1: float, 2: float} [vendeur, livreur, commission]
+     */
+    private function repartitionEffective(Transaction $tx): array
+    {
+        $vendeur = $this->partVendeur($tx);
+        $livreur = $this->partLivreur($tx);
+        $commission = max(0.0, (float) $tx->commission);
+        $aRembourser = max(0.0, (float) $tx->rembourse);
+
+        $pris = min($vendeur, $aRembourser);
+        $vendeur -= $pris;
+        $aRembourser -= $pris;
+
+        $pris = min($livreur, $aRembourser);
+        $livreur -= $pris;
+        $aRembourser -= $pris;
+
+        $commission -= min($commission, $aRembourser);
+
+        return [round($vendeur, 2), round($livreur, 2), round($commission, 2)];
+    }
+
+    /** Clé du verrou consultatif PostgreSQL sérialisant les mouvements de trésorerie. */
+    private const TRESORERIE_LOCK_KEY = 780000;
+
+    /**
+     * Rembourse l'acheteur depuis le séquestre (`held`/`disputed`) ou depuis la
+     * trésorerie plateforme après distribution (`released`).
+     *
+     * Règles :
+     *  - jamais plus que les fonds réellement disponibles ;
+     *  - depuis le séquestre : partiel sans changement d'état si la commande
+     *    continue, total → `refunded` ;
+     *  - après distribution : aucun solde négatif fictif, la trésorerie est
+     *    dérivée des commissions encaissées moins les remboursements engagés ;
+     *    insuffisante → refus (traitement manuel, jamais de dette inventée) ;
+     *  - les frais GeniusPay F ne sont jamais déduits : le séquestre ne
+     *    contient que N (T = N + F), aucune double déduction possible ;
+     *  - idempotence par clé : un rejeu ne rappelle jamais GeniusPay.
+     *
+     * @return array{statut: string, idempotent: bool, remboursement: array<string, mixed>, transaction: array<string, mixed>}
+     */
+    public function rembourser(
+        Transaction $transaction,
+        float $montant,
+        string $motif,
+        string $idempotencyKey,
+        ?string $acteurId = null,
+        ?string $imputabilite = null,
+    ): array {
+        $montant = round($montant, 2);
+
+        if ($idempotencyKey === '') {
+            throw new RuntimeException('Clé d’idempotence obligatoire pour un remboursement.');
+        }
+        if ($montant <= 0) {
+            throw new RuntimeException('Le montant remboursé doit être strictement positif.');
+        }
+        if ($imputabilite !== null && ! in_array($imputabilite, ['vendeur', 'acheteur'], true)) {
+            throw new RuntimeException('Imputabilité invalide (vendeur ou acheteur attendu).');
+        }
+
+        return DB::transaction(function () use ($transaction, $montant, $motif, $idempotencyKey, $acteurId, $imputabilite): array {
+            /** @var Transaction $tx */
+            $tx = Transaction::query()->lockForUpdate()->findOrFail($transaction->id);
+
+            // Rejeu de la même clé : même résultat, aucun second appel GeniusPay.
+            $existing = Remboursement::query()->where('idempotency_key', $idempotencyKey)->first();
+            if ($existing) {
+                if ($existing->transaction_id !== $tx->id) {
+                    throw new RuntimeException('Clé d’idempotence déjà utilisée pour une autre transaction.');
+                }
+
+                return [
+                    'statut' => $existing->statut,
+                    'idempotent' => true,
+                    'remboursement' => $existing->toArray(),
+                    'transaction' => $tx->refresh()->toArray(),
+                ];
+            }
+
+            if (in_array($tx->escrow_status, [Transaction::ESCROW_HELD, Transaction::ESCROW_DISPUTED], true)) {
+                $source = Remboursement::SOURCE_SEQUESTRE;
+                $disponible = max(0.0, round((float) $tx->montant - (float) $tx->rembourse, 2));
+            } elseif ($tx->escrow_status === Transaction::ESCROW_RELEASED) {
+                // Sérialise les remboursements trésorerie : jamais deux fois le même solde.
+                DB::select('SELECT pg_advisory_xact_lock(?)', [self::TRESORERIE_LOCK_KEY]);
+                $source = Remboursement::SOURCE_TRESORERIE;
+                $disponible = $this->tresorerieDisponible();
+            } else {
+                throw new RuntimeException('Aucun fonds remboursable pour une transaction au statut '.$tx->escrow_status.'.');
+            }
+
+            if ($montant > $disponible + 0.005) {
+                throw new RuntimeException(sprintf(
+                    'Remboursement refusé : %s FCFA demandés pour %s FCFA disponibles (%s).',
+                    $this->formater($montant), $this->formater($disponible), $source
+                ));
+            }
+
+            $total = $source === Remboursement::SOURCE_SEQUESTRE && abs($montant - $disponible) < 0.005;
+
+            $remboursement = Remboursement::create([
+                'transaction_id' => $tx->id,
+                'montant' => $montant,
+                'source' => $source,
+                'statut' => Remboursement::STATUT_DEMANDE,
+                'idempotency_key' => $idempotencyKey,
+                'motif' => mb_substr($motif, 0, 255),
+                'imputabilite' => $imputabilite,
+                'acteur_id' => $acteurId,
+            ]);
+
+            $resultat = $this->geniusPay->refund(
+                $tx->geniuspay_ref ?? ('LOCAL-'.$tx->id),
+                $montant,
+                $idempotencyKey,
+                $motif,
+            );
+
+            if ($resultat['statut'] === 'succeeded') {
+                $this->appliquerRemboursementReussi($tx, $remboursement, $resultat['reference']);
+            } else {
+                $remboursement->update([
+                    'statut' => $resultat['statut'] === 'failed' ? Remboursement::STATUT_ECHOUE : Remboursement::STATUT_INCONNU,
+                    'message' => $resultat['message'],
+                ]);
+            }
+
+            return [
+                'statut' => $remboursement->refresh()->statut,
+                'idempotent' => false,
+                'remboursement' => $remboursement->toArray(),
+                'transaction' => $tx->refresh()->toArray(),
+            ];
         });
     }
 
+    /**
+     * Applique la confirmation d'un remboursement réussi, que la réponse vienne
+     * de l'appel direct ou du webhook `payment.refunded` : même règle de
+     * comptage, jamais deux fois le même montant dans l'invariant.
+     */
+    private function appliquerRemboursementReussi(Transaction $tx, Remboursement $remboursement, ?string $referenceGeniusPay): void
+    {
+        $source = $remboursement->source;
+        $montant = round((float) $remboursement->montant, 2);
+
+        // Disponible AVANT ce remboursement : distingue un remboursement total
+        // d'un partiel sans dépendre du moment où la confirmation arrive.
+        $disponibleAvant = $source === Remboursement::SOURCE_SEQUESTRE
+            ? max(0.0, round((float) $tx->montant - (float) $tx->rembourse, 2))
+            : null;
+        $total = $disponibleAvant !== null && abs($montant - $disponibleAvant) < 0.005;
+
+        $remboursement->update(array_filter([
+            'statut' => Remboursement::STATUT_REUSSI,
+            'geniuspay_refund_ref' => $referenceGeniusPay,
+        ], fn ($valeur) => $valeur !== null));
+
+        $statut = match (true) {
+            $source === Remboursement::SOURCE_TRESORERIE => Transaction::REMBOURSEMENT_TRESORERIE,
+            $total => Transaction::REMBOURSEMENT_TOTAL,
+            default => Transaction::REMBOURSEMENT_PARTIEL,
+        };
+
+        $changements = ['statut_remboursement' => $statut];
+        if ($source === Remboursement::SOURCE_SEQUESTRE) {
+            // Seul l'argent du séquestre entre dans l'invariant.
+            $changements['rembourse'] = round((float) $tx->rembourse + $montant, 2);
+            // Jamais de retour en arrière : un état terminal (released, refunded,
+            // failed) n'est pas écrasé par une confirmation tardive.
+            if ($total && in_array($tx->escrow_status, [Transaction::ESCROW_HELD, Transaction::ESCROW_DISPUTED], true)) {
+                $changements['escrow_status'] = Transaction::ESCROW_REFUNDED;
+                $changements['refunded_at'] = now();
+            }
+        }
+        $tx->update($changements);
+
+        $this->events->publish('escrow.refunded', [
+            'transaction_id' => $tx->id,
+            'reference' => $tx->geniuspay_ref,
+            'montant' => (string) $montant,
+            'source' => $source,
+            'total' => $total,
+            'rembourse' => (string) $tx->rembourse,
+            'user_id' => $tx->acheteur_id,
+            'acheteur_id' => $tx->acheteur_id,
+            'vendeur_id' => $tx->vendeur_id,
+        ]);
+    }
+
+    /**
+     * Confirme un remboursement depuis le webhook `payment.refunded`.
+     *
+     * - un remboursement déjà réussi n'est jamais recompté (référence complétée) ;
+     * - un remboursement échoué est terminal et n'est jamais requalifié ;
+     * - un remboursement d'état inconnu (timeout de l'appel direct) est compté
+     *   ici une seule fois, avec la même règle que l'appel direct.
+     */
+    public function confirmerRemboursementParWebhook(Transaction $transaction, ?string $referenceGeniusPay = null): ?Remboursement
+    {
+        return DB::transaction(function () use ($transaction, $referenceGeniusPay): ?Remboursement {
+            /** @var Transaction $tx */
+            $tx = Transaction::query()->lockForUpdate()->findOrFail($transaction->id);
+
+            $remboursement = null;
+            if ($referenceGeniusPay !== null) {
+                $remboursement = Remboursement::query()
+                    ->where('geniuspay_refund_ref', $referenceGeniusPay)
+                    ->first();
+            }
+            if (! $remboursement) {
+                $remboursement = Remboursement::query()
+                    ->where('transaction_id', $tx->id)
+                    ->whereIn('statut', [Remboursement::STATUT_DEMANDE, Remboursement::STATUT_INCONNU])
+                    ->orderByDesc('created_at')
+                    ->first();
+            }
+            if (! $remboursement && $referenceGeniusPay !== null) {
+                // Référence arrivée après coup : compléter la trace déjà confirmée.
+                $remboursement = Remboursement::query()
+                    ->where('transaction_id', $tx->id)
+                    ->where('statut', Remboursement::STATUT_REUSSI)
+                    ->whereNull('geniuspay_refund_ref')
+                    ->orderByDesc('created_at')
+                    ->first();
+            }
+            if (! $remboursement || $remboursement->transaction_id !== $tx->id) {
+                Log::warning('[Remboursement] Webhook payment.refunded sans remboursement correspondant', [
+                    'transaction_id' => $tx->id,
+                ]);
+
+                return null;
+            }
+
+            /** @var Remboursement $remboursement */
+            $remboursement = Remboursement::query()->lockForUpdate()->findOrFail($remboursement->id);
+
+            if ($remboursement->statut === Remboursement::STATUT_REUSSI) {
+                if ($referenceGeniusPay !== null && $remboursement->geniuspay_refund_ref === null) {
+                    $remboursement->update(['geniuspay_refund_ref' => $referenceGeniusPay]);
+                }
+
+                return $remboursement->refresh();
+            }
+
+            if ($remboursement->statut === Remboursement::STATUT_ECHOUE) {
+                Log::warning('[Remboursement] Webhook payment.refunded ignoré : remboursement déjà échoué', [
+                    'remboursement_id' => $remboursement->id,
+                ]);
+
+                return null;
+            }
+
+            $this->appliquerRemboursementReussi($tx, $remboursement, $referenceGeniusPay);
+
+            return $remboursement->refresh();
+        });
+    }
+
+    /**
+     * Verse vendeur et/ou livreur après distribution (`released`) — saga
+     * wallet → payout (schéma gelé DBA, aucun HTTP dans une tx PG ouverte) :
+     *
+     *  1. transaction courte : le reversement `demande` est inséré et
+     *     COMMIT (clé d'idempotence unique = verrou d'intention) ;
+     *  2. débit wallet atomique côté auth (solde insuffisant → refus net,
+     *     aucun appel GeniusPay), hors transaction ;
+     *  3. appel GeniusPay avec la même clé d'idempotence, hors transaction ;
+     *  4. transaction courte : statut reussi/echoue/inconnu. Compensation
+     *     UNIQUEMENT sur échec confirmé (failed), jamais sur `inconnu`
+     *     (réconciliation seule) — crédit ledger unique côté auth.
+     *
+     * Un rejeu reprend la saga au stade marqué sur le reversement : jamais
+     * de second débit, jamais de second payout, jamais de double
+     * compensation. Le statut principal d'un échec compensé reste `echoue`
+     * (`wallet_compense_at` + `compensation_key` en portent la preuve).
+     *
+     * @param array<string, array{operateur: string, numero: string, titulaire?: string}> $recipients par rôle (vendeur, livreur)
+     * @return array{statut: string, idempotent: bool, reversements: array<int, array<string, mixed>>}
+     */
+    public function payerBeneficiaires(
+        Transaction $transaction,
+        array $recipients,
+        string $idempotencyKey,
+        ?string $acteurId = null,
+    ): array {
+        if ($idempotencyKey === '') {
+            throw new RuntimeException('Clé d’idempotence obligatoire pour un reversement.');
+        }
+
+        // Phase 0 (tx courte) : état, répartition, validation des
+        // coordonnées AVANT toute création — jamais un versement suivi d'un refus.
+        $phase0 = DB::transaction(function () use ($transaction, $recipients): array {
+            /** @var Transaction $tx */
+            $tx = Transaction::query()->lockForUpdate()->findOrFail($transaction->id);
+
+            if ($tx->escrow_status !== Transaction::ESCROW_RELEASED) {
+                throw new RuntimeException('Les fonds ne sont pas distribués (statut : '.$tx->escrow_status.').');
+            }
+
+            [$partVendeur, $partLivreur] = $this->repartitionEffective($tx);
+            $beneficiaires = [['role' => Reversement::ROLE_VENDEUR, 'id' => $tx->vendeur_id, 'montant' => $partVendeur]];
+            if ($tx->livreur_id !== null && $partLivreur > 0) {
+                $beneficiaires[] = ['role' => Reversement::ROLE_LIVREUR, 'id' => (string) $tx->livreur_id, 'montant' => $partLivreur];
+            }
+
+            if (array_sum(array_column($beneficiaires, 'montant')) <= 0) {
+                throw new RuntimeException('Aucun montant à reverser pour cette transaction.');
+            }
+
+            foreach ($beneficiaires as $b) {
+                if ($b['montant'] <= 0) {
+                    continue;
+                }
+                $recipient = $recipients[$b['role']] ?? null;
+                if (! is_array($recipient) || empty($recipient['operateur']) || empty($recipient['numero'])) {
+                    throw new RuntimeException('Coordonnées de reversement manquantes pour le bénéficiaire '.$b['role'].'.');
+                }
+            }
+
+            return ['transaction_id' => $tx->id, 'beneficiaires' => $beneficiaires];
+        });
+
+        $resultats = [];
+        $nouveaux = 0;
+
+        foreach ($phase0['beneficiaires'] as $b) {
+            if ($b['montant'] <= 0) {
+                continue;
+            }
+
+            $cle = $idempotencyKey.':'.$b['role'];
+            $recipient = $recipients[$b['role']];
+            $transactionId = (string) $phase0['transaction_id'];
+
+            // Étape 1 (tx courte) : intention `demande` committée. L'index
+            // partiel unique (transaction, rôle) + la clé unique rendent un
+            // second versement impossible ; un reversement actif est repris.
+            $phase1 = DB::transaction(function () use ($transactionId, $b, $cle, $recipient, $acteurId): array {
+                Transaction::query()->lockForUpdate()->findOrFail($transactionId);
+
+                $existant = Reversement::query()->where('idempotency_key', $cle)->first();
+                if ($existant) {
+                    return ['reversement' => $existant, 'cree' => false];
+                }
+
+                $actif = Reversement::query()
+                    ->where('transaction_id', $transactionId)
+                    ->where('role_beneficiaire', $b['role'])
+                    ->whereIn('statut', [Reversement::STATUT_DEMANDE, Reversement::STATUT_REUSSI, Reversement::STATUT_INCONNU])
+                    ->first();
+                if ($actif) {
+                    return ['reversement' => $actif, 'cree' => false];
+                }
+
+                $reversement = Reversement::create([
+                    'transaction_id' => $transactionId,
+                    'beneficiaire_id' => $b['id'],
+                    'role_beneficiaire' => $b['role'],
+                    'montant' => round($b['montant'], 2),
+                    'operateur' => $recipient['operateur'],
+                    'destination' => $this->masquerNumero((string) $recipient['numero']),
+                    'statut' => Reversement::STATUT_DEMANDE,
+                    'idempotency_key' => $cle,
+                    'compensation_key' => $cle.':compensation',
+                    'acteur_id' => $acteurId,
+                ]);
+
+                return ['reversement' => $reversement, 'cree' => true];
+            });
+
+            $reversement = $phase1['reversement'];
+            if ($phase1['cree']) {
+                $nouveaux++;
+            }
+
+            // Reprise d'une compensation interrompue (crash entre l'échec
+            // confirmé et la compensation) : idempotente côté auth.
+            if ($reversement->statut === Reversement::STATUT_ECHOUE) {
+                $this->compenserReversementEchoue($reversement);
+                $resultats[] = $reversement->refresh();
+                continue;
+            }
+            if ($reversement->statut !== Reversement::STATUT_DEMANDE) {
+                // reussi | inconnu : jamais de second payout.
+                $resultats[] = $reversement;
+                continue;
+            }
+
+            // Étape 2 (hors tx) : débit wallet atomique avant tout payout.
+            if ($reversement->wallet_debite_at === null) {
+                try {
+                    $debit = $this->internal->debitWallet(
+                        $b['id'],
+                        (float) $reversement->montant,
+                        $cle.':debit',
+                        $transactionId,
+                        'reversement',
+                        $reversement->id,
+                    );
+                } catch (RuntimeException $e) {
+                    if ($e->getCode() !== 422) {
+                        // Réponse inconnue : l'intention `demande` reste
+                        // committée, un rejeu reprendra le débit avec la
+                        // même clé (auth déduplique) — jamais de payout.
+                        throw $e;
+                    }
+                    // Solde insuffisant : refus propre, aucun appel payout.
+                    DB::transaction(function () use ($reversement, $e): void {
+                        /** @var Reversement $r */
+                        $r = Reversement::query()->lockForUpdate()->findOrFail($reversement->id);
+                        if ($r->statut === Reversement::STATUT_DEMANDE) {
+                            $r->update(['statut' => Reversement::STATUT_ECHOUE, 'message' => mb_substr($e->getMessage(), 0, 255)]);
+                        }
+                    });
+                    $reversement->refresh();
+                    $this->events->publish('escrow.payout', [
+                        'transaction_id' => $transactionId,
+                        'beneficiaire_id' => $b['id'],
+                        'role' => $b['role'],
+                        'montant' => (string) $reversement->montant,
+                        'statut' => $reversement->statut,
+                        'user_id' => $b['id'],
+                    ]);
+                    $resultats[] = $reversement;
+                    continue;
+                }
+
+                DB::transaction(function () use ($reversement, $debit): void {
+                    /** @var Reversement $r */
+                    $r = Reversement::query()->lockForUpdate()->findOrFail($reversement->id);
+                    if ($r->wallet_debite_at === null) {
+                        $r->update([
+                            'wallet_debite_at' => now(),
+                            'wallet_entry_ref' => $debit['ecriture_id'] ?? null,
+                        ]);
+                    }
+                });
+                $reversement->refresh();
+            }
+
+            // Étape 3 (hors tx) : appel GeniusPay, même clé d'idempotence.
+            $resultat = $this->geniusPay->payout(
+                (float) $reversement->montant,
+                $recipient,
+                'DJASSA-PAYOUT-'.strtoupper($b['role']).'-'.$transactionId,
+                $cle,
+            );
+
+            // Étape 4 (tx courte) : transition depuis `demande` uniquement —
+            // un webhook arrivé entre-temps garde la main.
+            $nouveauStatut = match ($resultat['statut']) {
+                'succeeded' => Reversement::STATUT_REUSSI,
+                'failed' => Reversement::STATUT_ECHOUE,
+                default => Reversement::STATUT_INCONNU,
+            };
+            $transitionne = DB::transaction(function () use ($reversement, $nouveauStatut, $resultat): bool {
+                /** @var Reversement $r */
+                $r = Reversement::query()->lockForUpdate()->findOrFail($reversement->id);
+                if ($r->statut !== Reversement::STATUT_DEMANDE) {
+                    return false;
+                }
+                $r->update(match ($nouveauStatut) {
+                    Reversement::STATUT_REUSSI => ['statut' => Reversement::STATUT_REUSSI, 'payout_ref' => $resultat['reference']],
+                    Reversement::STATUT_ECHOUE => ['statut' => Reversement::STATUT_ECHOUE, 'message' => $resultat['message']],
+                    default => ['statut' => Reversement::STATUT_INCONNU, 'message' => $resultat['message']],
+                });
+
+                return true;
+            });
+            $reversement->refresh();
+
+            // Compensation UNIQUEMENT sur échec confirmé (hors tx, une fois).
+            if ($transitionne && $nouveauStatut === Reversement::STATUT_ECHOUE) {
+                $this->compenserReversementEchoue($reversement);
+                $reversement->refresh();
+            }
+
+            $this->events->publish('escrow.payout', [
+                'transaction_id' => $transactionId,
+                'beneficiaire_id' => $b['id'],
+                'role' => $b['role'],
+                'montant' => (string) $reversement->montant,
+                'statut' => $reversement->statut,
+                'user_id' => $b['id'],
+            ]);
+
+            $resultats[] = $reversement;
+        }
+
+        $statuts = array_map(fn (Reversement $r) => $r->statut, $resultats);
+
+        return [
+            'statut' => $this->statutGlobal($statuts),
+            'idempotent' => $nouveaux === 0,
+            'reversements' => array_map(fn (Reversement $r) => $r->toArray(), $resultats),
+        ];
+    }
+
+    /**
+     * Compensation wallet d'un reversement en échec CONFIRMÉ : recrédite le
+     * bénéficiaire une seule fois (clé de compensation unique côté auth +
+     * `wallet_compense_at` daté ici). Sans débit préalable, déjà compensé,
+     * ou reversement legacy sans `compensation_key` : aucun effet.
+     *
+     * Appelée hors transaction PG (HTTP auth) par le payout comme par le
+     * webhook payout.failed, et rejouable sans risque : un crash entre le
+     * crédit auth et le marquage local est résorbé au rejeu (auth
+     * déduplique par `cle_compensation`).
+     */
+    public function compenserReversementEchoue(Reversement $reversement): void
+    {
+        $reversement->refresh();
+        if ($reversement->statut !== Reversement::STATUT_ECHOUE
+            || $reversement->wallet_debite_at === null
+            || $reversement->wallet_compense_at !== null
+            || $reversement->compensation_key === null) {
+            return;
+        }
+
+        $this->internal->creditWallet(
+            $reversement->beneficiaire_id,
+            (float) $reversement->montant,
+            $reversement->compensation_key,
+            'compensation',
+            (string) $reversement->transaction_id,
+            'reversement',
+            $reversement->id,
+        );
+
+        DB::transaction(function () use ($reversement): void {
+            /** @var Reversement $r */
+            $r = Reversement::query()->lockForUpdate()->findOrFail($reversement->id);
+            if ($r->wallet_compense_at === null) {
+                $r->update(['wallet_compense_at' => now()]);
+            }
+        });
+
+        $reversement->refresh();
+    }
+
+    /**
+     * Trésorerie plateforme disponible : commissions réellement encaissées
+     * moins les remboursements trésorerie engagés (demandés, réussis ou
+     * d'état inconnu). Jamais de solde négatif.
+     */
+    public function tresorerieDisponible(): float
+    {
+        $encaisse = (float) Transaction::query()
+            ->whereNotNull('commission_encaissee')
+            ->sum('commission_encaissee');
+
+        $engage = (float) Remboursement::query()
+            ->where('source', Remboursement::SOURCE_TRESORERIE)
+            ->whereIn('statut', [Remboursement::STATUT_DEMANDE, Remboursement::STATUT_REUSSI, Remboursement::STATUT_INCONNU])
+            ->sum('montant');
+
+        return max(0.0, round($encaisse - $engage, 2));
+    }
+
+    /** Statut agrégé d'un lot de mouvements : inconnu > échoué > partiel > réussi. */
+    private function statutGlobal(array $statuts): string
+    {
+        if ($statuts === []) {
+            return Remboursement::STATUT_ECHOUE;
+        }
+        if (in_array(Remboursement::STATUT_INCONNU, $statuts, true)) {
+            return Remboursement::STATUT_INCONNU;
+        }
+        if (in_array(Remboursement::STATUT_ECHOUE, $statuts, true)) {
+            return in_array(Remboursement::STATUT_REUSSI, $statuts, true) ? 'partiel' : Remboursement::STATUT_ECHOUE;
+        }
+
+        return Remboursement::STATUT_REUSSI;
+    }
+
+    /** Masque un numéro Mobile Money : seuls les 4 derniers chiffres restent lisibles. */
+    private function masquerNumero(string $numero): string
+    {
+        $chiffres = preg_replace('/\D/', '', $numero) ?? '';
+
+        return '****'.substr($chiffres, -4);
+    }
+
+    private function formater(float $montant): string
+    {
+        return number_format($montant, 2, ',', ' ');
+    }
+
+    /** initiated → failed uniquement : un événement tardif n'écrase jamais un état final. */
     public function marquerEchec(Transaction $transaction): Transaction
     {
+        if ($transaction->escrow_status !== Transaction::ESCROW_INITIATED) {
+            Log::warning('[Escrow] payment.failed ignoré : la transaction n’est plus en attente de paiement', [
+                'transaction_id' => $transaction->id,
+                'escrow_status' => $transaction->escrow_status,
+            ]);
+
+            return $transaction;
+        }
+
         $transaction->update(['escrow_status' => Transaction::ESCROW_FAILED]);
         $this->events->publish('payment.failed', [
             'transaction_id' => $transaction->id,

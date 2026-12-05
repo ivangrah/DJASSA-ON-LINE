@@ -2,17 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\MouvementsEscrow;
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
+use App\Rules\MobileMoneyIvoirien;
 use App\Services\GeniusPayService;
 use App\Models\WebhookLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use RuntimeException;
 
 /** Endpoints /internal/* — réseau Docker privé + header HMAC signé (D3). */
 class InternalController extends Controller
 {
+    use MouvementsEscrow;
     private function verifyInternalSignature(Request $request): void
     {
         $key = config('services.internal.signing_key');
@@ -102,10 +106,53 @@ class InternalController extends Controller
     public function release(Request $request, string $id, \App\Services\EscrowService $escrow): JsonResponse
     {
         $this->verifyInternalSignature($request);
+        // Un livreur ne déclenche jamais une libération, même via un appel interne.
+        abort_if($request->header('X-User-Role') === 'livreur', 403, 'Le livreur ne peut jamais déclencher une libération de fonds.');
+
         $body = $request->validate(['vendeur_id' => 'required|uuid', 'pin' => 'required|string|size:4']);
-        $tx = $escrow->verifierPin(Transaction::findOrFail($id), $body['vendeur_id'], $body['pin']);
+        $transaction = Transaction::findOrFail($id); // 404 avant toute traduction d'erreur métier
+        try {
+            $tx = $escrow->verifierPin($transaction, $body['vendeur_id'], $body['pin']);
+        } catch (RuntimeException $e) {
+            return response()->json(
+                ['message' => $e->getMessage()],
+                in_array($e->getCode(), [409, 423, 429], true) ? $e->getCode() : 422
+            );
+        }
 
         return response()->json(['released' => true, 'transaction' => $tx->toArray()]);
+    }
+
+    /** Marque la remise obligatoire avant libération (attribution d'une mission livreur). Idempotent. */
+    public function remiseRequise(Request $request, string $id, \App\Services\EscrowService $escrow): JsonResponse
+    {
+        $this->verifyInternalSignature($request);
+        $tx = $escrow->marquerRemiseRequise(Transaction::findOrFail($id));
+
+        return response()->json(['remise_requise' => true, 'transaction_id' => $tx->id]);
+    }
+
+    /** Enregistre la preuve de remise (mission livrée). Idempotent, 409 si annulée/remboursée. */
+    public function remiseConfirmee(Request $request, string $id, \App\Services\EscrowService $escrow): JsonResponse
+    {
+        $this->verifyInternalSignature($request);
+        $transaction = Transaction::findOrFail($id); // 404 avant toute traduction d'erreur métier
+
+        try {
+            $tx = $escrow->confirmerRemise($transaction);
+        } catch (RuntimeException $e) {
+            if ($e->getCode() !== 409) {
+                throw $e; // une erreur inattendue reste une erreur serveur, jamais un faux 409
+            }
+
+            return response()->json(['message' => $e->getMessage()], 409);
+        }
+
+        return response()->json([
+            'remise_confirmee' => true,
+            'transaction_id' => $tx->id,
+            'remise_confirmee_at' => $tx->remise_confirmee_at?->toIso8601String(),
+        ]);
     }
 
     public function logWebhook(Request $request): JsonResponse
@@ -120,5 +167,67 @@ class InternalController extends Controller
         }
 
         return response()->json(['logged' => ! $exists, 'idempotent' => $exists]);
+    }
+
+    /** Remboursement total/partiel déclenché par un service interne signé. */
+    public function refund(Request $request, string $id, \App\Services\EscrowService $escrow): JsonResponse
+    {
+        $this->verifyInternalSignature($request);
+
+        $key = (string) $request->header('Idempotency-Key', '');
+        abort_if($key === '', 422, 'En-tête Idempotency-Key obligatoire.');
+
+        $data = $request->validate([
+            'montant' => ['required', 'numeric', 'min:0.01'],
+            'motif' => ['required', 'string', 'max:255'],
+            'imputabilite' => ['nullable', Rule::in(['vendeur', 'acheteur'])],
+            'acteur_id' => ['nullable', 'uuid'],
+        ]);
+
+        try {
+            $resultat = $escrow->rembourser(
+                Transaction::findOrFail($id),
+                (float) $data['montant'],
+                $data['motif'],
+                $key,
+                $data['acteur_id'] ?? null,
+                $data['imputabilite'] ?? null,
+            );
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json($resultat, $this->statutHttp($resultat['statut']));
+    }
+
+    /** Reversement vendeur/livreur déclenché par un service interne signé après distribution. */
+    public function payout(Request $request, string $id, \App\Services\EscrowService $escrow): JsonResponse
+    {
+        $this->verifyInternalSignature($request);
+
+        $key = (string) $request->header('Idempotency-Key', '');
+        abort_if($key === '', 422, 'En-tête Idempotency-Key obligatoire.');
+
+        $data = $request->validate([
+            'beneficiaires' => ['required', 'array', 'min:1'],
+            'beneficiaires.*.role' => ['required', Rule::in(['vendeur', 'livreur']), 'distinct'],
+            'beneficiaires.*.operateur' => ['required', Rule::in(['wave', 'orange', 'mtn', 'moov'])],
+            'beneficiaires.*.numero' => ['required', 'string', new MobileMoneyIvoirien()],
+            'beneficiaires.*.titulaire' => ['nullable', 'string', 'max:120'],
+            'acteur_id' => ['nullable', 'uuid'],
+        ]);
+
+        try {
+            $resultat = $escrow->payerBeneficiaires(
+                Transaction::findOrFail($id),
+                $this->recipients($data['beneficiaires']),
+                $key,
+                $data['acteur_id'] ?? null,
+            );
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json($resultat, $this->statutHttp($resultat['statut']));
     }
 }

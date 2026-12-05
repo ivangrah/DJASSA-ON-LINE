@@ -25,6 +25,8 @@ class TransactionResource extends JsonResource
             'vendeur_id' => $this->vendeur_id,
             'held_at' => $this->held_at?->toIso8601String(),
             'released_at' => $this->released_at?->toIso8601String(),
+            'disputed_at' => $this->disputed_at?->toIso8601String(),
+            'motif_litige' => $this->motif_litige,
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }
