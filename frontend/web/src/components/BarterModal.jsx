@@ -123,12 +123,12 @@ export default function BarterModal({ open, onClose, targetArticle, onSuccess, i
       footer={
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-djassa-black/70">Votre offre</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-djassa-black/70">Votre offre</p>
             <p className="truncate font-spacegrotesk text-sm font-extrabold text-djassa-black">
               {formatFCFA(selectedTotal + soulteNum)}
               {difference >= 0
-                ? <span className="ml-2 text-[10px] font-bold text-emerald-600">(+{formatFCFA(difference)} au-dessus)</span>
-                : <span className="ml-2 text-[10px] font-bold text-amber-700">({formatFCFA(-difference)} en dessous)</span>}
+                ? <span className="ml-2 text-xs font-bold text-emerald-600">(+{formatFCFA(difference)} au-dessus)</span>
+                : <span className="ml-2 text-xs font-bold text-amber-700">({formatFCFA(-difference)} en dessous)</span>}
             </p>
           </div>
           <button className="btn-red" disabled={selected.length === 0 || propose.isPending} onClick={() => propose.mutate()}>
@@ -143,7 +143,7 @@ export default function BarterModal({ open, onClose, targetArticle, onSuccess, i
         <div className="mb-4 flex items-center gap-3 rounded-[5px] bg-djassa-gray/15 p-3">
           <img src={targetArticle.image_principale} alt="" className="h-14 w-14 rounded-[5px] object-cover bg-djassa-cloud border-solid border-[0.5px] border-[rgba(18,18,18,0.08)]" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} loading="lazy" decoding="async" />
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-djassa-black/70">Vous voulez obtenir</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-djassa-black/70">Vous voulez obtenir</p>
             <p className="clamp-2 text-xs font-bold text-djassa-black">{targetArticle.titre}</p>
             <p className="font-spacegrotesk text-sm font-extrabold text-djassa-red">{formatFCFA(targetPrice)}</p>
           </div>
@@ -174,12 +174,12 @@ export default function BarterModal({ open, onClose, targetArticle, onSuccess, i
               >
                 <img src={a.image_principale} alt="" className="h-16 w-16 rounded-[5px] object-cover bg-djassa-cloud border-solid border-[0.5px] border-[rgba(18,18,18,0.08)]" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} loading="lazy" decoding="async" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[9px] font-semibold uppercase tracking-wider text-djassa-black/70">{CONDITION_LABELS[a.condition]}</p>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-djassa-black/70">{CONDITION_LABELS[a.condition]}</p>
                   <p className="clamp-2 text-xs font-bold leading-snug text-djassa-black">{a.titre}</p>
                   <p className="font-spacegrotesk text-xs font-extrabold text-djassa-black">{formatFCFA(a.prix)}</p>
                 </div>
                 <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px]  transition ${checked ? ' bg-djassa-red text-white' : ' text-transparent'}`}>
-                  <Check size={14} strokeWidth={3.5} />
+                  <Check size={16} strokeWidth={3.5} />
                 </span>
               </button>
             );
@@ -203,7 +203,7 @@ export default function BarterModal({ open, onClose, targetArticle, onSuccess, i
           />
           <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 font-spacegrotesk text-xs font-extrabold text-djassa-black/70">FCFA</span>
         </div>
-        <p className="mt-1.5 flex items-start gap-1.5 text-[11px] text-djassa-black/70"><Info size={12} className="mt-0.5 shrink-0" /> La soulte est bloquée en séquestre GeniusPay jusqu'à la remise physique (code PIN).</p>
+        <p className="mt-1.5 flex items-start gap-1.5 text-xs text-djassa-black/70"><Info size={16} className="mt-0.5 shrink-0" /> La soulte est bloquée en séquestre GeniusPay jusqu'à la remise physique (code PIN).</p>
       </div>
 
       {/* Message libre */}
@@ -213,8 +213,8 @@ export default function BarterModal({ open, onClose, targetArticle, onSuccess, i
       </div>
 
       {targetArticle?.boutique && (
-        <p className="mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-djassa-black">
-          <BadgeCheck size={14} className="text-djassa-red" /> Boutique vérifiée — accepte le troc partiel sur {targetArticle.boutique.nom_boutique}
+        <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-djassa-black">
+          <BadgeCheck size={16} className="text-djassa-red" /> Boutique vérifiée — accepte le troc partiel sur {targetArticle.boutique.nom_boutique}
         </p>
       )}
     </Modal>

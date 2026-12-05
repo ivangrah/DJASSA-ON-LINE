@@ -74,7 +74,7 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
             <img src={article.image_principale} alt="" className="h-16 w-16 rounded-[5px] object-cover bg-djassa-cloud border-solid border-[0.5px] border-[rgba(18,18,18,0.08)]" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} loading="lazy" decoding="async" />
             <div className="min-w-0 flex-1">
               <p className="clamp-2 text-xs font-bold text-djassa-black">{article.titre}</p>
-              <p className="text-[10px] uppercase tracking-wide text-djassa-black/70">{article.boutique ? article.boutique.nom_boutique : 'Vendeur particulier'}</p>
+              <p className="text-xs uppercase tracking-wide text-djassa-black/70">{article.boutique ? article.boutique.nom_boutique : 'Vendeur particulier'}</p>
             </div>
           </div>
 
@@ -85,8 +85,8 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
             <div className="flex items-center justify-between"><dt className="font-spacegrotesk font-extrabold text-djassa-black">Total</dt><dd className="font-spacegrotesk text-lg font-extrabold text-djassa-red">{formatFCFA(total)}</dd></div>
           </dl>
 
-          <div className="mt-3 flex items-start gap-2 rounded-[5px] bg-djassa-cloud border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] px-3 py-2.5 text-[11px] text-djassa-black/70">
-            <Lock size={14} className="mt-0.5 shrink-0 text-djassa-black" />
+          <div className="mt-3 flex items-start gap-2 rounded-[5px] bg-djassa-cloud border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] px-3 py-2.5 text-xs text-djassa-black/70">
+            <Lock size={16} className="mt-0.5 shrink-0 text-djassa-black" />
             <span><strong className="text-djassa-black">Séquestre Djassa</strong> — le vendeur ne reçoit rien tant que vous n’avez pas validé la remise avec votre code PIN à 4 chiffres.</span>
           </div>
 
@@ -95,13 +95,13 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
             Payer via Mobile Money (Wave, OM, MTN, Moov)
           </button>
           <div className="mt-2 flex items-center justify-center gap-2 opacity-70">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-djassa-black/70">Wave</span>
+            <span className="text-xs font-bold uppercase tracking-widest text-djassa-black/70">Wave</span>
             <span className="text-djassa-black/20">•</span>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-djassa-black/70">Orange Money</span>
+            <span className="text-xs font-bold uppercase tracking-widest text-djassa-black/70">Orange Money</span>
             <span className="text-djassa-black/20">•</span>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-djassa-black/70">MTN MoMo</span>
+            <span className="text-xs font-bold uppercase tracking-widest text-djassa-black/70">MTN MoMo</span>
             <span className="text-djassa-black/20">•</span>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-djassa-black/70">Moov</span>
+            <span className="text-xs font-bold uppercase tracking-widest text-djassa-black/70">Moov</span>
           </div>
         </>
       )}
@@ -114,7 +114,7 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
             <p className="mt-1 text-xs text-djassa-black/70">Référence : <span className="font-mono font-semibold text-djassa-black">{session.geniuspay_ref}</span> · {formatFCFA(session.total)}</p>
 
             {session.mock ? (
-              <div className="mt-4 w-full rounded-[5px] bg-amber-50 p-3 text-left text-[11px] text-amber-900">
+              <div className="mt-4 w-full rounded-[5px] bg-amber-50 p-3 text-left text-xs text-amber-900">
                 <p className="font-spacegrotesk font-bold">Mode démonstration (sans clés GeniusPay)</p>
                 <p className="mt-1">Sur un vrai appareil, vous seriez redirigé vers le widget Mobile Money. Ici, simulez la confirmation de paiement :</p>
               </div>
@@ -142,7 +142,7 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
           <h4 className="mt-4 font-spacegrotesk text-lg font-extrabold text-djassa-black">Fonds bloqués en séquestre</h4>
           <p className="mt-1 max-w-xs text-sm text-djassa-black/70">Votre code PIN à 4 chiffres vous a été envoyé par e-mail. Au moment de la remise physique, communiquez-le au vendeur — c'est lui qui le saisit pour libérer les fonds.</p>
           <a href="http://127.0.0.1:8025" target="_blank" rel="noreferrer" className="btn-outline btn-sm mt-4">
-            Voir l'e-mail dans Mailpit (dev) <ExternalLink size={14} />
+            Voir l'e-mail dans Mailpit (dev) <ExternalLink size={16} />
           </a>
           <button className="btn-black mt-2 w-full" onClick={reset}>C'est compris <ArrowRight size={16} /></button>
         </div>

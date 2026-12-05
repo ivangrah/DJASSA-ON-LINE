@@ -19,16 +19,16 @@ function SouhaitCard({ s, onRespond }) {
       <Avatar name={s.utilisateur?.nom} size={42} />
       <div className="min-w-0 flex-1">
         <p className="font-spacegrotesk text-[13px] font-bold leading-snug text-djassa-black">{s.titre}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-djassa-black/70">
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-djassa-black/70">
           <span className="font-semibold text-djassa-black">par {s.utilisateur?.nom}</span>
           {s.budget_max && <span className="flex items-center gap-1"><Tag size={16} />Budget max : {formatFCFA(s.budget_max)}</span>}
           <span className="flex items-center gap-1"><Eye size={16} />{s.vues}</span>
           <span>{timeAgo(s.created_at)}</span>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          {s.categorie && <span className="rounded-[5px] bg-djassa-gray/15 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide text-djassa-black/70">{s.categorie}</span>}
-          {s.accepte_troc && <span className="badge-troc !px-2 !py-0.5"><ArrowLeftRight size={9} strokeWidth={3} /> Troc accepté</span>}
-          <button className="ml-auto btn-black btn-sm !px-3 !py-1.5 text-[10px]" onClick={() => onRespond(s)}>J'ai ça !</button>
+          {s.categorie && <span className="rounded-[5px] bg-djassa-gray/15 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-djassa-black/70">{s.categorie}</span>}
+          {s.accepte_troc && <span className="badge-troc !px-2 !py-0.5"><ArrowLeftRight size={16} strokeWidth={3} /> Troc accepté</span>}
+          <button className="ml-auto btn-black btn-sm !px-3 !py-1.5 text-xs" onClick={() => onRespond(s)}>J'ai ça !</button>
         </div>
       </div>
     </article>
@@ -119,7 +119,7 @@ export default function Souhaits() {
       {/* En-tête */}
       <div className="flex items-end justify-between gap-3">
         <div>
-          <p className="text-[10px] font-spacegrotesk font-bold uppercase tracking-[0.22em] text-djassa-red">Mur des souhaits</p>
+          <p className="text-xs font-spacegrotesk font-bold uppercase tracking-[0.22em] text-djassa-red">Mur des souhaits</p>
           <h1 className="font-spacegrotesk text-xl font-extrabold leading-tight text-djassa-black sm:text-2xl">Publiez ce que<br />vous <span className="text-djassa-red">cherchez</span></h1>
         </div>
         <button className="btn-red btn-sm shrink-0" onClick={() => (isAuthenticated ? setComposeOpen(true) : toast.info('Connectez-vous pour publier un souhait.'))}>
@@ -132,14 +132,14 @@ export default function Souhaits() {
       <div className="mt-4 flex items-center gap-2">
         <div className="flex rounded-[5px] bg-white p-1">
           {[{ k: 'tous', l: 'Tous les souhaits' }, { k: 'miens', l: 'Les miens' }].map(({ k, l }) => (
-            <button key={k} onClick={() => setTab(k)} className={`rounded-[5px] px-4 py-1.5 text-xs font-semibold transition ${tab === k ? 'bg-djassa-black text-white' : 'text-djassa-black/70'}`}>{l}</button>
+            <button key={k} onClick={() => setTab(k)} className={`min-h-[44px] rounded-[5px] px-4 py-1.5 text-xs font-semibold transition ${tab === k ? 'bg-djassa-black text-white' : 'text-djassa-black/70'}`}>{l}</button>
           ))}
         </div>
         {tab === 'tous' && (
-          <label className="flex h-9 flex-1 items-center gap-2 rounded-[5px] bg-white px-3 shadow-card focus-within:ring-2 focus-within:ring-djassa-red/25">
-            <Search size={15} className="text-djassa-black/70" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrer les souhaits…" className="w-full bg-transparent text-sm outline-none" aria-label="Filtrer" />
-            {q && <button onClick={() => setQ('')} aria-label="Effacer"><X size={14} /></button>}
+          <label className="flex h-11 min-h-[44px] flex-1 items-center gap-2 rounded-[5px] bg-white px-3 shadow-card focus-within:ring-2 focus-within:ring-djassa-red/25">
+            <Search size={20} className="shrink-0 text-djassa-black/70" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filtrer les souhaits…" className="min-w-0 w-full bg-transparent text-sm outline-none" aria-label="Filtrer" />
+            {q && <button type="button" onClick={() => setQ('')} aria-label="Effacer" className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] transition hover:bg-djassa-cloud"><X size={20} /></button>}
           </label>
         )}
       </div>
@@ -178,7 +178,7 @@ export default function Souhaits() {
           <div>
             <label htmlFor="s-titre" className="label">Je recherche…</label>
             <input id="s-titre" autoFocus className="input" placeholder="Ex : groupe électrogène d’occasion, budget 80 000 FCFA ou troc" value={form.titre} onChange={(e) => setForm({ ...form, titre: e.target.value })} maxLength={200} />
-            <p className="mt-1 text-[10px] text-djassa-black/70">8 caractères minimum — soyez précis, les vendeurs sont alertés automatiquement.</p>
+            <p className="mt-1 text-xs text-djassa-black/70">8 caractères minimum — soyez précis, les vendeurs sont alertés automatiquement.</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>

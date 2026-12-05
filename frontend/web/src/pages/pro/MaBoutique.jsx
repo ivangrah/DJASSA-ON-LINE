@@ -11,7 +11,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { ARTICLE_STATUS, CONDITION_LABELS, formatFCFA } from '../../lib/format';
 import { PUBLISH_CATEGORIES } from '../../lib/categories';
-import { EmptyState, Spinner } from '../../components/ui';
+import { DashboardSkeleton, EmptyState, Spinner } from '../../components/ui';
 import { PageHead, Panel, ProductThumb, StatCard, TinyBadge } from './ui';
 
 const EMPTY_CREATE = {
@@ -54,7 +54,7 @@ function BoutiqueForm({ value, onChange, onSubmit, submitting, editing = false }
               key={key}
               type="button"
               onClick={() => onChange({ ...value, categorie: key })}
-              className={`rounded-[5px] px-3 py-1.5 font-spacegrotesk text-[10px] font-extrabold transition ${
+              className={`min-h-[44px] rounded-[5px] px-3 py-1.5 font-spacegrotesk text-xs font-extrabold transition ${
                 value.categorie === key
                   ? 'bg-djassa-red text-white shadow-pop'
                   : 'bg-djassa-cloud text-djassa-black/55 hover:text-djassa-black'
@@ -75,17 +75,17 @@ function BoutiqueForm({ value, onChange, onSubmit, submitting, editing = false }
       </div>
       <label className="flex cursor-pointer items-center justify-between gap-3 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card p-3">
         <span>
-          <span className="block font-spacegrotesk text-[11.5px] font-extrabold">Accepter les trocs</span>
-          <span className="block text-[10px] text-djassa-black/45">Les particuliers pourront vous proposer un échange.</span>
+          <span className="block font-spacegrotesk text-xs font-extrabold">Accepter les trocs</span>
+          <span className="block text-xs text-djassa-black/45">Les particuliers pourront vous proposer un échange.</span>
         </span>
         <input type="checkbox" className="h-5 w-5 accent-[#780000]" checked={value.accepte_troc} onChange={set('accepte_troc')} />
       </label>
       <button
         type="submit"
         disabled={submitting}
-        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] font-spacegrotesk text-[11.5px] font-extrabold uppercase tracking-wide text-white shadow-pop transition hover:bg-djassa-red-dark active:scale-[0.99] disabled:opacity-50"
+        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white shadow-pop transition hover:bg-djassa-red-dark active:scale-[0.99] disabled:opacity-50"
       >
-        {submitting ? <Spinner size={16} className="" /> : editing ? <><Check size={15} /> Enregistrer les modifications</> : <><Store size={15} /> Créer ma boutique <ArrowRight size={15} /></>}
+        {submitting ? <Spinner size={16} className="" /> : editing ? <><Check size={16} /> Enregistrer les modifications</> : <><Store size={16} /> Créer ma boutique <ArrowRight size={16} /></>}
       </button>
     </form>
   );
@@ -173,7 +173,7 @@ export default function MaBoutique() {
   }, [isLoading, noBoutique, location.pathname]);
 
   if (isLoading) {
-    return <div className="flex justify-center py-24"><Spinner size={34} /></div>;
+    return <DashboardSkeleton />;
   }
 
   if (noBoutique) {
@@ -210,22 +210,21 @@ export default function MaBoutique() {
 
           <div className="boutique-reveal space-y-3">
             <div className="relative overflow-hidden rounded-[5px] bg-djassa-black border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] p-5 text-white shadow-card">
-              <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-[5px] bg-djassa-red/30 blur-[70px]" aria-hidden="true" />
               <Crown size={20} className="relative text-djassa-red" />
               <p className="relative mt-3 font-spacegrotesk text-[16px] font-extrabold leading-tight">Votre offre Pro est active</p>
-              <p className="relative mt-1 text-[11px] leading-relaxed text-white/50">
+              <p className="relative mt-1 text-xs leading-relaxed text-white/50">
                 Dès la boutique créée, vous pourrez publier des articles neufs, gérer les stocks et éditer vos factures PDF.
               </p>
               {user?.abonnement_actif_jusqu_au && (
-                <div className="relative mt-3 flex items-center gap-2 rounded-[5px] bg-white/5 px-3 py-2 text-[10px] text-white/60">
-                  <ShieldCheck size={13} className="text-djassa-red" />
+                <div className="relative mt-3 flex items-center gap-2 rounded-[5px] bg-white/5 px-3 py-2 text-xs text-white/60">
+                  <ShieldCheck size={16} className="text-djassa-red" />
                   Active jusqu’au {new Date(user.abonnement_actif_jusqu_au).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
                 </div>
               )}
             </div>
             <div className="rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card p-5">
               <p className="font-spacegrotesk text-[12px] font-extrabold">Ce que vous allez débloquer</p>
-              <ul className="mt-3 space-y-2 text-[11px] text-djassa-black/60">
+              <ul className="mt-3 space-y-2 text-xs text-djassa-black/60">
                 {['Vitrine publique avec nom, logo et description', 'Publication d’articles neufs avec stock', 'Badge Vendeur Vérifié après KYC', 'Factures et reçus PDF professionnels'].map((item) => (
                   <li key={item} className="flex items-start gap-2">
                     <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] bg-djassa-red/10 text-djassa-red"><Check size={16} strokeWidth={3} /></span>
@@ -260,13 +259,13 @@ export default function MaBoutique() {
           action={
             <div className="flex flex-wrap gap-2">
               {!isInfos && (
-                <Link to="/publier" className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] px-4 py-2.5 font-spacegrotesk text-[11px] font-extrabold uppercase tracking-wide text-white shadow-pop transition hover:bg-djassa-red-dark active:scale-95">
-                  <PlusCircle size={15} /> Ajouter un article neuf
+                <Link to="/publier" className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] min-h-[44px] px-4 py-2.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white shadow-pop transition hover:bg-djassa-red-dark active:scale-95">
+                  <PlusCircle size={16} /> Ajouter un article neuf
                 </Link>
               )}
               {boutique.slug && (
-                <Link to={`/boutique/${boutique.slug}`} className="inline-flex items-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card px-4 py-2.5 font-spacegrotesk text-[11px] font-extrabold text-djassa-black/65 transition hover:text-djassa-red">
-                  <ExternalLink size={14} /> Voir ma vitrine
+                <Link to={`/boutique/${boutique.slug}`} className="inline-flex items-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card min-h-[44px] px-4 py-2.5 font-spacegrotesk text-xs font-extrabold text-djassa-black/65 transition hover:text-djassa-red">
+                  <ExternalLink size={16} /> Voir ma vitrine
                 </Link>
               )}
             </div>
@@ -287,7 +286,7 @@ export default function MaBoutique() {
           <p className="font-spacegrotesk text-[12px] font-extrabold">
             {boutique.verifie ? 'Vendeur Vérifié' : 'Vérification KYC en attente'}
           </p>
-          <p className="mt-0.5 text-[10.5px] text-djassa-black/60">
+          <p className="mt-0.5 text-xs text-djassa-black/60">
             {boutique.verifie
               ? 'Votre badge de confiance est visible sur votre vitrine et vos annonces.'
               : 'Notre équipe valide votre dossier. Le badge apparaîtra automatiquement après vérification.'}
@@ -325,21 +324,20 @@ export default function MaBoutique() {
 
         <div className="space-y-3">
           <div className="relative overflow-hidden rounded-[5px] bg-djassa-black border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] p-5 text-white">
-            <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-[5px] bg-djassa-red/25 blur-[60px]" aria-hidden="true" />
             <Store size={20} className="relative text-djassa-red" />
             <p className="relative mt-3 truncate font-spacegrotesk text-[15px] font-extrabold">{boutique.nom_boutique}</p>
-            <p className="relative mt-1 text-[10.5px] text-white/45">{boutique.categorie ?? 'Boutique Pro'} · {boutique.ville ?? 'Abidjan'}</p>
-            {boutique.description && <p className="relative mt-2 line-clamp-3 text-[10.5px] leading-relaxed text-white/60">{boutique.description}</p>}
-            <div className="relative mt-3 flex flex-wrap gap-2 text-[9px] font-bold text-white/50">
+            <p className="relative mt-1 text-xs text-white/45">{boutique.categorie ?? 'Boutique Pro'} · {boutique.ville ?? 'Abidjan'}</p>
+            {boutique.description && <p className="relative mt-2 line-clamp-3 text-xs leading-relaxed text-white/60">{boutique.description}</p>}
+            <div className="relative mt-3 flex flex-wrap gap-2 text-xs font-bold text-white/50">
               <span className="rounded-[5px] bg-white/10 px-2.5 py-1">{boutique.telephone}</span>
               {boutique.accepte_troc && <span className="rounded-[5px] bg-djassa-red px-2.5 py-1 text-white">Troc accepté</span>}
             </div>
           </div>
           <div className="rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card p-5">
             <p className="font-spacegrotesk text-[12px] font-extrabold">Adresse de la vitrine</p>
-            <p className="mt-1 break-all font-DM-Sans text-[10.5px] text-djassa-black/50">/boutique/{boutique.slug}</p>
-            <Link to={`/boutique/${boutique.slug}`} className="mt-3 inline-flex items-center gap-1.5 font-spacegrotesk text-[10px] font-extrabold text-djassa-red hover:underline">
-              Ouvrir la vitrine <ChevronRight size={12} />
+            <p className="mt-1 break-all font-DM-Sans text-xs text-djassa-black/50">/boutique/{boutique.slug}</p>
+            <Link to={`/boutique/${boutique.slug}`} className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 font-spacegrotesk text-xs font-extrabold text-djassa-red hover:underline">
+              Ouvrir la vitrine <ChevronRight size={16} />
             </Link>
           </div>
         </div>
@@ -358,7 +356,7 @@ export default function MaBoutique() {
                 key={key}
                 type="button"
                 onClick={() => setProductFilter(key)}
-                className={`rounded-[5px] px-3 py-1.5 font-spacegrotesk text-[10px] font-extrabold transition ${
+                className={`min-h-[44px] rounded-[5px] px-3 py-1.5 font-spacegrotesk text-xs font-extrabold transition ${
                   productFilter === key ? 'bg-djassa-black text-white' : 'text-djassa-black/50 hover:text-djassa-black'
                 }`}
               >
@@ -369,13 +367,13 @@ export default function MaBoutique() {
         }
       >
         {loadingProducts ? (
-          <div className="flex justify-center py-10"><Spinner /></div>
+          <div className="space-y-3 py-4" aria-busy="true"><span className="sr-only">Chargement…</span><div className="flex items-center gap-3"><div className="skeleton h-12 w-12 shrink-0" /><div className="flex-1 space-y-2"><div className="skeleton h-4 w-2/5" /><div className="skeleton h-3 w-3/5" /></div></div><div className="flex items-center gap-3"><div className="skeleton h-12 w-12 shrink-0" /><div className="flex-1 space-y-2"><div className="skeleton h-4 w-1/3" /><div className="skeleton h-3 w-1/2" /></div></div></div>
         ) : visibleProducts.length === 0 ? (
           <EmptyState
             icon={Store}
             title={productFilter === 'neuf' ? 'Aucun article neuf en stock' : 'Aucun article d’occasion'}
             hint={productFilter === 'neuf' ? 'Publiez un article neuf avec une quantité en stock pour alimenter votre boutique.' : 'Vous pouvez aussi publier des articles d’occasion et trocables.'}
-            action={<Link to="/publier" className="btn-red btn-sm"><PlusCircle size={14} /> Publier un article</Link>}
+            action={<Link to="/publier" className="btn-red btn-sm"><PlusCircle size={16} /> Publier un article</Link>}
           />
         ) : (
           <div className="divide-y divide-djassa-gray/20">
@@ -389,9 +387,9 @@ export default function MaBoutique() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="truncate font-spacegrotesk text-[12px] font-extrabold">{article.titre}</p>
-                      <span className={`rounded-[5px] px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-wide ${status.cls}`}>{status.label}</span>
+                      <span className={`rounded-[5px] px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide ${status.cls}`}>{status.label}</span>
                     </div>
-                    <p className="mt-0.5 text-[10px] text-djassa-black/45">
+                    <p className="mt-0.5 text-xs text-djassa-black/45">
                       {formatFCFA(article.prix)} · {CONDITION_LABELS[article.condition] ?? article.condition}
                       {article.vente_flash && <span className="ml-1 font-bold text-djassa-red">· Flash</span>}
                     </p>
@@ -402,20 +400,20 @@ export default function MaBoutique() {
                         type="button"
                         onClick={() => updateProduct.mutate({ id: article.id, payload: { stock: Math.max(0, stock - 1) } })}
                         disabled={stock <= 0 || updateProduct.isPending}
-                        className="flex h-7 w-7 items-center justify-center rounded-[5px] text-djassa-black/60 transition hover:bg-djassa-cloud disabled:opacity-30"
+                        className="flex h-11 w-11 items-center justify-center rounded-[5px] text-djassa-black/60 transition hover:bg-djassa-cloud disabled:opacity-30"
                         aria-label="Diminuer le stock"
                       >
-                        <Minus size={13} />
+                        <Minus size={16} />
                       </button>
-                      <span className="w-8 text-center font-spacegrotesk text-[11px] font-extrabold">{stock}</span>
+                      <span className="w-8 text-center font-spacegrotesk text-xs font-extrabold">{stock}</span>
                       <button
                         type="button"
                         onClick={() => updateProduct.mutate({ id: article.id, payload: { stock: stock + 1 } })}
                         disabled={updateProduct.isPending}
-                        className="flex h-7 w-7 items-center justify-center rounded-[5px] text-djassa-black/60 transition hover:bg-djassa-cloud disabled:opacity-30"
+                        className="flex h-11 w-11 items-center justify-center rounded-[5px] text-djassa-black/60 transition hover:bg-djassa-cloud disabled:opacity-30"
                         aria-label="Augmenter le stock"
                       >
-                        <Plus size={13} />
+                        <Plus size={16} />
                       </button>
                     </div>
                   )}
@@ -426,11 +424,11 @@ export default function MaBoutique() {
                       payload: { statut: article.statut === 'published' ? 'archived' : 'published' },
                     })}
                     disabled={updateProduct.isPending}
-                    className="inline-flex items-center gap-1 rounded-[5px] px-2.5 py-1.5 font-spacegrotesk text-[9.5px] font-extrabold text-djassa-black/55 transition hover:text-djassa-red disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-[5px] min-h-[44px] px-2.5 py-1.5 font-spacegrotesk text-xs font-extrabold text-djassa-black/55 transition hover:text-djassa-red disabled:opacity-40"
                   >
                     <RefreshCw size={20} /> {article.statut === 'published' ? 'Archiver' : 'Republier'}
                   </button>
-                  <Link to={`/article/${article.id}`} className="inline-flex items-center gap-1 rounded-[5px] px-1.5 py-1.5 font-spacegrotesk text-[9.5px] font-extrabold text-djassa-red hover:underline">
+                  <Link to={`/article/${article.id}`} className="inline-flex min-h-[44px] items-center gap-1 rounded-[5px] px-2 py-1.5 font-spacegrotesk text-xs font-extrabold text-djassa-red hover:underline">
                     Voir <ArrowRight size={20} />
                   </Link>
                 </div>

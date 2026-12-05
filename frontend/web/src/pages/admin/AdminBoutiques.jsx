@@ -26,7 +26,7 @@ export default function AdminBoutiques() {
         ) : (
           <ul className="space-y-2">
             {boutiques.map((b) => (
-              <li key={b.id ?? b.slug} className="flex items-center justify-between rounded-[5px] bg-djassa-cloud px-3 py-2 text-[11px]">
+              <li key={b.id ?? b.slug} className="flex items-center justify-between rounded-[5px] bg-djassa-cloud px-3 py-2 text-xs">
                 <span className="font-semibold">{b.nom_boutique ?? b.nom}</span>
                 <span className="font-DM-Sans text-djassa-black/60">{b.ville} · {b.verifie ? 'Vérifiée' : 'En attente'}</span>
               </li>

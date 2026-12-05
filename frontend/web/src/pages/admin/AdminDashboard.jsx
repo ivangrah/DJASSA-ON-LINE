@@ -41,9 +41,11 @@ function ToggleSwitch({ checked, onChange, label, compact = false }) {
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-none transition-colors duration-200 ${checked ? 'bg-djassa-red' : 'bg-djassa-black/20'}`}
+        className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] border-none transition-colors duration-200"
       >
-        <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform duration-200 ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
+        <span aria-hidden="true" className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 ${checked ? 'bg-djassa-red' : 'bg-djassa-black/20'}`}>
+          <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform duration-200 ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
+        </span>
       </button>
       {!compact && <span>{label}</span>}
       {compact && <span className={`text-[0.8125rem] font-bold ${checked ? 'text-emerald-700' : 'text-djassa-black/45'}`}>{label}</span>}
@@ -399,8 +401,8 @@ export default function AdminDashboard() {
       <div className="flex flex-wrap gap-1.5 rounded-[5px] bg-white p-1.5 shadow-card md:hidden" role="tablist">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={`inline-flex items-center gap-1.5 rounded-[5px] min-h-[2.875rem] px-4 py-2.5 font-sans text-[10.5px] font-extrabold transition ${tab === id ? 'bg-djassa-red text-white shadow-pop' : 'text-djassa-black/60 hover:bg-djassa-cloud'}`}>
-            <Icon size={15} /> <span className="hidden sm:inline">{label}</span><span className="sm:hidden">{label.split(' ')[0]}</span>
+            className={`inline-flex items-center gap-1.5 rounded-[5px] min-h-[2.875rem] px-4 py-2.5 font-sans text-xs font-extrabold transition ${tab === id ? 'bg-djassa-red text-white shadow-pop' : 'text-djassa-black/60 hover:bg-djassa-cloud'}`}>
+            <Icon size={16} /> <span className="hidden sm:inline">{label}</span><span className="sm:hidden">{label.split(' ')[0]}</span>
           </button>
         ))}
       </div>
@@ -420,7 +422,7 @@ export default function AdminDashboard() {
               <div className="mb-2 flex gap-1.5">
                 {['7j', '30j', '12m'].map((p) => (
                   <button key={p} type="button" onClick={() => setPeriod(p)}
-                    className={`rounded-[5px] px-2 py-1 font-sans text-[0.8125rem] font-bold ${period === p ? 'bg-djassa-red text-white' : 'bg-djassa-cloud text-djassa-black/60'}`}>{p}</button>
+                    className={`min-h-[44px] min-w-[44px] rounded-[5px] px-3 py-1 font-sans text-[0.8125rem] font-bold ${period === p ? 'bg-djassa-red text-white' : 'bg-djassa-cloud text-djassa-black/60'}`}>{p}</button>
                 ))}
               </div>
               <Suspense fallback={<div className="skeleton h-[230px]" />}><EvolutionChart period={period} /></Suspense>
@@ -460,7 +462,7 @@ export default function AdminDashboard() {
             <Panel title="Santé plateforme" subtitle="Services microservices">
               <div className="space-y-1.5 text-[0.9375rem]">
                 {['Gateway', 'Auth', 'Catalogue', 'Troc', 'Escrow', 'Chat'].map((s) => (
-                  <div key={s} className="flex items-center justify-between"><span>{s}</span><CheckCircle2 size={15} className="text-emerald-600" /></div>
+                  <div key={s} className="flex items-center justify-between"><span>{s}</span><CheckCircle2 size={16} className="text-emerald-600" /></div>
                 ))}
               </div>
             </Panel>
@@ -497,7 +499,7 @@ export default function AdminDashboard() {
               </label>
               <div className="sm:col-span-2">
                 <button type="submit" className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red min-h-[2.875rem] px-4 py-2.5 font-sans text-[0.9375rem] font-extrabold text-white active:scale-95">
-                  <Plus size={15} /> Créer l'utilisateur
+                  <Plus size={16} /> Créer l'utilisateur
                 </button>
               </div>
             </form>
@@ -514,13 +516,13 @@ export default function AdminDashboard() {
                   <td className="px-4 py-3.5"><span className="rounded-[5px] bg-djassa-cloud px-2 py-0.5 text-[0.8125rem] font-bold">{u.role}</span></td>
                   <td className="px-4 py-3.5">
                     <span className={`inline-flex items-center gap-1 ${u.statut === 'actif' ? 'text-emerald-700' : 'text-djassa-red'}`}>
-                      {u.statut === 'actif' ? <CheckCircle2 size={13} /> : <XCircle size={13} />}{u.statut}
+                      {u.statut === 'actif' ? <CheckCircle2 size={16} /> : <XCircle size={16} />}{u.statut}
                     </span>
-                    <button type="button" onClick={() => deleteUser(u.id)} className="ml-3 inline-flex items-center gap-1 text-[0.8125rem] text-djassa-red hover:underline" title="Supprimer l'utilisateur">
-                      <Trash2 size={12} /> Supprimer
+                    <button type="button" onClick={() => deleteUser(u.id)} className="ml-1 inline-flex min-h-[44px] items-center gap-1 px-2 text-[0.8125rem] text-djassa-red hover:underline" title="Supprimer l'utilisateur">
+                      <Trash2 size={16} /> Supprimer
                     </button>
-                    <button type="button" onClick={() => resetPwd(u.id)} className="ml-3 inline-flex items-center gap-1 text-[0.8125rem] text-djassa-red hover:underline" title="Réinitialiser le mot de passe">
-                      <RotateCcw size={12} /> Reset
+                    <button type="button" onClick={() => resetPwd(u.id)} className="ml-1 inline-flex min-h-[44px] items-center gap-1 px-2 text-[0.8125rem] text-djassa-red hover:underline" title="Réinitialiser le mot de passe">
+                      <RotateCcw size={16} /> Reset
                     </button>
                   </td>
                 </>
@@ -557,7 +559,7 @@ export default function AdminDashboard() {
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5">Ville
                 <input value={newBoutique.ville} onChange={(e) => setNewBoutique({ ...newBoutique, ville: e.target.value })} className="mt-1.5 w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] px-4 py-2.5 text-sm font-sans" />
               </label>
-              <div className="sm:col-span-2"><button type="submit" className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red min-h-[2.875rem] px-4 py-2.5 font-sans text-[0.9375rem] font-extrabold text-white"><Plus size={15} /> Créer la boutique</button></div>
+              <div className="sm:col-span-2"><button type="submit" className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red min-h-[2.875rem] px-4 py-2.5 font-sans text-[0.9375rem] font-extrabold text-white"><Plus size={16} /> Créer la boutique</button></div>
             </form>
           </Panel>
           <AdminTable
@@ -582,8 +584,8 @@ export default function AdminDashboard() {
               <>
                 <td className="px-4 py-3.5 font-semibold">{b.nom_boutique}</td>
                 <td className="px-4 py-3.5">{b.ville ?? '—'}</td>
-                <td className="px-4 py-3.5">{b.verifie ? <CheckCircle2 size={15} className="text-emerald-600" /> : <XCircle size={15} className="text-djassa-red" />}</td>
-                <td className="px-4 py-3.5"><button type="button" onClick={() => deleteBoutique(b.id)} className="inline-flex items-center gap-1 text-[0.8125rem] text-djassa-red hover:underline"><Trash2 size={12} /> Supprimer</button></td>
+                <td className="px-4 py-3.5">{b.verifie ? <CheckCircle2 size={16} className="text-emerald-600" /> : <XCircle size={16} className="text-djassa-red" />}</td>
+                <td className="px-4 py-3.5"><button type="button" onClick={() => deleteBoutique(b.id)} className="inline-flex items-center gap-1 text-[0.8125rem] text-djassa-red hover:underline"><Trash2 size={16} /> Supprimer</button></td>
               </>
             )}
           />
@@ -628,7 +630,7 @@ export default function AdminDashboard() {
                 <ToggleSwitch checked={newOffre.is_featured} onChange={(v) => setNewOffre({ ...newOffre, is_featured: v })} label="Mise en avant (Populaire)" />
               </div>
               <div className="flex gap-2 sm:col-span-2">
-                <button type="submit" className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red min-h-[2.875rem] px-4 py-2.5 font-sans text-[0.9375rem] font-extrabold text-white active:scale-95"><Plus size={15} /> {editingOffreId ? 'Mettre à jour' : 'Créer l’offre'}</button>
+                <button type="submit" className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red min-h-[2.875rem] px-4 py-2.5 font-sans text-[0.9375rem] font-extrabold text-white active:scale-95"><Plus size={16} /> {editingOffreId ? 'Mettre à jour' : 'Créer l’offre'}</button>
                 {editingOffreId && <button type="button" onClick={() => { setEditingOffreId(null); setNewOffre(emptyOffre); }} className="rounded-[5px] bg-djassa-cloud min-h-[2.875rem] px-4 py-2.5 font-sans text-[0.9375rem] font-extrabold text-djassa-black">Annuler</button>}
               </div>
             </form>
@@ -659,8 +661,8 @@ export default function AdminDashboard() {
                 <td className="px-4 py-3.5"><ToggleSwitch checked={Boolean(o.actif)} onChange={() => toggleOffreActif(o)} label={o.actif ? 'Actif' : 'Inactif'} compact /></td>
                 <td className="px-4 py-3.5">
                   <div className="flex gap-2">
-                    <button type="button" onClick={() => editOffre(o)} className="text-[0.8125rem] font-bold text-djassa-black hover:underline">Modifier</button>
-                    <button type="button" onClick={() => deleteOffre(o.id)} className="text-[0.8125rem] font-bold text-djassa-red hover:underline">Supprimer</button>
+                    <button type="button" onClick={() => editOffre(o)} className="inline-flex min-h-[44px] items-center px-2 text-[0.8125rem] font-bold text-djassa-black hover:underline">Modifier</button>
+                    <button type="button" onClick={() => deleteOffre(o.id)} className="inline-flex min-h-[44px] items-center px-2 text-[0.8125rem] font-bold text-djassa-red hover:underline">Supprimer</button>
                   </div>
                 </td>
               </>
@@ -678,7 +680,7 @@ export default function AdminDashboard() {
                 {campaignTemplates.map((tpl) => (
                   <button key={tpl.key} type="button"
                     onClick={() => { setCampaign((c) => ({ ...c, titre: tpl.titre, corps: tpl.corps, priorite: tpl.priorite })); setCampaignEstimate(null); }}
-                    className="rounded-[5px] bg-djassa-cloud px-3 py-1.5 font-sans text-[0.8125rem] font-extrabold text-djassa-black hover:bg-djassa-red/10 hover:text-djassa-red">
+                    className="inline-flex min-h-[44px] items-center rounded-[5px] bg-djassa-cloud px-3 py-1.5 font-sans text-[0.8125rem] font-extrabold text-djassa-black hover:bg-djassa-red/10 hover:text-djassa-red">
                     {tpl.titre}
                   </button>
                 ))}
@@ -714,7 +716,7 @@ export default function AdminDashboard() {
                 </label>
                 <div className="flex flex-wrap items-center gap-4 rounded-[5px] bg-djassa-cloud px-4 py-3.5">
                   <ToggleSwitch checked={campaign.email} onChange={(v) => setCampaign({ ...campaign, email: v })} label="Envoyer aussi par email Brevo" />
-                  <button type="button" onClick={estimateCampaign} className="font-sans text-[0.8125rem] font-extrabold text-djassa-red underline">Estimer les destinataires</button>
+                  <button type="button" onClick={estimateCampaign} className="inline-flex min-h-[44px] items-center px-2 font-sans text-[0.8125rem] font-extrabold text-djassa-red underline">Estimer les destinataires</button>
                 </div>
                 <div className="rounded-[5px] border-l-4 border-djassa-red bg-djassa-red/5 min-h-[2.875rem] px-4 py-2.5 text-[0.9375rem] text-djassa-black/75">
                   {campaignEstimate != null ? (
@@ -723,7 +725,7 @@ export default function AdminDashboard() {
                     <span>Estimez les destinataires avant l’envoi pour sécuriser la campagne.</span>
                   )}
                 </div>
-                <button type="submit" className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red min-h-[2.875rem] px-4 py-2.5 font-sans text-[0.9375rem] font-extrabold text-white active:scale-95"><Send size={15} /> Envoyer la campagne</button>
+                <button type="submit" className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red min-h-[2.875rem] px-4 py-2.5 font-sans text-[0.9375rem] font-extrabold text-white active:scale-95"><Send size={16} /> Envoyer la campagne</button>
               </form>
             </Panel>
             <Panel title="Centre de notifications" subtitle="Aperçu sécurité & file Redis">
@@ -814,7 +816,7 @@ export default function AdminDashboard() {
               <button type="button" disabled={maintenanceSave === 'saving'} onClick={() => toggleMaintenance(true)} className="rounded-[5px] bg-djassa-red min-h-[2.875rem] px-4 py-2.5 font-sans text-[0.8125rem] font-extrabold text-white active:scale-[0.98] transition disabled:opacity-70">
                 {maintenanceSave === 'saving' ? 'Enregistrement…' : maintenanceSave === 'saved' ? '✓ Enregistré' : maintenanceOn ? 'Sauvegarder le message/durée' : 'Activer avec confirmation'}
               </button>
-              <a href="/maintenance" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-black min-h-[2.875rem] px-4 py-2.5 font-sans text-[0.8125rem] font-extrabold text-white"><Eye size={14} /> Prévisualiser la page /maintenance</a>
+              <a href="/maintenance" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-black min-h-[2.875rem] px-4 py-2.5 font-sans text-[0.8125rem] font-extrabold text-white"><Eye size={16} /> Prévisualiser la page /maintenance</a>
             </div>
             <p className="mt-2 text-[0.8125rem] text-djassa-black/50">L’activation coupe l’accès public (503). La sauvegarde à chaud met à jour message/durée sans désactiver.</p>
           </Panel>

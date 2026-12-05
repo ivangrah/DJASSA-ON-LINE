@@ -11,7 +11,7 @@ export default function SoundToggle({ className = '' }) {
     <button
       type="button"
       onClick={() => setEnabled(toggleSound())}
-      className={`inline-flex h-9 w-9 items-center justify-center rounded-[5px] transition active:scale-[0.98] ${className}`}
+      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] transition active:scale-[0.98] ${className}`}
       aria-label={enabled ? 'Couper les sons' : 'Activer les sons'}
       title={enabled ? 'Son activé' : 'Son coupé'}
     >

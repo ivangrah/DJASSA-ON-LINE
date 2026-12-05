@@ -38,10 +38,10 @@ export function ToastProvider({ children }) {
             {t.type === 'info' && <Info size={18} className="mt-0.5 shrink-0 text-djassa-red-soft" />}
             <div className="flex-1">
               <p className="font-medium">{t.message}</p>
-              {t.description && <p className="mt-0.5 text-[11px] text-white/80">{t.description}</p>}
+              {t.description && <p className="mt-0.5 text-xs text-white/80">{t.description}</p>}
             </div>
-            <button onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))} aria-label="Fermer" className="mt-0.5">
-              <X size={16} className="text-white/60 hover:text-white" />
+            <button onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))} aria-label="Fermer" className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] transition hover:bg-white/10">
+              <X size={20} className="text-white/60 hover:text-white" />
             </button>
           </div>
         ))}

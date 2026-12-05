@@ -10,7 +10,7 @@ export default function AdminSecurite() {
         </p>
       </Panel>
       <Panel title="Logs de sécurité" subtitle="Audit">
-        <p className="text-[11px] text-djassa-black/50">
+        <p className="text-xs text-djassa-black/50">
           Les logs applicatifs sont disponibles dans storage/logs/laravel.log de chaque microservice.
         </p>
       </Panel>

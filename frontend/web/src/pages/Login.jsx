@@ -64,29 +64,27 @@ export default function Login() {
         <div className="relative hidden min-h-[380px] flex-col overflow-hidden bg-[#780000] p-5 text-white sm:min-h-[460px] sm:p-8 md:flex md:min-h-[520px] md:p-9">
           {/* dégradé vers un rouge plus soutenu */}
           <div className="absolute inset-0 bg-gradient-to-br from-[#780000] via-[#780000] to-[#780000]" aria-hidden="true" />
-          <div className="absolute -left-16 top-10 h-56 w-56 rounded-[5px] bg-white/10 blur-2xl" aria-hidden="true" />
-          <div className="absolute bottom-0 right-0 h-64 w-64 rounded-[5px] bg-black/10 blur-2xl" aria-hidden="true" />
 
           {/* Retour à l'accueil — desktop (dans le panneau) */}
-          <Link to="/" className="absolute right-8 top-8 z-20 hidden items-center gap-1.5 rounded-[5px] bg-white/15 px-3 py-1.5 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-wide text-white backdrop-blur-sm transition hover:bg-white/25 md:inline-flex">
+          <Link to="/" className="absolute right-8 top-8 z-20 hidden items-center gap-1.5 rounded-[5px] bg-white/15 px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-white/25 md:inline-flex">
             <ArrowLeft size={24} strokeWidth={2.8} /> Retour à l'accueil
           </Link>
 
           <div className="relative z-10 pt-8 sm:pt-10 md:pt-12">
-            <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/15 px-3 py-1 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.18em] text-white">
+            <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/15 px-3 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white">
               <Sparkles size={16} /> Le marché d'Abidjan
             </span>
             <h2 className="mt-3 font-spacegrotesk text-2xl font-extrabold leading-[1.1] tracking-tight sm:text-3xl md:text-[36px]">
               Le Djassa dans<br />ta poche<span className="text-white/70">.</span>
             </h2>
             <div className="mt-3 h-0.5 w-16 rounded-[5px] bg-white/70" aria-hidden="true" />
-            <p className="mt-3 max-w-sm font-DM-Sans text-[11.5px] leading-relaxed text-white/85 sm:text-[12.5px]">
+            <p className="mt-3 max-w-sm font-DM-Sans text-xs leading-relaxed text-white/85 sm:text-[12.5px]">
               Achète, vends et troque en toute confiance — paiement sécurisé par séquestre, code PIN à la remise et boutiques pro vérifiées.
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5 md:mt-5 md:gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/10 px-2.5 py-1.5 font-DM-Sans text-[9px] font-semibold text-white/90"><ShieldCheck size={20} /> Paiement sécurisé</span>
-              <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/10 px-2.5 py-1.5 font-DM-Sans text-[9px] font-semibold text-white/90"><Zap size={20} /> Ventes flash</span>
-              <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/10 px-2.5 py-1.5 font-DM-Sans text-[9px] font-semibold text-white/90"><Truck size={20} /> Remise en main propre</span>
+              <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/10 px-2.5 py-1.5 font-DM-Sans text-xs font-semibold text-white/90"><ShieldCheck size={20} /> Paiement sécurisé</span>
+              <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/10 px-2.5 py-1.5 font-DM-Sans text-xs font-semibold text-white/90"><Zap size={20} /> Ventes flash</span>
+              <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/10 px-2.5 py-1.5 font-DM-Sans text-xs font-semibold text-white/90"><Truck size={20} /> Remise en main propre</span>
             </div>
           </div>
 
@@ -104,7 +102,7 @@ export default function Login() {
         <div className="flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-9 md:px-16 lg:px-24">
           <div className="mx-auto w-full max-w-sm">
             {/* Retour à l'accueil — mobile uniquement */}
-            <Link to="/" className="mb-6 inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-gray/15 px-3 py-1.5 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-wide text-djassa-black transition hover:bg-djassa-red/10 md:hidden">
+            <Link to="/" className="mb-6 inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-gray/15 px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-black transition hover:bg-djassa-red/10 md:hidden">
               <ArrowLeft size={24} strokeWidth={2.8} /> Retour à l'accueil
             </Link>
 
@@ -113,7 +111,7 @@ export default function Login() {
               <img src="/images/logo-mark.svg" alt="" className="h-12 w-12 rounded-[5px] object-contain shadow-[0_8px_20px_rgba(120,0,0,0.35)]" />
               <p className="mt-2.5 font-spacegrotesk text-[15px] font-extrabold tracking-tight text-djassa-black">Djassa <span className="text-[#780000]">Online</span></p>
               <h1 className="mt-5 font-spacegrotesk text-[26px] font-extrabold tracking-tight text-djassa-black">Content de te revoir</h1>
-              <p className="mt-1 font-DM-Sans text-[11px] text-djassa-black/70">Connecte-toi à ton compte Djassa.</p>
+              <p className="mt-1 font-DM-Sans text-xs text-djassa-black/70">Connecte-toi à ton compte Djassa.</p>
             </div>
 
             {/* Champs */}
@@ -130,12 +128,12 @@ export default function Login() {
                 <div className="relative">
                   <LockKeyhole size={24} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-djassa-black/70" />
                   <input id="password" type={showPwd ? 'text' : 'password'} required autoComplete="current-password" className="input-auth !pl-10 !pr-10" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Mot de passe" />
-                  <button type="button" onClick={() => setShowPwd((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-djassa-black/70 transition hover:text-djassa-black" aria-label={showPwd ? 'Masquer' : 'Afficher'}>
+                  <button type="button" onClick={() => setShowPwd((v) => !v)} className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-djassa-black/70 transition hover:text-djassa-black" aria-label={showPwd ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} aria-pressed={showPwd}>
                     {showPwd ? <EyeOff size={24} /> : <Eye size={24} />}
                   </button>
                 </div>
               </div>
-              <button type="button" onClick={() => toast.info('Contactez le support Djassa pour réinitialiser votre mot de passe.')} className="block w-full text-right font-DM-Sans text-[10px] font-semibold text-djassa-black/70 hover:text-djassa-red">Mot de passe oublié ?</button>
+              <button type="button" onClick={() => toast.info('Contactez le support Djassa pour réinitialiser votre mot de passe.')} className="flex min-h-[44px] w-full items-center justify-end px-2 text-right font-DM-Sans text-xs font-semibold text-djassa-black/70 hover:text-djassa-red">Mot de passe oublié ?</button>
 
               <button type="submit" className="mt-2 w-full rounded-[5px] bg-[#780000] border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] py-3 font-spacegrotesk text-[12px] font-extrabold uppercase tracking-wide text-white shadow-[0_8px_20px_rgba(120,0,0,0.28)] transition hover:bg-[#780000] active:scale-[0.98]" disabled={loading}>
                 {loading ? <Spinner size={16} className="" /> : 'Se connecter'}
@@ -143,7 +141,7 @@ export default function Login() {
             </form>
 
             {/* Séparateur */}
-            <div className="my-5 flex items-center gap-3 font-DM-Sans text-[10px] text-djassa-black/70">
+            <div className="my-5 flex items-center gap-3 font-DM-Sans text-xs text-djassa-black/70">
               <span className="h-px flex-1 bg-djassa-black/10" /> Ou connecte-toi avec <span className="h-px flex-1 bg-djassa-black/10" />
             </div>
 
@@ -154,23 +152,23 @@ export default function Login() {
                   <GoogleLogin onSuccess={(r) => loginWithGoogle(r.credential).catch(() => toast.error('Échec Google.'))} onError={() => toast.error('Échec Google.')} theme="outline" shape="square" width="100%" text="continue_with" locale="fr" />
                 </GoogleOAuthProvider>
               ) : (
-                <button type="button" onClick={googleDev} className="flex items-center justify-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card py-2.5 font-spacegrotesk text-[11px] font-bold text-djassa-black transition hover:bg-djassa-cloud">
+                <button type="button" onClick={googleDev} className="flex min-h-[44px] items-center justify-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card py-2.5 font-spacegrotesk text-xs font-bold text-djassa-black transition hover:bg-djassa-cloud">
                   <GoogleGlyph /> Google
                 </button>
               )}
-              <button type="button" onClick={() => toast.info('Connexion Facebook bientôt disponible.')} className="flex items-center justify-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card py-2.5 font-spacegrotesk text-[11px] font-bold text-djassa-black transition hover:bg-djassa-cloud">
+              <button type="button" onClick={() => toast.info('Connexion Facebook bientôt disponible.')} className="flex min-h-[44px] items-center justify-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card py-2.5 font-spacegrotesk text-xs font-bold text-djassa-black transition hover:bg-djassa-cloud">
                 <FacebookGlyph /> Facebook
               </button>
             </div>
 
-            <p className="mt-6 text-center font-DM-Sans text-[11px] text-djassa-black/70">
+            <p className="mt-6 text-center font-DM-Sans text-xs text-djassa-black/70">
               Pas encore de compte ? <Link to="/register" className="font-spacegrotesk font-extrabold text-[#780000] hover:underline">S'inscrire</Link>
             </p>
 
             {/* Démo repliée */}
             <details className="group mt-4 rounded-[5px] bg-djassa-cloud/50 px-3 py-2">
-              <summary className="cursor-pointer font-DM-Sans text-[10px] font-semibold text-djassa-black/70">Comptes de démonstration</summary>
-              <div className="mt-1.5 space-y-0.5 font-DM-Sans text-[9px] text-djassa-black/70">
+              <summary className="cursor-pointer font-DM-Sans text-xs font-semibold text-djassa-black/70">Comptes de démonstration</summary>
+              <div className="mt-1.5 space-y-0.5 font-DM-Sans text-xs text-djassa-black/70">
                 <p><code>koffi@djassaonline.ci</code> / <code>password</code> — particulier</p>
                 <p><code>bakayoko@djassaonline.ci</code> / <code>password</code> — pro</p>
               </div>

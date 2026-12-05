@@ -16,6 +16,8 @@ const DjassaLogo3D = lazy(() => import('../components/DjassaLogo3D'));
 const MemoProductCardWide = memo(ProductCardWide);
 import { CONDITION_LABELS, formatFCFA } from '../lib/format';
 import { ProductCardSkeleton, EmptyState, Spinner } from '../components/ui';
+import AdCarousel from '../components/AdCarousel';
+import PromoBanner from '../components/PromoBanner';
 import { useFlyToCart } from '../hooks/useFlyToCart';
 
 export default function Feed() {
@@ -279,7 +281,6 @@ export default function Feed() {
       const s = heroRef.current;
       const sq = (sel) => s.querySelectorAll(sel);
       const bg = s.querySelector('[data-hero-bg]');
-      const veil = s.querySelector('[data-hero-veil]');
       const cue = s.querySelector('[data-hero-cue]');
       const progress = s.querySelector('[data-hero-progress]');
       const heroNav = s.querySelector('[data-hero-nav]');
@@ -330,8 +331,7 @@ export default function Feed() {
       if (heroStats) scrollTl.to(heroStats, { y: 70, opacity: 0, ease: 'power2.in' }, 0);
       if (cue) scrollTl.to(cue, { opacity: 0, y: 12, ease: 'power2.in' }, 0);
 
-      // Voile crème fondu en fin de scroll → transition douce avec la section suivante
-      if (veil) scrollTl.fromTo(veil, { opacity: 0 }, { opacity: 1, ease: 'power1.inOut' }, 0.4);
+      // Voile clair retiré : il créait un flash blanc-grisé qui cassait la fluidité du scroll (fix fluidité).
 
       // timeline d'entrée détaillée de la section promo
       const promo = promoRef.current;
@@ -410,22 +410,22 @@ export default function Feed() {
               </span>
             </Link>
             <MobileMenu />
-            <nav className="hidden items-center gap-7 font-spacegrotesk text-[10.5px] font-bold uppercase tracking-[0.16em] text-white/85 lg:flex" aria-label="Navigation">
-              <a href="#feed" onClick={scrollToFeed} className="transition hover:text-white">Catalogue</a>
-              <Link to="/publier" className="transition hover:text-white">Vendre</Link>
-              <Link to="/souhaits" className="transition hover:text-white">Souhaits</Link>
-              <Link to="/?marche=neuf" className="transition hover:text-white">Boutiques Pro</Link>
+            <nav className="hidden items-center gap-7 font-spacegrotesk text-xs font-bold uppercase tracking-[0.16em] text-white/85 lg:flex" aria-label="Navigation">
+              <a href="#feed" onClick={scrollToFeed} className="inline-flex min-h-[44px] items-center transition hover:text-white">Catalogue</a>
+              <Link to="/publier" className="inline-flex min-h-[44px] items-center transition hover:text-white">Vendre</Link>
+              <Link to="/souhaits" className="inline-flex min-h-[44px] items-center transition hover:text-white">Souhaits</Link>
+              <Link to="/?marche=neuf" className="inline-flex min-h-[44px] items-center transition hover:text-white">Boutiques Pro</Link>
             </nav>
             {isAuthenticated ? (
-              <Link to={dashboardPath || '/choisir-offre'} className="hidden h-9 items-center rounded-[5px] bg-[#780000] px-4 font-spacegrotesk text-[9.5px] font-extrabold uppercase tracking-[0.18em] text-white transition hover:bg-[#780000] active:scale-95 sm:h-10 sm:px-5 sm:text-[10.5px] lg:inline-flex">
+              <Link to={dashboardPath || '/choisir-offre'} className="hidden h-11 min-h-[44px] items-center rounded-[5px] bg-[#780000] px-4 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white transition hover:bg-[#780000] active:scale-95 sm:h-11 sm:px-5 sm:text-xs lg:inline-flex">
                 Mon Djassa
               </Link>
             ) : (
               <div className="hidden items-center gap-2 lg:flex">
-                <Link to="/login" className="hidden h-9 items-center rounded-[5px] bg-white/10 px-4 font-spacegrotesk text-[9.5px] font-extrabold uppercase tracking-[0.18em] text-white backdrop-blur transition hover:bg-white/20 active:scale-95 sm:inline-flex sm:h-10 sm:px-5 sm:text-[10.5px]">
+                <Link to="/login" className="hidden h-11 min-h-[44px] items-center rounded-[5px] bg-white/10 px-4 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white transition hover:bg-white/20 active:scale-95 sm:inline-flex sm:h-11 sm:px-5 sm:text-xs">
                   Se connecter
                 </Link>
-                <Link to="/register" className="inline-flex h-9 items-center rounded-[5px] bg-[#780000] px-4 font-spacegrotesk text-[9.5px] font-extrabold uppercase tracking-[0.18em] text-white shadow-[0_8px_22px_rgba(120,0,0,0.5)] transition hover:bg-[#780000] active:scale-95 sm:h-10 sm:px-5 sm:text-[10.5px]">
+                <Link to="/register" className="inline-flex h-11 min-h-[44px] items-center rounded-[5px] bg-[#780000] px-4 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white shadow-[0_8px_22px_rgba(120,0,0,0.5)] transition hover:bg-[#780000] active:scale-95 sm:h-11 sm:px-5 sm:text-xs">
                   S'inscrire
                 </Link>
               </div>
@@ -450,7 +450,7 @@ export default function Feed() {
               Tout le Djassa dans ta poche — occasion, troc malin, neuf au meilleur prix. Payé en confiance, remis en main propre.
             </p>
             <div data-hero-cta className="mt-8">
-              <a href="#feed" onClick={scrollToFeed} className="inline-flex h-11 items-center gap-2 rounded-[5px] bg-[#780000] px-6 font-spacegrotesk text-[11.5px] font-extrabold uppercase tracking-[0.16em] text-white shadow-[0_12px_30px_rgba(120,0,0,0.38)] transition hover:bg-[#780000] active:scale-95 sm:h-12 sm:px-7 sm:text-[12px]">
+              <a href="#feed" onClick={scrollToFeed} className="inline-flex h-11 items-center gap-2 rounded-[5px] bg-[#780000] px-6 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.16em] text-white shadow-[0_12px_30px_rgba(120,0,0,0.38)] transition hover:bg-[#780000] active:scale-95 sm:h-12 sm:px-7 sm:text-[12px]">
                 Explorer le marché <ArrowRight size={16} strokeWidth={2.8} />
               </a>
             </div>
@@ -459,62 +459,66 @@ export default function Feed() {
           {/* Visuels e-commerce — desktop (flottants + légendes) */}
           <div data-hero-visual className="pointer-events-none absolute right-[2%] top-[38%] z-0 hidden w-[clamp(300px,26vw,460px)] -translate-y-1/2 flex-col items-center xl:flex">
             <img src="/images/illustrations/hero-cart-3d.webp" alt="Panier Djassa sur mobile — achats en ligne et livraison" className="art-warm w-full select-none object-contain opacity-95 drop-shadow-[0_30px_60px_rgba(0,0,0,0.6)]"  loading="eager" decoding="async" fetchPriority="high" />
-            <div className="mt-1 rounded-[5px] bg-black/55 px-3.5 py-1.5 text-center shadow-card backdrop-blur-md">
-              <p className="font-spacegrotesk text-[10px] font-extrabold uppercase tracking-[0.14em] text-white">Livré en confiance</p>
-              <p className="font-DM-Sans text-[9px] text-white/65">Paiement sécurisé · Escrow + PIN</p>
+            <div className="mt-1 rounded-[5px] bg-djassa-black/70 px-3.5 py-1.5 text-center shadow-card">
+              <p className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.14em] text-white">Livré en confiance</p>
+              <p className="font-DM-Sans text-xs text-white/65">Paiement sécurisé · Escrow + PIN</p>
             </div>
           </div>
           <div data-hero-visual className="pointer-events-none absolute left-[0%] top-[40%] z-0 hidden w-[clamp(280px,25vw,440px)] -translate-y-1/2 flex-col items-center xl:flex">
             <img src="/images/hero-bags-burst.webp" alt="Sacs de shopping et cadeaux Djassa" className="w-full select-none object-contain opacity-90 drop-shadow-[0_30px_60px_rgba(0,0,0,0.6)]"  loading="eager" decoding="async" fetchPriority="high" />
-            <div className="mt-1 rounded-[5px] bg-black/70 px-3.5 py-1.5 text-center shadow-card backdrop-blur-md">
-              <p className="font-spacegrotesk text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#780000]">Occasion & Troc</p>
-              <p className="font-DM-Sans text-[9px] text-white/65">Le bon plan seconde main</p>
+            <div className="mt-1 rounded-[5px] bg-djassa-black/70 px-3.5 py-1.5 text-center shadow-card">
+              <p className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.14em] text-[#780000]">Occasion & Troc</p>
+              <p className="font-DM-Sans text-xs text-white/65">Le bon plan seconde main</p>
             </div>
           </div>
           {/* Indicateur de scroll */}
           <div data-hero-cue className="pointer-events-none absolute bottom-[100px] left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-1.5 md:flex md:bottom-[96px]">
-            <span className="font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.2em] text-white/65">Scroll pour découvrir</span>
+            <span className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.2em] text-white/65">Scroll pour découvrir</span>
             <ChevronDown size={16} className="text-[#780000]" strokeWidth={3} />
           </div>
 
           {/* Barre de réassurance — 4 statistiques */}
           <div data-hero-stats className="absolute inset-x-3 bottom-[78px] sm:inset-x-4 md:inset-x-8 md:bottom-6 xl:inset-x-12">
-            <div className="grid grid-cols-2 divide-white/10 rounded-[5px] bg-black/60 shadow-card backdrop-blur-md md:grid-cols-4 md:divide-x">
+            <div className="grid grid-cols-2 divide-white/10 rounded-[5px] bg-djassa-black/70 shadow-card md:grid-cols-4 md:divide-x">
               <div className="flex flex-col gap-1 px-4 py-3.5 sm:px-5">
                 <span className="flex items-center gap-1.5 text-white">
-                  <Star size={14} className="fill-[#780000] text-[#780000]" />
+                  <Star size={16} className="fill-[#780000] text-[#780000]" />
                   <span data-hero-count="4.8" data-decimals="1" data-suffix="/5" className="font-spacegrotesk text-base font-extrabold sm:text-lg">4.8/5</span>
                 </span>
-                <span className="font-DM-Sans text-[8px] font-medium uppercase tracking-[0.16em] text-white/60 sm:text-[8.5px]">Vendeurs notés</span>
+                <span className="font-DM-Sans text-xs font-medium uppercase tracking-[0.16em] text-white/60 sm:text-xs">Vendeurs notés</span>
               </div>
               <div className="flex flex-col gap-1 px-4 py-3.5 sm:px-5">
                 <span className="flex items-center gap-1.5 text-white">
-                  <BadgeCheck size={14} className="text-[#780000]" strokeWidth={2.6} />
+                  <BadgeCheck size={16} className="text-[#780000]" strokeWidth={2.6} />
                   <span data-hero-count="50" data-suffix="+" className="font-spacegrotesk text-base font-extrabold sm:text-lg">50+</span>
                 </span>
-                <span className="font-DM-Sans text-[8px] font-medium uppercase tracking-[0.16em] text-white/60 sm:text-[8.5px]">Boutiques vérifiées</span>
+                <span className="font-DM-Sans text-xs font-medium uppercase tracking-[0.16em] text-white/60 sm:text-xs">Boutiques vérifiées</span>
               </div>
               <div className="flex flex-col gap-1 px-4 py-3.5 sm:px-5">
                 <span className="flex items-center gap-1.5 text-white">
-                  <Package size={14} className="text-[#780000]" strokeWidth={2.2} />
+                  <Package size={16} className="text-[#780000]" strokeWidth={2.2} />
                   <span data-hero-count="1500" data-suffix="+" data-thousands className="font-spacegrotesk text-base font-extrabold sm:text-lg">1 500+</span>
                 </span>
-                <span className="font-DM-Sans text-[8px] font-medium uppercase tracking-[0.16em] text-white/60 sm:text-[8.5px]">Articles publiés</span>
+                <span className="font-DM-Sans text-xs font-medium uppercase tracking-[0.16em] text-white/60 sm:text-xs">Articles publiés</span>
               </div>
               <div className="flex flex-col gap-1 px-4 py-3.5 sm:px-5">
                 <span className="flex items-center gap-1.5 text-white">
-                  <ShieldCheck size={14} className="text-[#780000]" strokeWidth={2.2} />
+                  <ShieldCheck size={16} className="text-[#780000]" strokeWidth={2.2} />
                   <span className="font-spacegrotesk text-[12px] font-extrabold leading-tight sm:text-base">Escrow + PIN</span>
                 </span>
-                <span className="font-DM-Sans text-[8px] font-medium uppercase tracking-[0.16em] text-white/60 sm:text-[8.5px]">Paiement sécurisé</span>
+                <span className="font-DM-Sans text-xs font-medium uppercase tracking-[0.16em] text-white/60 sm:text-xs">Paiement sécurisé</span>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Voile crème — transition vers la section promo pendant le scroll pinné */}
-        <div data-hero-veil className="pointer-events-none absolute inset-0 z-20 bg-djassa-cream opacity-0" />
       </section>
+
+      {/* ===== Section PUBLICITAIRE plein écran (après le hero) ===== */}
+      <AdCarousel products={articles} onBrowse={scrollToFeed} />
+
+      {/* Bandeau promo administrable (type=promo) — masqué si aucune promo active */}
+      <PromoBanner />
 
       {/* ===== Section OFFRES — split 50/50 : promo (gauche) + vitrine (droite) ===== */}
       <section ref={promoRef} className="bg-djassa-cream py-8 sm:py-12" aria-label="Offres spéciales Djassa">
@@ -523,11 +527,11 @@ export default function Feed() {
 
             {/* Colonne gauche — Boostez vos économies */}
             <div data-promo-col className="relative flex h-full min-h-[300px] flex-col rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] p-5 shadow-card sm:p-6 lg:min-h-0 lg:overflow-hidden">
-              <div data-promo-glow className="pointer-events-none absolute -left-14 top-8 h-36 w-36 rounded-[5px] bg-djassa-red/5 blur-2xl" aria-hidden="true" />
-              <div className="pointer-events-none absolute -right-10 bottom-6 h-40 w-40 rounded-[5px] bg-yellow-400/10 blur-2xl" aria-hidden="true" />
+              <div data-promo-glow className="pointer-events-none absolute -left-14 top-8 h-36 w-36 rounded-[5px] bg-djassa-red/5" aria-hidden="true" />
+              <div className="pointer-events-none absolute -right-10 bottom-6 h-40 w-40 rounded-[5px] bg-yellow-400/10" aria-hidden="true" />
               <div className="relative flex min-h-0 flex-1 flex-col justify-between gap-3">
                 <div className="flex shrink-0 items-start justify-between gap-3">
-                  <span data-promo-badge className="inline-flex w-fit items-center gap-2 rounded-[5px] bg-djassa-red/10 px-3 py-1.5 text-[9px] font-spacegrotesk font-extrabold uppercase tracking-[0.22em] text-djassa-red">
+                  <span data-promo-badge className="inline-flex w-fit items-center gap-2 rounded-[5px] bg-djassa-red/10 px-3 py-1.5 text-xs font-spacegrotesk font-extrabold uppercase tracking-[0.22em] text-djassa-red">
                     <Zap size={20} strokeWidth={3} fill="currentColor" /> Offre spéciale
                   </span>
                   <img data-promo-stamp src="/images/promo-stamp.webp" alt="PROMO" aria-hidden="true" className="pointer-events-none h-12 w-auto shrink-0 -rotate-[10deg] select-none object-contain opacity-90 sm:h-14 lg:h-16" loading="lazy" />
@@ -548,10 +552,10 @@ export default function Feed() {
                     Ne ratez pas nos offres exclusives. Économisez sur l'occasion certifiée, le troc malin et le neuf boutique — directement sur le Djassa, en FCFA.
                   </p>
                   <div data-promo-buttons className="mt-3.5 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
-                    <a href="#feed" onClick={scrollToFeed} className="inline-flex h-11 items-center gap-2 rounded-[5px] bg-djassa-black px-5 font-spacegrotesk text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-white transition hover:bg-djassa-red active:scale-95 sm:px-6 sm:text-[11px]">
+                    <a href="#feed" onClick={scrollToFeed} className="inline-flex h-11 items-center gap-2 rounded-[5px] bg-djassa-black px-5 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.14em] text-white transition hover:bg-djassa-red active:scale-95 sm:px-6 sm:text-xs">
                       Voir les offres <ArrowRight size={24} strokeWidth={3} />
                     </a>
-                    <Link to="/souhaits" className="inline-flex h-11 items-center gap-2 rounded-[5px] bg-djassa-cream px-4 font-spacegrotesk text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-djassa-black shadow-card transition hover:text-djassa-red active:scale-95 sm:px-5 sm:text-[11px]">
+                    <Link to="/souhaits" className="inline-flex h-11 items-center gap-2 rounded-[5px] bg-djassa-cream px-4 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.14em] text-djassa-black shadow-card transition hover:text-djassa-red active:scale-95 sm:px-5 sm:text-xs">
                       Publier un besoin
                     </Link>
                   </div>
@@ -565,13 +569,13 @@ export default function Feed() {
                 <h3 className="flex items-center gap-2 font-spacegrotesk text-base font-extrabold tracking-tight text-djassa-black sm:text-lg">
                   <Zap size={16} className="text-[#780000]" strokeWidth={2.6} fill="currentColor" />
                   Les offres à saisir
-                  <span className="font-DM-Sans text-[9px] font-semibold uppercase tracking-[0.18em] text-djassa-black/70">/ {promoItems.length}</span>
+                  <span className="font-DM-Sans text-xs font-semibold uppercase tracking-[0.18em] text-djassa-black/70">/ {promoItems.length}</span>
                 </h3>
                 <div data-promo-arrows className="hidden items-center gap-2 sm:flex">
-                  <button onClick={() => scrollPromo(-1)} aria-label="Offre précédente" className="flex h-10 w-10 items-center justify-center rounded-[5px] bg-djassa-black text-white shadow-md transition hover:bg-djassa-red active:scale-95">
+                  <button onClick={() => scrollPromo(-1)} aria-label="Offre précédente" className="flex h-11 w-11 items-center justify-center rounded-[5px] bg-djassa-black text-white shadow-md transition hover:bg-djassa-red active:scale-95">
                     <ChevronLeft size={18} strokeWidth={3} />
                   </button>
-                  <button onClick={() => scrollPromo(1)} aria-label="Offre suivante" className="flex h-10 w-10 items-center justify-center rounded-[5px] bg-djassa-red text-white shadow-pop transition hover:bg-djassa-red-strong active:scale-95">
+                  <button onClick={() => scrollPromo(1)} aria-label="Offre suivante" className="flex h-11 w-11 items-center justify-center rounded-[5px] bg-djassa-red text-white shadow-pop transition hover:bg-djassa-red-strong active:scale-95">
                     <ChevronRight size={18} strokeWidth={3} />
                   </button>
                 </div>
@@ -620,23 +624,23 @@ export default function Feed() {
                         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/55 to-transparent" />
                         <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
                           {isFlash && (
-                            <span className="inline-flex items-center gap-1 rounded-[5px] bg-[#780000] px-2.5 py-1 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-wide text-white shadow-md">
+                            <span className="inline-flex items-center gap-1 rounded-[5px] bg-[#780000] px-2.5 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white shadow-md">
                               <Zap size={16} strokeWidth={3} fill="currentColor" /> -{discount}% • FLASH
                             </span>
                           )}
                           {!isFlash && (
-                            <span className="inline-flex items-center rounded-[5px] bg-djassa-black px-2.5 py-1 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-wide text-white shadow-md">
+                            <span className="inline-flex items-center rounded-[5px] bg-djassa-black px-2.5 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white shadow-md">
                               POPULAIRE
                             </span>
                           )}
                           {trocable && (
                             <span className="badge-troc !px-2 !py-1"><ArrowLeftRight size={16} strokeWidth={3.5} /> Troc</span>
                           )}
-                          <span className="inline-flex rounded-[5px] bg-white/95 px-2.5 py-1 font-spacegrotesk text-[9px] font-bold uppercase tracking-[0.12em] text-djassa-black shadow-sm">
+                          <span className="inline-flex rounded-[5px] bg-white/95 px-2.5 py-1 font-spacegrotesk text-xs font-bold uppercase tracking-[0.12em] text-djassa-black shadow-sm">
                             {CONDITION_LABELS[offer.condition] ?? offer.condition}
                           </span>
                         </div>
-                        <span className="absolute bottom-2 left-2 rounded-[5px] bg-djassa-black px-2.5 py-1 font-DM-Sans text-[8.5px] font-semibold uppercase tracking-wide text-white shadow-sm">
+                        <span className="absolute bottom-2 left-2 rounded-[5px] bg-djassa-black px-2.5 py-1 font-DM-Sans text-xs font-semibold uppercase tracking-wide text-white shadow-sm">
                           {offer.categorie}
                         </span>
                         <button
@@ -644,7 +648,7 @@ export default function Feed() {
                           onClick={(e) => addPromoToCart(e, offer)}
                           aria-label={cart.has(offer.id) ? 'Déjà dans le panier' : 'Ajouter au panier'}
                           title={cart.has(offer.id) ? 'Déjà dans le panier' : 'Ajouter au panier'}
-                          className={`absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-[5px] shadow-lg ring-2  backdrop-blur transition hover:scale-110 active:scale-95 ${cart.has(offer.id) ? 'bg-emerald-600 text-white' : 'bg-gradient-to-br from-[#780000] to-[#780000] text-white'}`}
+                          className={`absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-[5px] shadow-lg ring-2 transition hover:scale-110 active:scale-95 ${cart.has(offer.id) ? 'bg-emerald-600 text-white' : 'bg-gradient-to-br from-[#780000] to-[#780000] text-white'}`}
                         >
                           {cart.has(offer.id) ? <Check size={24} strokeWidth={3} /> : <ShoppingCart size={24} strokeWidth={2.6} />}
                         </button>
@@ -653,18 +657,18 @@ export default function Feed() {
                       {/* Infos produit */}
                       <div className="flex flex-col px-4 py-3 sm:px-4 sm:py-3.5">
                         <Link to={`/article/${offer.id}`} className="block">
-                          <h4 className="line-clamp-2 font-spacegrotesk text-[13.5px] font-bold leading-snug tracking-[-0.01em] text-djassa-black transition group-hover:text-djassa-red sm:text-[14.5px]">{offer.titre}</h4>
+                          <h4 className="line-clamp-2 font-spacegrotesk text-[13.5px] font-bold leading-snug tracking-[-0.01em] text-djassa-black transition group-hover:text-djassa-red sm:text-[14.5px]" title={offer.titre}>{offer.titre}</h4>
                         </Link>
                         <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
                           <span className="font-spacegrotesk text-[15px] font-extrabold tracking-tight text-[#780000] sm:text-[17px]">{formatFCFA(offer.prix_actuel ?? offer.prix)}</span>
-                          {isFlash && <span className="font-DM-Sans text-[11px] font-medium text-djassa-black/70 line-through">{formatFCFA(offer.prix)}</span>}
+                          {isFlash && <span className="font-DM-Sans text-xs font-medium text-djassa-black/70 line-through">{formatFCFA(offer.prix)}</span>}
                         </div>
                         <div className="mt-2 flex items-center justify-between gap-1.5">
-                          <span className="truncate font-DM-Sans text-[9.5px] text-djassa-black/70">{offer.boutique?.nom_boutique ?? offer.proprietaire?.nom ?? 'Particulier'}{offer.quartier ? ` · ${offer.quartier}` : ''}</span>
+                          <span className="truncate font-DM-Sans text-xs text-djassa-black/70" title={`${offer.boutique?.nom_boutique ?? offer.proprietaire?.nom ?? 'Particulier'}${offer.quartier ? ` · ${offer.quartier}` : ''}`}>{offer.boutique?.nom_boutique ?? offer.proprietaire?.nom ?? 'Particulier'}{offer.quartier ? ` · ${offer.quartier}` : ''}</span>
                           <button
                             type="button"
                             onClick={() => navigate(`/article/${offer.id}${trocable ? '?troc=1' : ''}`)}
-                            className="inline-flex h-6 shrink-0 items-center justify-center gap-1 rounded-[5px] bg-[#780000] px-3 font-spacegrotesk text-[8.5px] font-extrabold uppercase tracking-[0.1em] text-white transition hover:bg-[#780000] active:scale-95"
+                            className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center gap-1 rounded-[5px] bg-[#780000] px-3 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.1em] text-white transition hover:bg-[#780000] active:scale-95"
                           >
                             {trocable ? <><ArrowLeftRight size={20} strokeWidth={2.8} /> Troc</> : 'Voir'}
                           </button>
@@ -692,7 +696,7 @@ export default function Feed() {
           {/* En-tête */}
           <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
-              <span className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red/10 px-3 py-1.5 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.2em] text-djassa-red">
+              <span className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red/10 px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.2em] text-djassa-red">
                 <Tag size={20} strokeWidth={3} /> Le marché Djassa
               </span>
               <h2 className="mt-3 font-spacegrotesk text-[1.9rem] font-black leading-[1.05] tracking-tight text-djassa-black sm:text-4xl">
@@ -708,14 +712,14 @@ export default function Feed() {
               <Link to="/panier" className="group relative hidden h-24 w-24 items-center justify-center rounded-[5px] bg-djassa-red/5 transition hover:bg-djassa-red/10 md:flex" aria-label={`Mon panier — ${cartCount} article${cartCount > 1 ? 's' : ''}`}>
                 <img src="/images/cart-sale.webp" alt="Panier Djassa" className="h-20 w-20 object-contain"  loading="lazy" decoding="async" />
                 {cartCount > 0 && (
-                  <span key={cartCount} className="cart-badge-pop absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-[5px] bg-[#780000] px-1.5 font-spacegrotesk text-[10px] font-extrabold text-white shadow-md ring-2">
+                  <span key={cartCount} className="cart-badge-pop absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-[5px] bg-[#780000] px-1.5 font-spacegrotesk text-xs font-extrabold text-white shadow-md ring-2">
                     {cartCount > 9 ? '9+' : cartCount}
                   </span>
                 )}
               </Link>
               <div className="flex items-center gap-2 rounded-[5px] bg-djassa-cloud border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] px-4 py-3">
                 <span className="font-spacegrotesk text-xl font-extrabold text-djassa-black">{total}</span>
-                <span className="font-DM-Sans text-[10px] font-semibold uppercase leading-tight tracking-wide text-djassa-black/70">annonces<br />disponibles</span>
+                <span className="font-DM-Sans text-xs font-semibold uppercase leading-tight tracking-wide text-djassa-black/70">annonces<br />disponibles</span>
               </div>
             </div>
           </div>
@@ -733,12 +737,12 @@ export default function Feed() {
                 className="w-full bg-transparent font-DM-Sans text-[13px] text-djassa-black outline-none placeholder:text-djassa-gray/70"
               />
               {searchInput && (
-                <button type="button" onClick={() => { setSearchInput(''); if (q) clearQuery(); }} aria-label="Effacer la recherche" className="rounded-[5px] p-1 text-djassa-black/70 transition hover:bg-djassa-cloud hover:text-djassa-red">
+                <button type="button" onClick={() => { setSearchInput(''); if (q) clearQuery(); }} aria-label="Effacer la recherche" className="flex h-11 w-11 min-h-[44px] shrink-0 items-center justify-center -my-1.5 -mr-2 rounded-[5px] text-djassa-black/70 transition hover:bg-djassa-cloud hover:text-djassa-red">
                   <X size={24} strokeWidth={2.6} />
                 </button>
               )}
             </div>
-            <button type="submit" className="inline-flex h-[46px] items-center justify-center gap-2 rounded-[5px] bg-[#780000] border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] px-6 font-spacegrotesk text-[11px] font-extrabold uppercase tracking-[0.12em] text-white shadow-[0_6px_18px_rgba(120,0,0,0.3)] transition hover:bg-[#780000] active:scale-95">
+            <button type="submit" className="inline-flex h-[46px] items-center justify-center gap-2 rounded-[5px] bg-[#780000] border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] px-6 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.12em] text-white shadow-[0_6px_18px_rgba(120,0,0,0.3)] transition hover:bg-[#780000] active:scale-95">
               <Search size={24} strokeWidth={2.8} /> Rechercher
             </button>
           </form>
@@ -747,33 +751,33 @@ export default function Feed() {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               {q && (
-                <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-black px-3 py-1.5 font-DM-Sans text-[10px] font-semibold text-white">
+                <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-black px-3 py-1.5 font-DM-Sans text-xs font-semibold text-white">
                   « {q} »
-                  <button type="button" onClick={clearQuery} aria-label="Retirer la recherche" className="ml-0.5 rounded-[5px] p-0.5 transition hover:bg-white/20"><X size={20} strokeWidth={3} /></button>
+                  <button type="button" onClick={clearQuery} aria-label="Retirer la recherche" className="ml-0.5 -mr-5 -my-3.5 flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-start pl-0.5 rounded-[5px] transition hover:bg-white/20"><X size={20} strokeWidth={3} /></button>
                 </span>
               )}
               {category && (
-                <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-red px-3 py-1.5 font-DM-Sans text-[10px] font-semibold text-white">
+                <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-red px-3 py-1.5 font-DM-Sans text-xs font-semibold text-white">
                   {category}
-                  <button type="button" onClick={clearCategory} aria-label="Retirer le filtre catégorie" className="ml-0.5 rounded-[5px] p-0.5 transition hover:bg-white/20"><X size={20} strokeWidth={3} /></button>
+                  <button type="button" onClick={clearCategory} aria-label="Retirer le filtre catégorie" className="ml-0.5 -mr-5 -my-3.5 flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-start pl-0.5 rounded-[5px] transition hover:bg-white/20"><X size={20} strokeWidth={3} /></button>
                 </span>
               )}
               {marche && (
-                <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-red px-3 py-1.5 font-DM-Sans text-[10px] font-semibold text-white">
+                <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-red px-3 py-1.5 font-DM-Sans text-xs font-semibold text-white">
                   {marche === 'neuf' ? 'Boutiques Pro' : 'Seconde main'}
-                  <button type="button" onClick={clearMarche} aria-label="Retirer le filtre marché" className="ml-0.5 rounded-[5px] p-0.5 transition hover:bg-white/20"><X size={20} strokeWidth={3} /></button>
+                  <button type="button" onClick={clearMarche} aria-label="Retirer le filtre marché" className="ml-0.5 -mr-5 -my-3.5 flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-start pl-0.5 rounded-[5px] transition hover:bg-white/20"><X size={20} strokeWidth={3} /></button>
                 </span>
               )}
-              <span className="font-DM-Sans text-[10px] uppercase tracking-wide text-djassa-black/70">
+              <span className="font-DM-Sans text-xs uppercase tracking-wide text-djassa-black/70">
                 {isLoading ? 'Recherche…' : `${total} résultat${total > 1 ? 's' : ''}`}
               </span>
             </div>
-            <label className="inline-flex items-center gap-2 font-DM-Sans text-[10px] font-semibold uppercase tracking-wide text-djassa-black/70">
-              <SlidersHorizontal size={13} strokeWidth={2.4} /> Trier par
+            <label className="inline-flex items-center gap-2 font-DM-Sans text-xs font-semibold uppercase tracking-wide text-djassa-black/70">
+              <SlidersHorizontal size={16} strokeWidth={2.4} /> Trier par
               <select
                 value={sort}
                 onChange={(e) => setSort(e.target.value)}
-                className="rounded-[5px] bg-white px-3 py-1.5 font-spacegrotesk text-[10px] font-bold text-djassa-black shadow-card outline-none transition focus:ring-2 focus:ring-djassa-red/25"
+                className="min-h-[44px] rounded-[5px] bg-white px-3 py-1.5 font-spacegrotesk text-xs font-bold text-djassa-black shadow-card outline-none transition focus:ring-2 focus:ring-djassa-red/25"
               >
                 <option value="latest">Plus récents</option>
                 <option value="popular">Populaires</option>
@@ -810,12 +814,12 @@ export default function Feed() {
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-5">
                   {canLoadMore && (
                     <button className="btn-outline btn-sm" onClick={loadMore} disabled={isFetchingNextPage}>
-                      {isFetchingNextPage ? <><Spinner size={24} /> Chargement…</> : <><ChevronDown size={14} /> Charger plus d’annonces</>}
+                      {isFetchingNextPage ? <><Spinner size={24} /> Chargement…</> : <><ChevronDown size={16} /> Charger plus d’annonces</>}
                     </button>
                   )}
                   {visiblePages > 1 && (
-                    <button className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-black px-4 py-2 font-spacegrotesk text-[11px] font-bold text-white transition hover:bg-djassa-red active:scale-95" onClick={collapseList}>
-                      <ChevronUp size={14} /> Réduire la liste
+                    <button className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] bg-djassa-black px-4 py-2 font-spacegrotesk text-xs font-bold text-white transition hover:bg-djassa-red active:scale-95" onClick={collapseList}>
+                      <ChevronUp size={16} /> Réduire la liste
                     </button>
                   )}
                 </div>

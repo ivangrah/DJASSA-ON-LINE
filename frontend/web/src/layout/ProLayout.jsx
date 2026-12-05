@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity, ArrowLeftRight, BadgeCheck, Bell, BellRing, LayoutDashboard,
-  LogOut, Menu, ReceiptText, Server, Settings, Settings2, ShieldCheck, ShoppingBag, Sparkles, Store, Users, X,
+  LogOut, Megaphone, Menu, ReceiptText, Server, Settings, Settings2, ShieldCheck, ShoppingBag, Sparkles, Store, Users, X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Avatar } from '../components/ui';
@@ -25,6 +25,7 @@ const ADMIN_NAV = [
   { to: '/admin?tab=boutiques', tab: 'boutiques', label: 'Boutiques & CA', short: 'Boutiques', icon: Store },
   { to: '/admin?tab=offres', tab: 'offres', label: 'Offres & Plans', short: 'Offres', icon: ReceiptText },
   { to: '/admin?tab=notifications', tab: 'notifications', label: 'Notifications & Email', short: 'Notif', icon: BellRing },
+  { to: '/admin/publicites', label: 'Publicités & Promos', short: 'Pubs', icon: Megaphone },
   { to: '/admin?tab=system', tab: 'system', label: 'Maintenance & Profil', short: 'Système', icon: Settings },
 ];
 
@@ -34,7 +35,8 @@ function SidebarContent({ onNavigate, counts }) {
 
   const isAdmin = user?.role === 'admin';
   const nav = isAdmin ? ADMIN_NAV : NAV;
-  const activeTab = new URLSearchParams(location.search).get('tab') || 'overview';
+  // Les onglets ?tab= ne sont actifs que sur /admin ; les sous-pages admin ont leur propre route.
+  const activeTab = location.pathname === '/admin' ? (new URLSearchParams(location.search).get('tab') || 'overview') : null;
 
   // Correction défensive d'une ancienne valeur mal orthographiée en base.
   const nomBoutique = (boutique?.nom_boutique ?? 'Boutique à créer').replace('Quincallierie', 'Quincaillerie');
@@ -52,7 +54,7 @@ function SidebarContent({ onNavigate, counts }) {
             <p className="font-display text-[1.25rem] font-extrabold leading-none tracking-tight">
               Djassa <span className="text-white/45">Online</span>
             </p>
-            <p className={`mt-1.5 uppercase ${isAdmin ? 'font-sans text-[10px] font-semibold tracking-[0.14em] text-white/75' : 'font-display text-[0.625rem] font-extrabold tracking-[0.24em] text-djassa-red'}`}>
+            <p className={`mt-1.5 uppercase ${isAdmin ? 'font-sans text-xs font-semibold tracking-[0.14em] text-white/75' : 'font-display text-xs font-extrabold tracking-[0.24em] text-djassa-red'}`}>
               {isAdmin ? 'Supervision plateforme' : 'Espace vendeur'}
             </p>
           </div>
@@ -62,7 +64,6 @@ function SidebarContent({ onNavigate, counts }) {
       {/* ===== IDENTITÉ / BADGE ADMIN ===== */}
       <div className="px-4">
         <div className="relative overflow-hidden rounded-[5px] bg-white/10 px-3.5 py-3.5">
-          <div className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-[5px] bg-white/10 blur-2xl" aria-hidden="true" />
           <div className="relative flex items-center gap-3">
             <Avatar name={isAdmin ? 'SA' : nomBoutique} size={42} tone="red" />
             <div className="min-w-0 flex-1">
@@ -70,7 +71,7 @@ function SidebarContent({ onNavigate, counts }) {
                 <>
                   <p className="font-sans text-[0.875rem] font-extrabold uppercase tracking-[0.14em] text-white">SUPER ADMIN</p>
                   <p className="mt-1 inline-flex items-center gap-1 rounded-[5px] bg-white/12 px-2 py-1 font-sans text-[0.8125rem] font-extrabold uppercase tracking-[0.12em] text-white/90">
-                    <ShieldCheck size={12} aria-hidden="true" /> Accès Total
+                    <ShieldCheck size={16} aria-hidden="true" /> Accès Total
                   </p>
                 </>
               ) : (
@@ -78,9 +79,9 @@ function SidebarContent({ onNavigate, counts }) {
                   <p className="truncate font-sans text-[0.9375rem] font-extrabold">{nomBoutique}</p>
                   <p className="mt-0.5 flex items-center gap-1 text-[0.8125rem] font-bold uppercase tracking-wide text-white/55">
                     {boutique?.verifie ? (
-                      <><BadgeCheck size={14} className="text-white" /> Vendeur vérifié</>
+                      <><BadgeCheck size={16} className="text-white" /> Vendeur vérifié</>
                     ) : (
-                      <><Sparkles size={14} className="text-white" /> Offre Pro active</>
+                      <><Sparkles size={16} className="text-white" /> Offre Pro active</>
                     )}
                   </p>
                 </>
@@ -100,11 +101,11 @@ function SidebarContent({ onNavigate, counts }) {
       </div>
 
       {/* ===== NAVIGATION ===== */}
-      <nav className={`mt-4 flex-1 px-3 ${isAdmin ? 'space-y-0.5 overflow-y-hidden' : 'space-y-1 overflow-y-auto'}`} aria-label="Navigation espace Pro">
-        <p className={`px-3.5 uppercase ${isAdmin ? 'mb-1 font-sans text-[11px] font-bold tracking-[0.12em] text-white/60' : 'mb-2 font-display text-[0.625rem] font-extrabold tracking-[0.24em] text-white/50'}`}>Pilotage</p>
+      <nav className={`mt-4 min-h-0 flex-1 px-3 ${isAdmin ? 'space-y-0.5 overflow-y-auto overscroll-contain' : 'space-y-1 overflow-y-auto'}`} aria-label="Navigation espace Pro">
+        <p className={`px-3.5 uppercase ${isAdmin ? 'mb-1 font-sans text-xs font-bold tracking-[0.12em] text-white/60' : 'mb-2 font-display text-xs font-extrabold tracking-[0.24em] text-white/50'}`}>Pilotage</p>
 
         {nav.map(({ to, end, label, icon: Icon, key, tab }) => {
-          const active = isAdmin ? activeTab === tab : undefined;
+          const active = isAdmin ? (tab ? activeTab === tab : location.pathname.startsWith(to)) : undefined;
           return (
             <NavLink
               key={to}
@@ -134,7 +135,7 @@ function SidebarContent({ onNavigate, counts }) {
                     </span>
                     <span className="min-w-0 flex-1 leading-tight">{label}</span>
                     {key && counts[key] > 0 && (
-                      <span className="flex h-[1.375rem] min-w-[1.375rem] shrink-0 items-center justify-center rounded-[5px] bg-white px-1 font-sans text-[0.6875rem] font-extrabold tabular-nums text-[#780000]">
+                      <span className="flex h-[1.375rem] min-w-[1.375rem] shrink-0 items-center justify-center rounded-[5px] bg-white px-1 font-sans text-xs font-extrabold tabular-nums text-[#780000]">
                         {counts[key] > 9 ? '9+' : counts[key]}
                       </span>
                     )}
@@ -151,10 +152,10 @@ function SidebarContent({ onNavigate, counts }) {
         <div className="relative overflow-hidden rounded-[5px] bg-white/[0.04] p-3.5">
           {isAdmin ? (
             <>
-              <p className="font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-white/60">État Système</p>
+              <p className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-white/60">État Système</p>
               <div className="mt-2.5 flex items-center gap-2">
                 <span className="flex h-7 w-7 items-center justify-center rounded-[5px] bg-emerald-500/15 text-emerald-300">
-                  <Server size={14} aria-hidden="true" />
+                  <Server size={16} aria-hidden="true" />
                 </span>
                 <span className="font-sans text-sm font-medium text-white/90"><span className="font-mono tabular-nums">5</span> Microservices Actifs</span>
               </div>
@@ -188,7 +189,7 @@ function SidebarContent({ onNavigate, counts }) {
           <button
             type="button"
             onClick={logout}
-            className="shrink-0 rounded-[5px] p-1.5 text-white/50 transition hover:bg-black/25 hover:text-white"
+            className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center -my-1.5 -mr-1.5 rounded-[5px] text-white/50 transition hover:bg-black/25 hover:text-white"
             aria-label="Se déconnecter"
           >
             <LogOut size={20} />
@@ -244,7 +245,7 @@ export default function ProLayout() {
           <button className="absolute inset-0 bg-[#0A0A0A]/40" onClick={() => setDrawer(false)} aria-label="Fermer le menu" />
           <div className="absolute inset-y-0 left-0 w-[290px] max-w-[86vw] animate-[drawerIn_.28s_cubic-bezier(.22,1,.36,1)] shadow-2xl">
             <SidebarContent onNavigate={() => setDrawer(false)} counts={counts} />
-            <button onClick={() => setDrawer(false)} className="absolute right-3 top-4 rounded-[5px] bg-white/10 p-1.5 text-white" aria-label="Fermer">
+            <button onClick={() => setDrawer(false)} className="absolute right-3 top-4 flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-[5px] bg-white/10 text-white" aria-label="Fermer">
               <X size={20} />
             </button>
           </div>
@@ -253,13 +254,13 @@ export default function ProLayout() {
 
       <div className="md:pl-72">
         {/* Barre supérieure */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xl">
+        <header className="sticky top-0 z-30 bg-white">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
-            <button onClick={() => setDrawer(true)} className="rounded-[5px] p-2 text-djassa-black/70 transition hover:bg-djassa-cloud md:hidden" aria-label="Ouvrir le menu">
+            <button onClick={() => setDrawer(true)} className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-[5px] text-djassa-black/70 transition hover:bg-djassa-cloud md:hidden" aria-label="Ouvrir le menu">
               <Menu size={22} />
             </button>
             <div className="min-w-0">
-              <p className={`${isAdmin ? 'font-sans text-[11px] font-bold uppercase tracking-[0.15em] text-[#780000]' : 'font-display text-[0.8125rem] font-extrabold uppercase tracking-[0.2em] text-djassa-red'}`}>
+              <p className={`${isAdmin ? 'font-sans text-xs font-bold uppercase tracking-[0.15em] text-[#780000]' : 'font-display text-[0.8125rem] font-extrabold uppercase tracking-[0.2em] text-djassa-red'}`}>
                 {isAdmin ? 'Administration' : 'Espace vendeur Pro'}
               </p>
               <p className={`truncate ${isAdmin ? 'font-display text-base font-bold tracking-tight text-neutral-950' : 'font-display text-[1rem] font-extrabold'}`}>
@@ -269,13 +270,13 @@ export default function ProLayout() {
 
             <div className="ml-auto flex items-center gap-2">
               <SoundToggle className="text-djassa-black/60 hover:bg-djassa-cloud hover:text-djassa-black" />
-              <Link to="/messages" data-notification-bell className="hidden rounded-[5px] p-2 text-djassa-black/60 transition hover:bg-djassa-cloud hover:text-djassa-black sm:inline-flex active:scale-[0.98]" aria-label="Notifications — mes messages">
+              <Link to="/messages" data-notification-bell className="hidden h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-[5px] text-djassa-black/60 transition hover:bg-djassa-cloud hover:text-djassa-black sm:inline-flex active:scale-[0.98]" aria-label="Notifications — mes messages">
                 <Bell size={24} />
               </Link>
               <Link to="/" className="hidden rounded-[5px] px-3 py-2 font-sans text-[0.875rem] font-extrabold text-djassa-black/70 transition hover:text-djassa-red sm:inline-flex">
                 Marché
               </Link>
-              <Link to={isAdmin ? '/admin' : '/dashboard-pro/ma-boutique'} className="rounded-[5px] ring-2 ring-transparent transition hover:ring-djassa-red/40" aria-label={isAdmin ? 'Mon profil admin' : 'Mon profil Pro'}>
+              <Link to={isAdmin ? '/admin' : '/dashboard-pro/ma-boutique'} className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-[5px] ring-2 ring-transparent transition hover:ring-djassa-red/40" aria-label={isAdmin ? 'Mon profil admin' : 'Mon profil Pro'}>
                 <Avatar name={user?.nom} size={34} tone="red" />
               </Link>
             </div>
@@ -288,31 +289,31 @@ export default function ProLayout() {
       </div>
 
       {/* Barre mobile (masquée si le drawer est ouvert ou sur grand écran) */}
-      <nav className={`fixed inset-x-0 bottom-0 z-50 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden ${drawer ? 'hidden' : ''}`} aria-label="Navigation Pro mobile">
+      <nav className={`fixed inset-x-0 bottom-0 z-50 bg-white pb-[env(safe-area-inset-bottom)] md:hidden ${drawer ? 'hidden' : ''}`} aria-label="Navigation Pro mobile">
         <div className="mx-auto flex max-w-lg items-stretch justify-around px-1">
           {nav.filter((item) => !item.desktopOnly).map(({ to, end, short, icon: Icon, key, tab }) => {
-            const activeTab = new URLSearchParams(location.search).get('tab') || 'overview';
+            const activeTab = location.pathname === '/admin' ? (new URLSearchParams(location.search).get('tab') || 'overview') : null;
             return (
               <NavLink
                 key={to}
                 to={to}
                 end={end}
                 className={({ isActive }) => {
-                  const isItemActive = isAdmin ? activeTab === tab : isActive;
+                  const isItemActive = isAdmin ? (tab ? activeTab === tab : location.pathname.startsWith(to)) : isActive;
                   return `relative flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[0.8125rem] font-bold transition ${
                     isItemActive ? 'text-djassa-red' : 'text-djassa-black/50'
                   }`;
                 }}
               >
                 {({ isActive }) => {
-                  const activeTabNow = new URLSearchParams(location.search).get('tab') || 'overview';
-                  const isItemActive = isAdmin ? activeTabNow === tab : isActive;
+                  const activeTabNow = location.pathname === '/admin' ? (new URLSearchParams(location.search).get('tab') || 'overview') : null;
+                  const isItemActive = isAdmin ? (tab ? activeTabNow === tab : location.pathname.startsWith(to)) : isActive;
                   return (
                     <>
                       <span className="relative">
                         <Icon size={20} strokeWidth={isItemActive ? 2.6 : 2} />
                         {key && counts[key] > 0 && (
-                          <span className="absolute -right-2 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-[5px] bg-djassa-red px-0.5 font-sans text-[0.625rem] font-extrabold text-white">
+                          <span className="absolute -right-2 -top-1 flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-djassa-red px-0.5 font-sans text-xs font-extrabold text-white">
                             {counts[key] > 9 ? '9+' : counts[key]}
                           </span>
                         )}

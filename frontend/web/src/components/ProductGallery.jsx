@@ -37,9 +37,9 @@ export default function ProductGallery({ article, images, className = '' }) {
       )}
 
       {/* Logo Djassa sur l'image */}
-      <div className="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-1 rounded-[5px] bg-black/55 px-1.5 py-1 backdrop-blur-sm">
-        <img src="/images/logo-mark.svg" alt="" className="h-3.5 w-3.5 rounded-[5px]" />
-        <span className="font-spacegrotesk text-[7px] font-extrabold uppercase tracking-wide text-white">Djassa</span>
+      <div className="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-1 rounded-[5px] bg-djassa-black/70 px-1.5 py-1">
+        <img src="/images/logo-mark.svg" alt="" className="h-4 w-4 rounded-[5px]" />
+        <span className="font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white">Djassa</span>
       </div>
 
       {/* Pastilles de navigation (1 point par vue) */}

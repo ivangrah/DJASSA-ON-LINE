@@ -28,7 +28,7 @@ export default function ParticulierLayout() {
   return (
     <div className="min-h-screen bg-djassa-cloud font-DM-Sans text-djassa-black">
       {/* Barre supérieure */}
-      <header className="sticky top-0 z-50 backdrop-blur-xl" style={{ background: 'linear-gradient(135deg, #780000 0%, #4A0000 60%, #140505 100%)' }}>
+      <header className="sticky top-0 z-50" style={{ background: 'linear-gradient(135deg, #780000 0%, #4A0000 60%, #140505 100%)' }}>
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label="Djassa Online — accueil">
             <img src="/images/logo-mark.svg" alt="" className="h-9 w-9 rounded-[5px] shadow-[0_4px_14px_rgba(120,0,0,0.3)]" />
@@ -37,7 +37,7 @@ export default function ParticulierLayout() {
             </span>
           </Link>
 
-          <span className="ml-1 hidden rounded-[5px] bg-white/15 px-2.5 py-1 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.16em] text-white sm:inline-flex">
+          <span className="ml-1 hidden rounded-[5px] bg-white/15 px-2.5 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.16em] text-white sm:inline-flex">
             Espace particulier
           </span>
 
@@ -48,7 +48,7 @@ export default function ParticulierLayout() {
             <Link to="/souhaits" className="rounded-[5px] px-3 py-2 text-[13px] font-semibold text-white/75 transition hover:bg-white/10 hover:text-white">
               Mur des souhaits
             </Link>
-            <Link to="/messages" data-notification-bell className="rounded-[5px] p-2 text-white/80 transition hover:bg-white/10 hover:text-white active:scale-[0.98]" aria-label="Messages">
+            <Link to="/messages" data-notification-bell className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-[5px] text-white/80 transition hover:bg-white/10 hover:text-white active:scale-[0.98]" aria-label="Messages">
               <MessageCircle size={24} />
             </Link>
             <Link to="/publier" className="ml-1 inline-flex items-center gap-1.5 rounded-[5px] bg-white px-3.5 py-2 font-spacegrotesk text-[12px] font-extrabold text-[#780000] shadow-card transition hover:bg-white/85 active:scale-[0.98]">
@@ -57,13 +57,13 @@ export default function ParticulierLayout() {
           </nav>
 
           <SoundToggle className="ml-auto bg-white/10 text-white/85 hover:bg-white/20 hover:text-white md:ml-0" />
-          <Link to="/messages" data-notification-bell className="rounded-[5px] p-2 text-white/80 md:hidden active:scale-[0.98]" aria-label="Messages">
+          <Link to="/messages" data-notification-bell className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-[5px] text-white/80 md:hidden active:scale-[0.98]" aria-label="Messages">
             <Bell size={20} />
           </Link>
-          <Link to="/publier" className="inline-flex items-center gap-1 rounded-[5px] bg-white px-3 py-2 font-spacegrotesk text-[11px] font-extrabold text-[#780000] md:hidden">
+          <Link to="/publier" className="inline-flex items-center gap-1 rounded-[5px] bg-white px-3 py-2 font-spacegrotesk text-xs font-extrabold text-[#780000] md:hidden">
             <PlusCircle size={20} /> Publier
           </Link>
-          <Link to="/dashboard" className="shrink-0 rounded-[5px] ring-2 transition" aria-label="Mon profil">
+          <Link to="/dashboard" className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[5px] ring-2 transition" aria-label="Mon profil">
             <Avatar name={user?.nom} size={34} tone="red" />
           </Link>
           <button
@@ -71,7 +71,7 @@ export default function ParticulierLayout() {
             onClick={logout}
             aria-label="Se déconnecter"
             title="Se déconnecter"
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-[5px] bg-white/10 px-2.5 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-wide text-white transition hover:bg-white/20"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-[5px] bg-white/10 px-2.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-white/20"
           >
             <LogOut size={18} /> <span className="hidden sm:inline">Déconnexion</span>
           </button>
@@ -86,11 +86,11 @@ export default function ParticulierLayout() {
                 <Link
                   key={key}
                   to={`/dashboard?onglet=${key}`}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-[5px] px-3 py-1.5 text-[11px] font-bold transition ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-[5px] px-3 py-1.5 text-xs font-bold transition ${
                     isActive ? 'bg-white text-[#780000] shadow-card' : 'bg-white/10 text-white/75 hover:text-white'
                   }`}
                 >
-                  <Icon size={13} /> {short}
+                  <Icon size={16} /> {short}
                 </Link>
               );
             })}
@@ -105,15 +105,15 @@ export default function ParticulierLayout() {
             <div className="overflow-hidden rounded-[5px] p-5 text-white shadow-card" style={{ background: 'linear-gradient(135deg, #780000 0%, #4A0000 60%, #140505 100%)' }}>
               <div className="flex items-start justify-between gap-2">
                 <Avatar name={user?.nom} size={56} tone="red" className="ring-2 ring-white/25" />
-                <span className="rounded-[5px] bg-white/15 px-2.5 py-1 font-spacegrotesk text-[8px] font-extrabold uppercase tracking-[0.16em] text-white">Gratuit</span>
+                <span className="rounded-[5px] bg-white/15 px-2.5 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.16em] text-white">Gratuit</span>
               </div>
               <div className="mt-3">
                 <p className="font-spacegrotesk text-[15px] font-extrabold leading-tight">{user?.nom}</p>
-                <p className="mt-0.5 truncate text-[11px] text-white/55">{user?.email ?? user?.telephone}</p>
+                <p className="mt-0.5 truncate text-xs text-white/55">{user?.email ?? user?.telephone}</p>
                 <div className="mt-3 flex items-center gap-2 rounded-[5px] bg-white/10 px-3 py-2">
-                  <ShieldCheck size={14} className="text-white" />
+                  <ShieldCheck size={16} className="text-white" />
                   <div className="min-w-0">
-                    <p className="text-[9px] uppercase tracking-wide text-white/40">Confiance Djassa</p>
+                    <p className="text-xs uppercase tracking-wide text-white/40">Confiance Djassa</p>
                     <p className="font-spacegrotesk text-[12px] font-extrabold">{user?.score_confiance ?? 50}/100</p>
                   </div>
                 </div>
@@ -146,12 +146,12 @@ export default function ParticulierLayout() {
               <p className="mt-2 font-spacegrotesk text-[15px] font-extrabold leading-tight">
                 Passer à l’offre Pro pour ouvrir une boutique
               </p>
-              <p className="mt-1 text-[11px] leading-relaxed text-white/80">
+              <p className="mt-1 text-xs leading-relaxed text-white/80">
                 Vendez du neuf, gérez vos stocks et éditez vos factures PDF.
               </p>
               <Link
                 to="/choisir-offre"
-                className="mt-3 inline-flex items-center gap-1.5 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card px-3 py-2 font-spacegrotesk text-[11px] font-extrabold text-djassa-red transition hover:bg-djassa-red-soft active:scale-95"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card px-3 py-2 font-spacegrotesk text-xs font-extrabold text-djassa-red transition hover:bg-djassa-red-soft active:scale-95"
               >
                 Découvrir Pro <ArrowRight size={24} />
               </Link>
@@ -172,13 +172,13 @@ export default function ParticulierLayout() {
 
           {/* Liens mobiles de secours */}
           <div className="mt-8 grid grid-cols-3 gap-2 lg:hidden">
-            <Link to="/" className="flex flex-col items-center gap-1 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card px-2 py-3 text-[10px] font-bold text-djassa-black/65">
+            <Link to="/" className="flex flex-col items-center gap-1 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card px-2 py-3 text-xs font-bold text-djassa-black/65">
               <Store size={16} className="text-djassa-red" /> Marché
             </Link>
-            <Link to="/publier" className="flex flex-col items-center gap-1 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card px-2 py-3 text-[10px] font-bold text-djassa-black/65">
+            <Link to="/publier" className="flex flex-col items-center gap-1 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card px-2 py-3 text-xs font-bold text-djassa-black/65">
               <PackageCheck size={16} className="text-djassa-red" /> Publier
             </Link>
-            <Link to="/choisir-offre" className="flex flex-col items-center gap-1 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card px-2 py-3 text-[10px] font-bold text-djassa-black/65">
+            <Link to="/choisir-offre" className="flex flex-col items-center gap-1 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card px-2 py-3 text-xs font-bold text-djassa-black/65">
               <Wallet size={16} className="text-djassa-red" /> Offre Pro
             </Link>
           </div>

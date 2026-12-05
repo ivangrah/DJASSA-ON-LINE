@@ -27,7 +27,7 @@ export default function ProductCardWide({ article }) {
   const prixActuel = Number(article.prix_actuel ?? article.prix);
   const prixOriginal = Number(article.prix);
   const discount = isFlash ? Math.round((1 - prixActuel / prixOriginal) * 100) : 0;
-  const sellerName = isPro ? article.boutique?.nom_boutique : article.proprietaire?.nom ?? 'Particulier';
+  const sellerName = String((isPro ? article.boutique?.nom_boutique : article.proprietaire?.nom) ?? (isPro ? 'Boutique pro' : 'Particulier')).trim() || (isPro ? 'Boutique pro' : 'Particulier');
   const description = (article.description ?? '').trim();
 
   const addToCart = (e) => {
@@ -96,7 +96,7 @@ export default function ProductCardWide({ article }) {
             setFaved(next);
             if (next) { pulseHeart(e.currentTarget); burstParticles(e.currentTarget, '#780000'); }
           }}
-          className="absolute right-2 top-2 rounded-[5px] bg-white/92 p-1.5 shadow-sm transition hover:scale-110 active:scale-[0.98]"
+          className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-[5px] bg-white/92 shadow-sm transition hover:scale-110 active:scale-[0.98]"
         >
           <Heart size={20} strokeWidth={2.6} className={faved ? 'fill-djassa-red text-djassa-red heart-pop' : 'text-djassa-black'} />
         </button>
@@ -106,12 +106,12 @@ export default function ProductCardWide({ article }) {
           onClick={addToCart}
           aria-label={inCart ? 'Déjà dans le panier' : 'Ajouter au panier'}
           title={inCart ? 'Déjà dans le panier' : 'Ajouter au panier'}
-          className={`group/cart absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-[5px] shadow-lg ring-2  backdrop-blur transition hover:scale-110 active:scale-95 ${justAdded ? 'cart-pop' : ''} ${inCart ? 'bg-emerald-600 text-white' : 'bg-gradient-to-br from-[#780000] to-[#780000] text-white'}`}
+          className={`group/cart absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-[5px] shadow-lg ring-2 transition hover:scale-110 active:scale-95 ${justAdded ? 'cart-pop' : ''} ${inCart ? 'bg-emerald-600 text-white' : 'bg-gradient-to-br from-[#780000] to-[#780000] text-white'}`}
         >
           {justAdded ? <Check size={20} strokeWidth={3} /> : <ShoppingCart size={20} strokeWidth={2.6} />}
         </button>
 
-        <span className="absolute bottom-2 left-2 rounded-[5px] bg-white/92 px-2 py-0.5 text-[7.5px] font-bold uppercase tracking-[0.1em] text-djassa-black shadow-sm">
+        <span className="absolute bottom-2 left-2 rounded-[5px] bg-white/92 px-2 py-0.5 text-xs font-bold uppercase tracking-[0.1em] text-djassa-black shadow-sm">
           {CONDITION_LABELS[article.condition] ?? article.condition}
         </span>
       </div>
@@ -119,32 +119,32 @@ export default function ProductCardWide({ article }) {
       {/* Infos */}
       <div className="flex flex-1 flex-col px-1 pb-1 pt-2.5">
         <div className="flex items-start justify-between gap-2">
-          <Link to={`/article/${article.id}`} className="min-w-0 flex-1">
+          <Link to={`/article/${article.id}`} className="min-w-0 flex-1" title={article.titre}>
             <h3 className="line-clamp-1 font-spacegrotesk text-[12px] font-bold leading-[1.3] tracking-[-0.015em] text-djassa-black transition group-hover:text-djassa-red">
               {article.titre}
             </h3>
           </Link>
-          <span className="mt-0.5 hidden shrink-0 rounded-[5px] bg-djassa-cloud px-2 py-0.5 text-[7.5px] font-semibold uppercase tracking-wide text-djassa-black/70 sm:inline-flex">
+          <span className="mt-0.5 hidden shrink-0 rounded-[5px] bg-djassa-cloud px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-djassa-black/70 sm:inline-flex">
             {article.categorie}
           </span>
         </div>
 
         <div className="flex flex-wrap items-baseline gap-1.5">
           <span className="font-spacegrotesk text-[16px] font-extrabold tracking-tight text-[#780000] sm:text-[17px]">{formatFCFA(prixActuel)}</span>
-          {isFlash && <span className="font-DM-Sans text-[10px] font-medium text-djassa-black/70 line-through">{formatFCFA(prixOriginal)}</span>}
-          {article.prix_negociable && <span className="rounded-[5px] bg-emerald-50 px-1.5 py-0.5 text-[7px] font-bold uppercase tracking-wide text-emerald-700">Nég.</span>}
+          {isFlash && <span className="font-DM-Sans text-xs font-medium text-djassa-black/70 line-through">{formatFCFA(prixOriginal)}</span>}
+          {article.prix_negociable && <span className="rounded-[5px] bg-emerald-50 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-emerald-700">Nég.</span>}
         </div>
 
         <div className="mt-1 flex items-center gap-1.5">
           <span className="flex items-center gap-0.5 text-amber-400">
             {[0, 1, 2, 3, 4].map((i) => <Star key={i} size={16} className="fill-amber-400 text-amber-400" />)}
           </span>
-          <span className="font-DM-Sans font-semibold text-djassa-black/75 text-[10px]">4.8</span>
-          <span className="text-[9px]">·</span>
-          <span className="truncate font-DM-Sans text-[9.5px]">{sellerName}{isPro && article.boutique?.verifie ? ' ✓' : ''}</span>
+          <span className="font-DM-Sans font-semibold text-djassa-black/75 text-xs">4.8</span>
+          <span className="text-xs">·</span>
+          <span className="truncate font-DM-Sans text-xs" title={sellerName}>{sellerName}{isPro && article.boutique?.verifie ? ' ✓' : ''}</span>
         </div>
 
-        <p className="mt-1 line-clamp-1 text-[10.5px] leading-snug text-djassa-black/70">
+        <p className="mt-1 line-clamp-1 text-xs leading-snug text-djassa-black/70">
           {description || 'Bon état, remise en main propre ou troc possible.'}
         </p>
 
@@ -152,14 +152,14 @@ export default function ProductCardWide({ article }) {
           <button
             type="button"
             onClick={goPrimary}
-            className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-[5px] bg-[#780000] px-3 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.1em] text-white shadow-[0_3px_12px_rgba(120,0,0,0.3)] transition hover:bg-[#780000] active:scale-95"
+            className="inline-flex h-11 min-h-[44px] flex-1 items-center justify-center gap-1 rounded-[5px] bg-[#780000] px-3 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.1em] text-white shadow-[0_3px_12px_rgba(120,0,0,0.3)] transition hover:bg-[#780000] active:scale-95"
           >
             {trocable ? <><ArrowLeftRight size={24} strokeWidth={2.8} /> Troc</> : 'Acheter'}
           </button>
           <button
             type="button"
             onClick={goDetails}
-            className="inline-flex h-7 items-center justify-center rounded-[5px] px-3 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.1em] text-djassa-black transition hover:bg-djassa-black hover:text-white active:scale-95"
+            className="inline-flex h-11 min-h-[44px] items-center justify-center rounded-[5px] px-3 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.1em] text-djassa-black transition hover:bg-djassa-black hover:text-white active:scale-95"
           >
             Détails
           </button>

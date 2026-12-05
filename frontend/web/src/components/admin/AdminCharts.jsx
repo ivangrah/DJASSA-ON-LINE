@@ -12,7 +12,7 @@ const GREY = '#E5E5E5';
 const tooltipStyle = {
   borderRadius: 5,
   border: 'none',
-  fontSize: 11,
+  fontSize: 12,
   fontFamily: 'DM Sans',
   boxShadow: '0 8px 30px rgba(18,18,18,0.12)',
 };
@@ -42,11 +42,11 @@ export function EvolutionChart({ period = '30j' }) {
           </linearGradient>
         </defs>
         <CartesianGrid stroke={GREY} strokeDasharray="3 3" vertical={false} />
-        <XAxis dataKey="d" tick={{ fontSize: 10, fill: '#666' }} axisLine={false} tickLine={false} />
-        <YAxis tick={{ fontSize: 10, fill: '#666' }} axisLine={false} tickLine={false} width={46}
+        <XAxis dataKey="d" tick={{ fontSize: 12, fill: '#666' }} axisLine={false} tickLine={false} />
+        <YAxis tick={{ fontSize: 12, fill: '#666' }} axisLine={false} tickLine={false} width={46}
           tickFormatter={(v) => `${Math.round(v / 1000)}k`} />
         <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => n === 'ca' ? formatFCFA(v) : `${v} inscriptions`} />
-        <Legend wrapperStyle={{ fontSize: 11 }} />
+        <Legend wrapperStyle={{ fontSize: 12 }} />
         <Area type="monotone" dataKey="ca" name="CA (FCFA)" stroke={RED} fill="url(#caGrad)" strokeWidth={2.5} />
         <Area type="monotone" dataKey="users" name="Inscriptions" stroke={RED2} fill="transparent" strokeWidth={2} />
       </AreaChart>
@@ -65,10 +65,10 @@ export function SalesChart() {
     <ResponsiveContainer width="100%" height={230}>
       <BarChart data={data} margin={{ top: 10, right: 8, left: 0, bottom: 0 }} barGap={4}>
         <CartesianGrid stroke={GREY} strokeDasharray="3 3" vertical={false} />
-        <XAxis dataKey="m" tick={{ fontSize: 10, fill: '#666' }} axisLine={false} tickLine={false} />
-        <YAxis tick={{ fontSize: 10, fill: '#666' }} axisLine={false} tickLine={false} width={28} />
+        <XAxis dataKey="m" tick={{ fontSize: 12, fill: '#666' }} axisLine={false} tickLine={false} />
+        <YAxis tick={{ fontSize: 12, fill: '#666' }} axisLine={false} tickLine={false} width={28} />
         <Tooltip contentStyle={tooltipStyle} />
-        <Legend wrapperStyle={{ fontSize: 11 }} />
+        <Legend wrapperStyle={{ fontSize: 12 }} />
         <Bar dataKey="b2c" name="Boutiques Pro (B2C)" fill={RED} radius={[5, 5, 0, 0]} />
         <Bar dataKey="c2c" name="Troc (C2C)" fill={INK} radius={[5, 5, 0, 0]} />
       </BarChart>
@@ -91,7 +91,7 @@ export function EscrowDonut({ stats }) {
           {data.map((_, i) => <Cell key={i} fill={colors[i % colors.length]} />)}
         </Pie>
         <Tooltip contentStyle={tooltipStyle} />
-        <Legend wrapperStyle={{ fontSize: 11 }} />
+        <Legend wrapperStyle={{ fontSize: 12 }} />
       </PieChart>
     </ResponsiveContainer>
   );
@@ -109,8 +109,8 @@ export function FunnelChart() {
     <ResponsiveContainer width="100%" height={230}>
       <BarChart data={data} layout="vertical" margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
         <CartesianGrid stroke={GREY} strokeDasharray="3 3" horizontal={false} />
-        <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
-        <YAxis type="category" dataKey="label" width={150} tick={{ fontSize: 10, fill: '#444' }} axisLine={false} tickLine={false} />
+        <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
+        <YAxis type="category" dataKey="label" width={150} tick={{ fontSize: 12, fill: '#444' }} axisLine={false} tickLine={false} />
         <Tooltip contentStyle={tooltipStyle} formatter={(v) => `${v}%`} />
         <Bar dataKey="value" radius={[0, 5, 5, 0]}>{data.map((d, i) => <Cell key={i} fill={d.fill} />)}</Bar>
       </BarChart>

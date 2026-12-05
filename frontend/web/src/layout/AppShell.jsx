@@ -35,10 +35,10 @@ export default function AppShell() {
                 La marketplace de revente et de troc en Afrique de l'Ouest. Achetez, vendez et troquez en confiance, en FCFA.
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/5 px-3 py-1.5 font-spacegrotesk text-[10px] font-semibold uppercase tracking-wide text-white/80">
+                <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/5 px-3 py-1.5 font-spacegrotesk text-xs font-semibold uppercase tracking-wide text-white/80">
                   <ShieldCheck size={16} className="text-[#780000]" /> Escrow + PIN
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/5 px-3 py-1.5 font-spacegrotesk text-[10px] font-semibold uppercase tracking-wide text-white/80">
+                <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/5 px-3 py-1.5 font-spacegrotesk text-xs font-semibold uppercase tracking-wide text-white/80">
                   <Wallet size={16} className="text-[#780000]" /> Mobile Money
                 </span>
               </div>
@@ -46,7 +46,7 @@ export default function AppShell() {
 
             {/* Marketplace */}
             <div className="col-span-1 lg:col-span-2">
-              <h3 className="font-spacegrotesk text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/90">Marketplace</h3>
+              <h3 className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white/90">Marketplace</h3>
               <ul className="mt-3 space-y-2.5 font-DM-Sans text-[13px] text-white/60">
                 <li><Link to="/" className="transition hover:text-white">Accueil</Link></li>
                 <li><Link to="/#feed" className="transition hover:text-white">Catalogue</Link></li>
@@ -57,7 +57,7 @@ export default function AppShell() {
 
             {/* Mon espace */}
             <div className="col-span-1 lg:col-span-2">
-              <h3 className="font-spacegrotesk text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/90">Mon espace</h3>
+              <h3 className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white/90">Mon espace</h3>
               <ul className="mt-3 space-y-2.5 font-DM-Sans text-[13px] text-white/60">
                 <li><Link to={dashboardPath || '/choisir-offre'} className="transition hover:text-white">Mon espace</Link></li>
                 <li><Link to="/messages" className="transition hover:text-white">Messages</Link></li>
@@ -68,7 +68,7 @@ export default function AppShell() {
 
             {/* Confiance & paiements */}
             <div className="col-span-2 md:col-span-2 lg:col-span-4">
-              <h3 className="font-spacegrotesk text-[11px] font-extrabold uppercase tracking-[0.18em] text-white/90">Paiements sécurisés</h3>
+              <h3 className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white/90">Paiements sécurisés</h3>
               <p className="mt-3 font-DM-Sans text-[13px] leading-relaxed text-white/60">
                 Transactions protégées par séquestre : le vendeur est payé après remise et validation par <span className="font-semibold text-white/80">code PIN</span>.
               </p>
@@ -78,7 +78,7 @@ export default function AppShell() {
                 <li className="flex items-center gap-2"><Wallet size={16} strokeWidth={2} className="text-[#780000]" /> MTN Money</li>
                 <li className="flex items-center gap-2"><CreditCard size={16} strokeWidth={2} className="text-[#780000]" /> Moov Money</li>
               </ul>
-              <div className="mt-4 inline-flex items-center gap-2 rounded-[5px] bg-white/5 px-3 py-2 font-DM-Sans text-[11px] text-white/60">
+              <div className="mt-4 inline-flex items-center gap-2 rounded-[5px] bg-white/5 px-3 py-2 font-DM-Sans text-xs text-white/60">
                 <Store size={16} className="text-[#780000]" /> C2C, troc & Boutiques Pro — paiements en FCFA
               </div>
             </div>

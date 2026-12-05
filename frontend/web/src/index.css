@@ -56,7 +56,7 @@
   }
 
   h1, h2, h3, h4, h5, h6, .font-display {
-    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    font-family: 'Space Grotesk', 'DM Sans', system-ui, sans-serif;
     letter-spacing: -0.025em;
   }
 
@@ -95,15 +95,15 @@
     @apply btn bg-white px-5 py-3 text-djassa-black shadow-card hover:bg-djassa-black hover:text-white;
   }
   .btn-ghost {
-    @apply btn px-3 py-2 text-djassa-black/70 hover:bg-djassa-black/5 hover:text-djassa-black;
+    @apply btn min-h-[44px] px-3 py-2 text-djassa-black/70 hover:bg-djassa-black/5 hover:text-djassa-black;
   }
   .btn-sm {
-    @apply rounded-[5px] px-3.5 py-2 text-sm;
+    @apply min-h-[44px] rounded-[5px] px-3.5 py-2 text-sm;
   }
 
   /* ---------- Pastilles de filtre ---------- */
   .pill {
-    @apply inline-flex cursor-pointer select-none items-center gap-1.5 whitespace-nowrap rounded-[5px] px-4 py-2 font-DM-Sans text-[13px] font-semibold border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] transition-all duration-200;
+    @apply inline-flex min-h-[44px] cursor-pointer select-none items-center gap-1.5 whitespace-nowrap rounded-[5px] px-4 py-2 font-DM-Sans text-[13px] font-semibold border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] transition-all duration-200;
   }
   .pill-active {
     @apply pill bg-djassa-red text-white shadow-pop;
@@ -117,13 +117,13 @@
 
   /* ---------- Badges métier ---------- */
   .badge {
-    @apply inline-flex items-center gap-1 rounded-[5px] px-2.5 py-1 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-wide border-solid border-[0.5px] border-[rgba(18,18,18,0.08)];
+    @apply inline-flex items-center gap-1 rounded-[5px] px-2.5 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide border-solid border-[0.5px] border-[rgba(18,18,18,0.08)];
   }
   .badge-troc {
     @apply badge bg-djassa-red text-white;
   }
   .badge-flash {
-    @apply badge bg-gradient-to-r from-djassa-red to-[#ef4444] text-white;
+    @apply badge bg-gradient-to-r from-djassa-red to-[#5C0000] text-white;
   }
   .badge-pro {
     @apply badge bg-djassa-black text-white;
@@ -134,16 +134,16 @@
 
   /* ---------- Champs de formulaire ---------- */
   .input {
-    @apply w-full rounded-[5px] bg-white px-4 py-3 font-DM-Sans text-sm text-djassa-black shadow-card border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] outline-none transition placeholder:text-djassa-slate/70 focus:ring-2 focus:ring-djassa-red/25;
+    @apply min-h-[44px] w-full rounded-[5px] bg-white px-4 py-3 font-DM-Sans text-sm text-djassa-black shadow-card border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] outline-none transition placeholder:text-djassa-slate/70 focus:ring-2 focus:ring-djassa-red/25;
   }
   .input-auth {
-    @apply w-full rounded-[5px] bg-white px-4 py-3 font-spacegrotesk text-[13.5px] font-medium text-djassa-black shadow-card border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] outline-none transition placeholder:font-DM-Sans placeholder:text-[12.5px] placeholder:font-normal placeholder:text-djassa-slate/80 focus:ring-2 focus:ring-djassa-red/25;
+    @apply min-h-[44px] w-full rounded-[5px] bg-white px-4 py-3 font-spacegrotesk text-[13.5px] font-medium text-djassa-black shadow-card border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] outline-none transition placeholder:font-DM-Sans placeholder:text-[12.5px] placeholder:font-normal placeholder:text-djassa-slate/80 focus:ring-2 focus:ring-djassa-red/25;
   }
   .input-auth::placeholder {
     letter-spacing: 0.01em;
   }
   .label {
-    @apply mb-1.5 block text-[11px] font-spacegrotesk font-bold uppercase tracking-wider text-djassa-slate;
+    @apply mb-1.5 block text-xs font-spacegrotesk font-bold uppercase tracking-wider text-djassa-slate;
   }
 
   /* ---------- Titres de section ---------- */
@@ -231,7 +231,7 @@
 
   /* ---------- Barre de progression Ventes Flash ---------- */
   .flash-progress {
-    background: linear-gradient(90deg, #780000, #ef4444);
+    background: linear-gradient(90deg, #780000, #5C0000);
     transform-origin: left;
     animation: flashFill 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
@@ -323,12 +323,10 @@
     from {
       opacity: 0;
       transform: translateY(12px) scale(0.995);
-      filter: blur(2px);
     }
     to {
       opacity: 1;
       transform: translateY(0) scale(1);
-      filter: blur(0);
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -351,7 +349,8 @@
   /* Anneau de focus accessible (clavier) */
   .focus-ring:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px #780000, 0 0 0 4px rgba(120, 0, 0, 0.15);
+    border: 2px solid #780000;
+    border-radius: 4px;
   }
 
   /* ---------- Erreur image désactivée ---------- */
@@ -452,7 +451,7 @@
     background-color: #121212;
     background-image:
       radial-gradient(circle at 20% 30%, rgba(120, 0, 0, 0.38) 0, transparent 45%),
-      radial-gradient(circle at 80% 70%, rgba(239, 68, 68, 0.22) 0, transparent 40%),
+      radial-gradient(circle at 80% 70%, rgba(120, 0, 0, 0.22) 0, transparent 40%),
       repeating-linear-gradient(
         -45deg,
         transparent,
@@ -508,7 +507,7 @@
   bottom: -20%;
   left: -40%;
   width: 35%;
-  background: linear-gradient(115deg, transparent, rgba(255,255,255,0.28), transparent);
+  background: linear-gradient(115deg, transparent, rgba(255,255,255,0.18), transparent);
   transform: skewX(-20deg) translateX(-220%);
   transition: transform 650ms ease;
   pointer-events: none;
@@ -521,4 +520,11 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .djassa-ripple { display: none !important; }
+  /* Animations décoratives/infinies coupées : marquee, pulsations, pops, transitions de vue. */
+  html { scroll-behavior: auto; }
+  .marquee-inner, .flash-urgent, .heart-pop, .cart-pop, .cart-badge-pop,
+  .animate-floaty, .animate-pulse, .animate-spin, .pin-success-pop {
+    animation: none !important;
+  }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
 }

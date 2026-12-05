@@ -88,15 +88,13 @@ export default function Register() {
         {/* Panneau rouge — illustration panier avec produits flottants */}
         <div className="relative hidden min-h-[380px] flex-col overflow-hidden bg-[#780000] p-5 text-white sm:min-h-[460px] sm:p-8 md:flex md:min-h-[520px] md:p-9">
           <div className="absolute inset-0 bg-gradient-to-br from-[#780000] via-[#780000] to-[#780000]" aria-hidden="true" />
-          <div className="absolute -left-16 top-10 h-56 w-56 rounded-[5px] bg-white/10 blur-2xl" aria-hidden="true" />
-          <div className="absolute bottom-0 right-0 h-64 w-64 rounded-[5px] bg-black/10 blur-2xl" aria-hidden="true" />
 
-          <Link to="/" className="absolute right-8 top-8 z-20 inline-flex items-center gap-1.5 rounded-[5px] bg-white/15 px-3 py-1.5 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-wide text-white backdrop-blur-sm transition hover:bg-white/25">
-            <ArrowLeft size={13} strokeWidth={2.8} /> Retour à l'accueil
+          <Link to="/" className="absolute right-8 top-8 z-20 inline-flex items-center gap-1.5 rounded-[5px] bg-white/15 px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-white/25">
+            <ArrowLeft size={16} strokeWidth={2.8} /> Retour à l'accueil
           </Link>
 
           <div className="relative z-10 pt-8 sm:pt-10 md:pt-12">
-            <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/15 px-3 py-1 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.18em] text-white"><Sparkles size={16} /> C2C · Troc · Boutiques Pro</span>
+            <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/15 px-3 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white"><Sparkles size={16} /> C2C · Troc · Boutiques Pro</span>
             <h2 className="mt-4 font-spacegrotesk text-3xl font-extrabold leading-[1.1] tracking-tight sm:text-[36px]">
               Ton prochain coup de cœur<br /><span className="text-white/70">t'attend ici.</span>
             </h2>
@@ -106,9 +104,9 @@ export default function Register() {
             </p>
             <div className="mt-5 grid grid-cols-2 gap-2">
               {[{ n: '1 500+', l: 'Annonces' }, { n: '50+', l: 'Boutiques' }].map((s) => (
-                <div key={s.l} className="rounded-[5px] bg-white/10 px-3 py-2 backdrop-blur-sm">
+                <div key={s.l} className="rounded-[5px] bg-white/10 px-3 py-2">
                   <p className="font-spacegrotesk text-lg font-extrabold">{s.n}</p>
-                  <p className="font-DM-Sans text-[9px] uppercase tracking-wide text-white/60">{s.l}</p>
+                  <p className="font-DM-Sans text-xs uppercase tracking-wide text-white/60">{s.l}</p>
                 </div>
               ))}
             </div>
@@ -123,26 +121,26 @@ export default function Register() {
         <div className="flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-9 md:px-14 lg:px-20">
           <div className="mx-auto w-full max-w-sm">
             {/* Retour mobile */}
-            <Link to="/" className="mb-5 inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-gray/15 px-3 py-1.5 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-wide text-djassa-black transition hover:bg-djassa-red/10 md:hidden">
-              <ArrowLeft size={13} strokeWidth={2.8} /> Retour à l'accueil
+            <Link to="/" className="mb-5 inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-gray/15 px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-black transition hover:bg-djassa-red/10 md:hidden">
+              <ArrowLeft size={16} strokeWidth={2.8} /> Retour à l'accueil
             </Link>
 
             <div className="flex flex-col items-center text-center">
               <img src="/images/logo-mark.svg" alt="" className="h-12 w-12 rounded-[5px] object-contain shadow-[0_8px_20px_rgba(120,0,0,0.35)]" />
               <p className="mt-2.5 font-spacegrotesk text-[15px] font-extrabold tracking-tight text-djassa-black">Djassa <span className="text-[#780000]">Online</span></p>
               <h1 className="mt-4 font-spacegrotesk text-[26px] font-extrabold tracking-tight text-djassa-black">Crée ton compte<span className="text-[#780000]">.</span></h1>
-              <p className="mt-1 font-DM-Sans text-[11px] text-djassa-black/70">2 étapes rapides, puis le choix de votre offre.</p>
+              <p className="mt-1 font-DM-Sans text-xs text-djassa-black/70">2 étapes rapides, puis le choix de votre offre.</p>
             </div>
 
             {/* Stepper */}
             <ol className="mt-6 flex items-center" aria-label="Étapes d'inscription">
               {STEPS.map((label, i) => (
-                <li key={label} className="flex flex-1 items-center last:flex-none">
+                <li key={label} className="flex flex-1 items-center last:flex-none" aria-current={i === step ? 'step' : undefined}>
                   <div className="flex flex-col items-center gap-1">
-                    <span className={`flex h-7 w-7 items-center justify-center rounded-[5px] font-spacegrotesk text-[11px] font-extrabold transition ${i < step ? 'bg-emerald-500 text-white' : i === step ? 'bg-[#780000] text-white ring-4 ' : 'bg-djassa-gray/15 text-djassa-black/70'}`}>
-                      {i < step ? <Check size={14} strokeWidth={3} /> : i + 1}
+                    <span className={`flex h-7 w-7 items-center justify-center rounded-[5px] font-spacegrotesk text-xs font-extrabold transition ${i < step ? 'bg-emerald-500 text-white' : i === step ? 'bg-[#780000] text-white ring-4 ' : 'bg-djassa-gray/15 text-djassa-black/70'}`}>
+                      {i < step ? <Check size={16} strokeWidth={3} /> : i + 1}
                     </span>
-                    <span className={`font-DM-Sans text-[9px] font-semibold ${i === step ? 'text-djassa-black' : 'text-djassa-black/70'}`}>{label}</span>
+                    <span className={`font-DM-Sans text-xs font-semibold ${i === step ? 'text-djassa-black' : 'text-djassa-black/70'}`}>{label}</span>
                   </div>
                   {i < STEPS.length - 1 && <span className={`mx-1.5 h-0.5 flex-1 rounded-[5px] ${i < step ? 'bg-emerald-500' : 'bg-djassa-cloud'}`} />}
                 </li>
@@ -166,20 +164,20 @@ export default function Register() {
                     <div className="relative"><Phone size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-djassa-black/70" /><input id="telephone" type="tel" autoComplete="tel" className="input-auth !pl-11" placeholder="+225 07 00 00 00 00" value={form.telephone} onChange={set('telephone')} /></div>
                   </div>
 
-                  <div className="rounded-[5px] bg-djassa-red/5 p-3 font-DM-Sans text-[10px] leading-relaxed text-djassa-black/65">
-                    <Sparkles size={13} className="mr-1 inline text-[#780000]" />
+                  <div className="rounded-[5px] bg-djassa-red/5 p-3 font-DM-Sans text-xs leading-relaxed text-djassa-black/65">
+                    <Sparkles size={16} className="mr-1 inline align-[-2px] text-[#780000]" />
                     <strong className="font-spacegrotesk font-extrabold text-djassa-black">Juste après :</strong> choisissez votre offre.
                     <span className="block pt-1">Gratuite pour acheter, troquer et publier des annonces d’occasion, ou Pro pour ouvrir une boutique, vendre du neuf et éditer des factures PDF.</span>
                   </div>
 
-                  <div className="my-3 flex items-center gap-2 font-DM-Sans text-[10px] text-djassa-black/70"><span className="h-px flex-1 bg-djassa-black/10" /> ou continuer avec <span className="h-px flex-1 bg-djassa-black/10" /></div>
+                  <div className="my-3 flex items-center gap-2 font-DM-Sans text-xs text-djassa-black/70"><span className="h-px flex-1 bg-djassa-black/10" /> ou continuer avec <span className="h-px flex-1 bg-djassa-black/10" /></div>
                   {GOOGLE_CLIENT_ID ? (
                     <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
                       <GoogleLogin onSuccess={(r) => googleSignup(r.credential)} onError={() => toast.error('Échec Google.')} theme="outline" shape="square" width="100%" text="signup_with" locale="fr" />
                     </GoogleOAuthProvider>
                   ) : (
-                    <button type="button" onClick={googleDev} className="flex w-full items-center justify-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card py-2.5 font-spacegrotesk text-[11px] font-extrabold text-djassa-black transition hover:bg-djassa-cloud">
-                      <GoogleGlyph /> S'inscrire avec Google <span className="text-[9px] font-medium opacity-50">(dev)</span>
+                    <button type="button" onClick={googleDev} className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card py-2.5 font-spacegrotesk text-xs font-extrabold text-djassa-black transition hover:bg-djassa-cloud">
+                      <GoogleGlyph /> S'inscrire avec Google <span className="text-xs font-medium opacity-50">(dev)</span>
                     </button>
                   )}
                 </>
@@ -194,15 +192,15 @@ export default function Register() {
                   </div>
                   <div>
                     <label htmlFor="password_confirmation" className="label">Confirmation</label>
-                    <div className="relative"><input id="password_confirmation" type={showPwd ? 'text' : 'password'} required minLength={8} autoComplete="new-password" className={`input !pr-12 ${form.password_confirmation && !pwdOk ? '' : ''}`} placeholder="Répétez le mot de passe" value={form.password_confirmation} onChange={set('password_confirmation')} /><button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 rounded-[5px] p-1.5 text-djassa-black/70 transition hover:bg-djassa-cloud" onClick={() => setShowPwd((v) => !v)} aria-label={showPwd ? 'Masquer' : 'Afficher'}>{showPwd ? <EyeOff size={17} /> : <Eye size={17} />}</button></div>
+                    <div className="relative"><input id="password_confirmation" type={showPwd ? 'text' : 'password'} required minLength={8} autoComplete="new-password" className={`input !pr-12 ${form.password_confirmation && !pwdOk ? '' : ''}`} placeholder="Répétez le mot de passe" value={form.password_confirmation} onChange={set('password_confirmation')} /><button type="button" className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-[5px] text-djassa-black/70 transition hover:bg-djassa-cloud" onClick={() => setShowPwd((v) => !v)} aria-label={showPwd ? 'Masquer les mots de passe' : 'Afficher les mots de passe'} aria-pressed={showPwd}>{showPwd ? <EyeOff size={20} /> : <Eye size={20} />}</button></div>
                   </div>
                   {form.password && (
-                    <p className={`flex items-center gap-1.5 font-DM-Sans text-[10px] ${pwdOk ? 'text-emerald-600' : 'text-djassa-black/70'}`}>
-                      {pwdOk ? <><CheckCircle2 size={12} /> Les mots de passe correspondent</> : '8 caractères min. et confirmation identique'}
+                    <p className={`flex items-center gap-1.5 font-DM-Sans text-xs ${pwdOk ? 'text-emerald-600' : 'text-djassa-black/70'}`}>
+                      {pwdOk ? <><CheckCircle2 size={16} /> Les mots de passe correspondent</> : '8 caractères min. et confirmation identique'}
                     </p>
                   )}
-                  <div className="rounded-[5px] bg-djassa-gray/15 p-3 font-DM-Sans text-[10px] leading-relaxed text-djassa-black/70">
-                    <ShieldCheck size={13} className="mr-1 inline text-[#780000]" /> Vos données sont protégées. Les paiements sont sécurisés par séquestre et code PIN.
+                  <div className="rounded-[5px] bg-djassa-gray/15 p-3 font-DM-Sans text-xs leading-relaxed text-djassa-black/70">
+                    <ShieldCheck size={16} className="mr-1 inline align-[-2px] text-[#780000]" /> Vos données sont protégées. Les paiements sont sécurisés par séquestre et code PIN.
                   </div>
                 </>
               )}
@@ -210,8 +208,8 @@ export default function Register() {
               {/* Navigation étapes */}
               <div className="flex items-center gap-2 pt-1">
                 {step > 0 && (
-                  <button type="button" onClick={() => setStep((s) => s - 1)} className="inline-flex h-11 items-center gap-1.5 rounded-[5px] px-4 font-spacegrotesk text-[11px] font-extrabold text-djassa-black transition hover:bg-djassa-cloud">
-                    <ArrowLeft size={15} /> Retour
+                  <button type="button" onClick={() => setStep((s) => s - 1)} className="inline-flex h-11 items-center gap-1.5 rounded-[5px] px-4 font-spacegrotesk text-xs font-extrabold text-djassa-black transition hover:bg-djassa-cloud">
+                    <ArrowLeft size={16} /> Retour
                   </button>
                 )}
                 <button type="submit" disabled={loading} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-[5px] bg-[#780000] border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] font-spacegrotesk text-[12px] font-extrabold uppercase tracking-wide text-white shadow-[0_8px_20px_rgba(120,0,0,0.28)] transition hover:bg-[#780000] active:scale-[0.98] disabled:opacity-50">

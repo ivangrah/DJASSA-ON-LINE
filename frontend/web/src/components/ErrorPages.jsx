@@ -18,7 +18,7 @@ export class AppErrorBoundary extends Component {
         code="500"
         title="Une erreur est survenue"
         hint="La page n'a pas pu s'afficher. Réessayez ou revenez au marché."
-        action={<button className="btn-red btn-sm" onClick={() => window.location.reload()}><RefreshCw size={14} /> Réessayer</button>}
+        action={<button className="btn-red btn-sm" onClick={() => window.location.reload()}><RefreshCw size={16} /> Réessayer</button>}
       />
     );
   }
@@ -37,7 +37,7 @@ export function OfflineBanner() {
   if (!offline) return null;
   return (
     <div role="status" className="fixed inset-x-0 top-0 z-[100] flex items-center justify-center gap-2 bg-djassa-black px-4 py-2 text-white">
-      <WifiOff size={15} /> <span className="font-DM-Sans text-xs">Hors ligne — vos données sont conservées.</span>
+      <WifiOff size={16} /> <span className="font-DM-Sans text-xs">Hors ligne — vos données sont conservées.</span>
     </div>
   );
 }
@@ -53,7 +53,7 @@ export function ErrorScreen({ code, title, hint, action }) {
       {hint && <p className="mt-2 max-w-sm font-DM-Sans text-sm text-djassa-black/70">{hint}</p>}
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
         {action}
-        <Link to="/" className="btn-outline btn-sm inline-flex items-center gap-1.5"><ArrowLeft size={14} /> Retour au marché</Link>
+        <Link to="/" className="btn-outline btn-sm inline-flex items-center gap-1.5"><ArrowLeft size={16} /> Retour au marché</Link>
       </div>
     </main>
   );
@@ -69,5 +69,5 @@ export function RouteError() {
     500: { title: 'Erreur serveur', hint: "Le service est momentanément indisponible." },
   };
   const view = map[status] ?? map[500];
-  return <ErrorScreen code={String(status)} title={view.title} hint={view.hint} action={<button className="btn-red btn-sm" onClick={() => window.location.reload()}><RefreshCw size={14} /> Réessayer</button>} />;
+  return <ErrorScreen code={String(status)} title={view.title} hint={view.hint} action={<button className="btn-red btn-sm" onClick={() => window.location.reload()}><RefreshCw size={16} /> Réessayer</button>} />;
 }

@@ -53,7 +53,7 @@ export default function MobileMenu() {
         onClick={() => setOpen(true)}
         aria-label="Ouvrir le menu"
         aria-expanded={open}
-        className="relative flex h-10 w-10 items-center justify-center rounded-[5px] bg-white/10 text-white backdrop-blur-sm transition hover:bg-white/20 active:scale-95 lg:hidden"
+        className="relative flex h-10 w-10 items-center justify-center rounded-[5px] bg-white/10 text-white transition hover:bg-white/20 active:scale-95 lg:hidden"
       >
         <span className="flex flex-col gap-[5px]">
           <span className="block h-[2px] w-5 rounded-[5px] bg-white" />
@@ -61,7 +61,7 @@ export default function MobileMenu() {
           <span className="block h-[2px] w-3.5 rounded-[5px] bg-white" />
         </span>
         {cartCount > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-[5px] bg-[#780000] px-1 text-[8px] font-extrabold text-white ring-2 ring-[#121212]">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-[5px] bg-[#780000] px-1 text-xs font-extrabold text-white ring-2 ring-[#121212]">
             {cartCount > 9 ? '9+' : cartCount}
           </span>
         )}
@@ -71,21 +71,20 @@ export default function MobileMenu() {
       {open && createPortal(
         <div className="fixed inset-0 z-[100] lg:hidden" role="dialog" aria-modal="true" aria-label="Menu de navigation">
           {/* Backdrop */}
-          <button type="button" aria-label="Fermer le menu" onClick={close} className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+          <button type="button" aria-label="Fermer le menu" onClick={close} className="absolute inset-0 bg-djassa-black/70" />
 
           {/* Panneau */}
           <div className="absolute right-0 top-0 flex h-full w-[82%] max-w-sm flex-col bg-white shadow-2xl">
             {/* En-tête */}
             <div className="relative overflow-hidden bg-gradient-to-br from-[#780000] via-[#780000] to-[#780000] px-5 pb-6 pt-6 text-white">
-              <div className="absolute -right-10 -top-10 h-36 w-36 rounded-[5px] bg-white/10 blur-2xl" aria-hidden="true" />
-              <button type="button" onClick={close} aria-label="Fermer" className="absolute right-4 top-4 rounded-[5px] bg-white/15 p-1.5 transition hover:bg-white/25">
-                <X size={18} />
+              <button type="button" onClick={close} aria-label="Fermer" className="absolute right-4 top-4 flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-[5px] bg-white/15 transition hover:bg-white/25">
+                <X size={20} />
               </button>
               <div className="flex items-center gap-2.5">
                 <img src="/images/logo-mark.svg" alt="" className="h-10 w-10 rounded-[5px] object-contain" />
                 <div>
                   <p className="font-spacegrotesk text-sm font-extrabold uppercase tracking-tight">Djassa <span className="text-white/80">Online</span></p>
-                  <p className="font-DM-Sans text-[10px] text-white/70">Le marché d'Abidjan</p>
+                  <p className="font-DM-Sans text-xs text-white/70">Le marché d'Abidjan</p>
                 </div>
               </div>
               <div className="mt-5 flex items-center gap-2">
@@ -108,10 +107,10 @@ export default function MobileMenu() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className={`block font-spacegrotesk text-[13px] font-extrabold ${accent ? 'text-white' : 'text-djassa-black'}`}>{label}</span>
-                    <span className={`block truncate font-DM-Sans text-[10px] ${accent ? 'text-white/70' : 'text-djassa-black/70'}`}>{desc}</span>
+                    <span className={`block truncate font-DM-Sans text-xs ${accent ? 'text-white/70' : 'text-djassa-black/70'}`}>{desc}</span>
                   </span>
-                  {badge > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-[#780000] px-1 text-[9px] font-extrabold text-white">{badge > 9 ? '9+' : badge}</span>}
-                  {!accent && <ChevronRight size={15} className="text-djassa-black/70" />}
+                  {badge > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-[#780000] px-1 text-xs font-extrabold text-white">{badge > 9 ? '9+' : badge}</span>}
+                  {!accent && <ChevronRight size={16} className="text-djassa-black/70" />}
                 </Link>
               ))}
             </nav>
@@ -124,12 +123,12 @@ export default function MobileMenu() {
                     {(user?.nom ?? 'D').slice(0, 1).toUpperCase()}
                   </span>
                   <span className="min-w-0 flex-1 truncate font-spacegrotesk text-[12px] font-bold text-djassa-black">{user?.nom ?? 'Mon Djassa'}</span>
-                  <ChevronRight size={15} className="text-djassa-black/70" />
+                  <ChevronRight size={16} className="text-djassa-black/70" />
                 </Link>
               ) : (
                 <div className="grid grid-cols-2 gap-2">
-                  <Link to="/login" onClick={close} className="rounded-[5px] py-2.5 text-center font-spacegrotesk text-[11px] font-extrabold text-djassa-black">Connexion</Link>
-                  <Link to="/register" onClick={close} className="rounded-[5px] bg-[#780000] border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] py-2.5 text-center font-spacegrotesk text-[11px] font-extrabold text-white">S'inscrire</Link>
+                  <Link to="/login" onClick={close} className="rounded-[5px] py-2.5 text-center font-spacegrotesk text-xs font-extrabold text-djassa-black">Connexion</Link>
+                  <Link to="/register" onClick={close} className="rounded-[5px] bg-[#780000] border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] py-2.5 text-center font-spacegrotesk text-xs font-extrabold text-white">S'inscrire</Link>
                 </div>
               )}
             </div>

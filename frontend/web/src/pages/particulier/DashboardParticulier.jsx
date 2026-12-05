@@ -31,8 +31,8 @@ function StatCard({ icon: Icon, label, value, hint, tone = 'light' }) {
         <Icon size={17} />
       </div>
       <p className={`mt-3 font-spacegrotesk text-[25px] font-extrabold leading-none tracking-tight ${dark ? 'text-white' : ''}`}>{value}</p>
-      <p className={`mt-1 text-[10px] font-semibold uppercase tracking-wide ${dark ? 'text-white/45' : 'text-djassa-black/45'}`}>{label}</p>
-      {hint && <p className={`mt-1.5 text-[10px] ${dark ? 'text-white/40' : 'text-djassa-black/40'}`}>{hint}</p>}
+      <p className={`mt-1 text-xs font-semibold uppercase tracking-wide ${dark ? 'text-white/45' : 'text-djassa-black/45'}`}>{label}</p>
+      {hint && <p className={`mt-1.5 text-xs ${dark ? 'text-white/40' : 'text-djassa-black/40'}`}>{hint}</p>}
     </div>
   );
 }
@@ -42,7 +42,7 @@ function SectionHead({ title, count, action }) {
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 className="font-spacegrotesk text-[18px] font-extrabold tracking-tight">{title}</h2>
-        <p className="mt-0.5 text-[11px] text-djassa-black/45">
+        <p className="mt-0.5 text-xs text-djassa-black/45">
           {count} élément{count > 1 ? 's' : ''}
         </p>
       </div>
@@ -60,7 +60,7 @@ function TinyBadge({ children, tone = 'gray' }) {
     amber: 'bg-amber-50 text-amber-800',
     sky: 'bg-sky-50 text-sky-700',
   };
-  return <span className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide ${tones[tone] ?? tones.gray}`}>{children}</span>;
+  return <span className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide ${tones[tone] ?? tones.gray}`}>{children}</span>;
 }
 
 function ProductThumb({ article, className = 'h-14 w-14' }) {
@@ -160,7 +160,7 @@ export default function DashboardParticulier() {
       {/* En-tête */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.2em] text-djassa-red">
+          <p className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.2em] text-djassa-red">
             Mon espace particulier
           </p>
           <h1 className="mt-1 font-spacegrotesk text-[27px] font-extrabold leading-tight tracking-tight sm:text-[32px]">
@@ -170,8 +170,8 @@ export default function DashboardParticulier() {
             Retrouvez vos articles, vos trocs et vos achats sécurisés. Tout votre Djassa, au même endroit.
           </p>
         </div>
-        <Link to="/publier" className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] px-4 py-2.5 font-spacegrotesk text-[11px] font-extrabold uppercase tracking-wide text-white shadow-pop transition hover:bg-djassa-red-dark active:scale-95">
-          <PlusCircle size={15} /> Publier une annonce
+        <Link to="/publier" className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] px-4 py-2.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white shadow-pop transition hover:bg-djassa-red-dark active:scale-95">
+          <PlusCircle size={16} /> Publier une annonce
         </Link>
         <img src="/images/illustrations/ecommerce-laptop-iso.webp" alt="" aria-hidden="true" className="art-warm pointer-events-none hidden h-28 w-auto select-none object-contain lg:block"  loading="lazy" decoding="async" />
       </div>
@@ -186,21 +186,21 @@ export default function DashboardParticulier() {
 
       {/* Encart Pro discret */}
       <div className="flex flex-wrap items-center gap-3 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card px-4 py-3">
-        <span className="flex h-8 w-8 items-center justify-center rounded-[5px] bg-djassa-red/10 text-djassa-red"><Store size={15} /></span>
+        <span className="flex h-8 w-8 items-center justify-center rounded-[5px] bg-djassa-red/10 text-djassa-red"><Store size={16} /></span>
         <div className="min-w-0 flex-1">
-          <p className="font-spacegrotesk text-[11.5px] font-extrabold">Vous voulez vendre du neuf ?</p>
-          <p className="text-[10.5px] text-djassa-black/45">Ouvrez une Boutique officielle avec l’offre Pro.</p>
+          <p className="font-spacegrotesk text-xs font-extrabold">Vous voulez vendre du neuf ?</p>
+          <p className="text-xs text-djassa-black/45">Ouvrez une Boutique officielle avec l’offre Pro.</p>
         </div>
-        <Link to="/choisir-offre" className="inline-flex items-center gap-1.5 rounded-[5px] px-3 py-1.5 font-spacegrotesk text-[10px] font-extrabold text-djassa-red transition hover:bg-djassa-red hover:text-white">
-          Passer Pro <ArrowUpRight size={12} />
+        <Link to="/choisir-offre" className="inline-flex items-center gap-1.5 rounded-[5px] px-3 py-1.5 font-spacegrotesk text-xs font-extrabold text-djassa-red transition hover:bg-djassa-red hover:text-white">
+          Passer Pro <ArrowUpRight size={16} />
         </Link>
       </div>
 
       {/* Contenu de l'onglet */}
       <section className="rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] p-4 shadow-card sm:p-6">
         <div className="mb-4 flex flex-wrap items-center gap-2 pb-3">
-          <span className="font-spacegrotesk text-[10px] font-extrabold uppercase tracking-[0.16em] text-djassa-black/35">Onglet actif</span>
-          <span className="rounded-[5px] bg-djassa-red/10 px-3 py-1 font-spacegrotesk text-[10px] font-extrabold text-djassa-red">{TAB_LABELS[tab]}</span>
+          <span className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.16em] text-djassa-black/35">Onglet actif</span>
+          <span className="rounded-[5px] bg-djassa-red/10 px-3 py-1 font-spacegrotesk text-xs font-extrabold text-djassa-red">{TAB_LABELS[tab]}</span>
         </div>
 
         {tab === 'articles' && (
@@ -215,7 +215,7 @@ export default function DashboardParticulier() {
                       key={key}
                       type="button"
                       onClick={() => setArticleFilter(key)}
-                      className={`rounded-[5px] px-3 py-1.5 font-spacegrotesk text-[10px] font-extrabold transition ${articleFilter === key ? 'bg-djassa-black text-white' : 'text-djassa-black/50 hover:text-djassa-black'}`}
+                      className={`rounded-[5px] px-3 py-1.5 font-spacegrotesk text-xs font-extrabold transition ${articleFilter === key ? 'bg-djassa-black text-white' : 'text-djassa-black/50 hover:text-djassa-black'}`}
                     >
                       {label}
                     </button>
@@ -231,7 +231,7 @@ export default function DashboardParticulier() {
                 art="box"
                 title={articleFilter === 'troc' ? 'Aucun article trocable' : 'Aucun article publié'}
                 hint="Publiez une annonce d’occasion pour commencer à vendre ou à troquer."
-                action={<Link to="/publier" className="btn-red btn-sm"><PlusCircle size={14} /> Publier</Link>}
+                action={<Link to="/publier" className="btn-red btn-sm"><PlusCircle size={16} /> Publier</Link>}
               />
             ) : (
               <div className="divide-y divide-djassa-gray/20">
@@ -243,9 +243,9 @@ export default function DashboardParticulier() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <h3 className="truncate font-spacegrotesk text-[12.5px] font-extrabold">{article.titre}</h3>
-                          <span className={`rounded-[5px] px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-wide ${status.cls}`}>{status.label}</span>
+                          <span className={`rounded-[5px] px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide ${status.cls}`}>{status.label}</span>
                         </div>
-                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-djassa-black/45">
+                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-djassa-black/45">
                           <span>{formatFCFA(article.prix)}</span>
                           <span>·</span>
                           <span>{CONDITION_LABELS[article.condition] ?? article.condition}</span>
@@ -259,7 +259,7 @@ export default function DashboardParticulier() {
                           {article.condition === 'neuf' && <TinyBadge tone="dark"><BadgeCheck size={16} /> Boutique</TinyBadge>}
                         </div>
                       </div>
-                      <Link to={`/article/${article.id}`} className="inline-flex shrink-0 items-center gap-1 rounded-[5px] px-2.5 py-1.5 font-spacegrotesk text-[9.5px] font-extrabold text-djassa-black/60 transition hover:text-djassa-red">
+                      <Link to={`/article/${article.id}`} className="inline-flex shrink-0 items-center gap-1 rounded-[5px] px-2.5 py-1.5 font-spacegrotesk text-xs font-extrabold text-djassa-black/60 transition hover:text-djassa-red">
                         Voir <ArrowRight size={20} />
                       </Link>
                     </article>
@@ -282,7 +282,7 @@ export default function DashboardParticulier() {
                       key={key}
                       type="button"
                       onClick={() => setSens(key)}
-                      className={`rounded-[5px] px-3 py-1.5 font-spacegrotesk text-[10px] font-extrabold transition ${sens === key ? 'bg-djassa-red text-white' : 'text-djassa-black/50 hover:text-djassa-black'}`}
+                      className={`rounded-[5px] px-3 py-1.5 font-spacegrotesk text-xs font-extrabold transition ${sens === key ? 'bg-djassa-red text-white' : 'text-djassa-black/50 hover:text-djassa-black'}`}
                     >
                       {label}
                     </button>
@@ -296,7 +296,7 @@ export default function DashboardParticulier() {
                 art="message"
                 title={sens === 'recues' ? 'Aucune proposition reçue' : 'Aucune proposition envoyée'}
                 hint={sens === 'recues' ? 'Les offres de troc sur vos articles apparaîtront ici.' : 'Proposez un troc depuis la fiche d’un article.'}
-                action={<Link to="/" className="btn-outline btn-sm">Explorer le marché <ArrowRight size={13} /></Link>}
+                action={<Link to="/" className="btn-outline btn-sm">Explorer le marché <ArrowRight size={16} /></Link>}
               />
             ) : (
               <div className="space-y-3">
@@ -312,17 +312,17 @@ export default function DashboardParticulier() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <p className="truncate font-spacegrotesk text-[12px] font-extrabold">{offre.article_cible?.titre ?? 'Article'}</p>
-                            <span className={`rounded-[5px] px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-wide ${statut.cls}`}>{statut.label}</span>
+                            <span className={`rounded-[5px] px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide ${statut.cls}`}>{statut.label}</span>
                           </div>
-                          <p className="mt-0.5 text-[10px] text-djassa-black/45">
+                          <p className="mt-0.5 text-xs text-djassa-black/45">
                             {isReceived ? `De ${offre.acheteur?.nom ?? 'un particulier'}` : `À ${offre.vendeur?.nom ?? 'un vendeur'}`} · {timeAgo(offre.created_at)}
                           </p>
-                          <p className="mt-1 text-[10.5px] text-djassa-black/60">
+                          <p className="mt-1 text-xs text-djassa-black/60">
                             <span className="font-semibold">Offre :</span>{' '}
                             {(offre.articles_offerts ?? []).map((a) => a.titre).join(', ') || 'Article proposé'}
                             {Number(offre.montant_soulte_fcfa) > 0 && <> + <span className="font-semibold text-djassa-red">{formatFCFA(offre.montant_soulte_fcfa)}</span></>}
                           </p>
-                          {offre.message && <p className="mt-1 line-clamp-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] px-2.5 py-1.5 text-[10px] italic text-djassa-black/55">“{offre.message}”</p>}
+                          {offre.message && <p className="mt-1 line-clamp-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] px-2.5 py-1.5 text-xs italic text-djassa-black/55">“{offre.message}”</p>}
                         </div>
                       </div>
                       {(canRespond || canRespondCounter) && (
@@ -331,7 +331,7 @@ export default function DashboardParticulier() {
                             type="button"
                             disabled={respond.isPending}
                             onClick={() => respond.mutate({ id: offre.id, action: canRespond ? 'accept' : 'accept_counter' })}
-                            className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-black border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] px-3 py-1.5 font-spacegrotesk text-[9.5px] font-extrabold uppercase tracking-wide text-white transition hover:bg-black disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-black border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-black disabled:opacity-50"
                           >
                             <Check size={20} /> {canRespond ? 'Accepter' : 'Accepter la contre-offre'}
                           </button>
@@ -339,7 +339,7 @@ export default function DashboardParticulier() {
                             type="button"
                             disabled={respond.isPending}
                             onClick={() => respond.mutate({ id: offre.id, action: canRespond ? 'reject' : 'decline_counter' })}
-                            className="inline-flex items-center gap-1.5 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] px-3 py-1.5 font-spacegrotesk text-[9.5px] font-extrabold uppercase tracking-wide text-djassa-black/55 transition hover:text-djassa-red disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-black/55 transition hover:text-djassa-red disabled:opacity-50"
                           >
                             <X size={20} /> Refuser
                           </button>
@@ -363,7 +363,7 @@ export default function DashboardParticulier() {
                 art="box"
                 title="Aucun achat pour le moment"
                 hint="Vos commandes sécurisées et leurs codes PIN apparaîtront ici."
-                action={<Link to="/" className="btn-red btn-sm">Explorer le marché <ArrowRight size={13} /></Link>}
+                action={<Link to="/" className="btn-red btn-sm">Explorer le marché <ArrowRight size={16} /></Link>}
               />
             ) : (
               <div className="space-y-3">
@@ -378,9 +378,9 @@ export default function DashboardParticulier() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <p className="truncate font-spacegrotesk text-[12px] font-extrabold">{tx.article?.titre ?? 'Article'}</p>
-                            <span className={`rounded-[5px] px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-wide ${statut.cls}`}>{statut.label}</span>
+                            <span className={`rounded-[5px] px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide ${statut.cls}`}>{statut.label}</span>
                           </div>
-                          <p className="mt-0.5 text-[10px] text-djassa-black/45">
+                          <p className="mt-0.5 text-xs text-djassa-black/45">
                             {formatFCFA(tx.montant)} · Vendeur {tx.vendeur?.nom ?? 'Djassa'} · {timeAgo(tx.created_at)}
                           </p>
                         </div>
@@ -388,15 +388,15 @@ export default function DashboardParticulier() {
                           <button
                             type="button"
                             onClick={() => downloadAuthenticated(`/api/v1/transactions/${tx.id}/receipt`, `recu-djassa-${tx.id.slice(0, 8)}.pdf`).catch(() => toast.error('Reçu indisponible.'))}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-[5px] px-2.5 py-1.5 font-spacegrotesk text-[9.5px] font-extrabold text-djassa-black/60 transition hover:text-djassa-red"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-[5px] px-2.5 py-1.5 font-spacegrotesk text-xs font-extrabold text-djassa-black/60 transition hover:text-djassa-red"
                           >
                             <Download size={20} /> Reçu PDF
                           </button>
                         )}
                       </div>
 
-                      <div className={`mt-3 flex items-start gap-2 rounded-[5px] px-3 py-2 text-[10px] leading-relaxed ${held ? 'bg-amber-50 text-amber-800' : released ? 'bg-emerald-50 text-emerald-700' : 'bg-djassa-cloud border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] text-djassa-black/55'}`}>
-                        {held ? <LockKeyhole size={14} className="mt-0.5 shrink-0" /> : released ? <Check size={14} className="mt-0.5 shrink-0" /> : <Clock3 size={14} className="mt-0.5 shrink-0" />}
+                      <div className={`mt-3 flex items-start gap-2 rounded-[5px] px-3 py-2 text-xs leading-relaxed ${held ? 'bg-amber-50 text-amber-800' : released ? 'bg-emerald-50 text-emerald-700' : 'bg-djassa-cloud border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] text-djassa-black/55'}`}>
+                        {held ? <LockKeyhole size={16} className="mt-0.5 shrink-0" /> : released ? <Check size={16} className="mt-0.5 shrink-0" /> : <Clock3 size={16} className="mt-0.5 shrink-0" />}
                         <span>
                           {held && <>Vos fonds sont bloqués en séquestre. Présentez le <strong>code PIN reçu par e-mail</strong> au vendeur lors de la remise pour libérer le paiement.</>}
                           {released && <>Remise validée — le paiement a été libéré au vendeur. Votre reçu PDF reste disponible.</>}
@@ -418,7 +418,7 @@ export default function DashboardParticulier() {
             <SectionHead
               title="Mes souhaits"
               count={wishes.length}
-              action={<Link to="/souhaits" className="btn-outline btn-sm"><PlusCircle size={13} /> Publier un souhait</Link>}
+              action={<Link to="/souhaits" className="btn-outline btn-sm"><PlusCircle size={16} /> Publier un souhait</Link>}
             />
             {loadingWishes ? (
               <div className="flex justify-center py-12"><Spinner /></div>
@@ -427,7 +427,7 @@ export default function DashboardParticulier() {
                 art="wishlist"
                 title="Aucun souhait publié"
                 hint="Dites au Djassa ce que vous cherchez : les vendeurs viendront à vous."
-                action={<Link to="/souhaits" className="btn-red btn-sm">Publier un souhait <ArrowRight size={13} /></Link>}
+                action={<Link to="/souhaits" className="btn-red btn-sm">Publier un souhait <ArrowRight size={16} /></Link>}
               />
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
@@ -439,8 +439,8 @@ export default function DashboardParticulier() {
                         {souhait.statut === 'active' ? 'Actif' : 'Clôturé'}
                       </TinyBadge>
                     </div>
-                    {souhait.description && <p className="mt-1 line-clamp-2 text-[10.5px] leading-relaxed text-djassa-black/50">{souhait.description}</p>}
-                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[9.5px] text-djassa-black/45">
+                    {souhait.description && <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-djassa-black/50">{souhait.description}</p>}
+                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-djassa-black/45">
                       {souhait.budget_max && <span className="font-semibold text-djassa-red">{formatFCFA(souhait.budget_max)}</span>}
                       {souhait.categorie && <span>· {souhait.categorie}</span>}
                       {souhait.ville && <span>· {souhait.ville}</span>}
@@ -453,7 +453,7 @@ export default function DashboardParticulier() {
                           type="button"
                           disabled={closeWish.isPending}
                           onClick={() => closeWish.mutate(souhait.id)}
-                          className="ml-auto inline-flex items-center gap-1 rounded-[5px] px-2 py-1 font-spacegrotesk text-[9px] font-extrabold text-djassa-black/40 transition hover:bg-djassa-red/10 hover:text-djassa-red"
+                          className="ml-auto inline-flex items-center gap-1 rounded-[5px] px-2 py-1 font-spacegrotesk text-xs font-extrabold text-djassa-black/40 transition hover:bg-djassa-red/10 hover:text-djassa-red"
                         >
                           <Trash2 size={20} /> Clôturer
                         </button>

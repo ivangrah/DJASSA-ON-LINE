@@ -24,9 +24,9 @@ export default function AdminTable({ title, columns, rows, renderRow, totalLabel
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-red px-3.5 py-2 font-spacegrotesk text-[0.8125rem] font-extrabold text-white transition hover:bg-[#9b0000] active:scale-95"
+            className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-red min-h-[44px] px-3.5 py-2 font-spacegrotesk text-[0.8125rem] font-extrabold text-white transition hover:bg-[#9b0000] active:scale-95"
           >
-            <Download size={14} /> Exporter en PDF
+            <Download size={16} /> Exporter en PDF
           </button>
         </div>
       </div>

@@ -12,7 +12,7 @@ import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { ESCROW_STATUS, formatFCFA, formatNumberFR, timeAgo } from '../../lib/format';
-import { EmptyState, Modal, Spinner } from '../../components/ui';
+import { DashboardSkeleton, EmptyState, Modal, Spinner } from '../../components/ui';
 import { PageHead, Panel, ProductThumb } from './ui';
 
 function OnboardingPro({ prenom }) {
@@ -31,11 +31,10 @@ function OnboardingPro({ prenom }) {
       />
 
       <div className="relative overflow-hidden rounded-[5px] bg-djassa-black border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] p-5 text-white shadow-card sm:p-7">
-        <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-[5px] bg-djassa-red/30 blur-[90px]" aria-hidden="true" />
         <img src="/images/illustrations/ecommerce-laptop-payment.webp" alt="" aria-hidden="true" className="art-warm pointer-events-none absolute -right-10 bottom-0 hidden h-56 w-auto select-none object-contain opacity-70 xl:block"  loading="lazy" decoding="async" />
         <div className="relative grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:items-center">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/15 px-3 py-1 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.18em] text-white">
+            <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/15 px-3 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white">
               <Crown size={16} /> Étape prioritaire
             </span>
             <h2 className="mt-3 font-spacegrotesk text-[26px] font-extrabold leading-[1.08] tracking-tight sm:text-[32px]">
@@ -46,7 +45,7 @@ function OnboardingPro({ prenom }) {
             </p>
             <Link
               to="/dashboard-pro/ma-boutique"
-              className="mt-5 inline-flex items-center gap-2 rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] px-4 py-2.5 font-spacegrotesk text-[11.5px] font-extrabold uppercase tracking-wide text-white shadow-pop transition hover:bg-[#9b0000] active:scale-95"
+              className="mt-5 inline-flex items-center gap-2 rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] min-h-[44px] px-4 py-2.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white shadow-pop transition hover:bg-[#9b0000] active:scale-95"
             >
               Créer ma boutique <ArrowRight size={20} />
             </Link>
@@ -54,12 +53,12 @@ function OnboardingPro({ prenom }) {
           <ol className="space-y-2.5">
             {steps.map(({ n, title, text }) => (
               <li key={n} className="flex gap-3 rounded-[5px] bg-white/5 p-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] bg-djassa-red font-spacegrotesk text-[11px] font-extrabold text-white">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] bg-djassa-red font-spacegrotesk text-xs font-extrabold text-white">
                   {n}
                 </span>
                 <div>
                   <p className="font-spacegrotesk text-[12px] font-extrabold">{title}</p>
-                  <p className="mt-0.5 text-[10.5px] leading-relaxed text-white/50">{text}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-white/50">{text}</p>
                 </div>
               </li>
             ))}
@@ -78,8 +77,8 @@ function OnboardingPro({ prenom }) {
               <Icon size={20} />
             </span>
             <p className="mt-3 font-spacegrotesk text-[12.5px] font-extrabold text-djassa-black">{title}</p>
-            <p className="mt-0.5 text-[10.5px] leading-relaxed text-djassa-black/45">{text}</p>
-            <span className="mt-2 inline-flex items-center gap-1 font-spacegrotesk text-[10px] font-extrabold text-djassa-red">
+            <p className="mt-0.5 text-xs leading-relaxed text-djassa-black/45">{text}</p>
+            <span className="mt-2 inline-flex items-center gap-1 font-spacegrotesk text-xs font-extrabold text-djassa-red">
               {cta} <ArrowUpRight size={20} className="transition group-hover:translate-x-0.5" />
             </span>
           </Link>
@@ -93,7 +92,6 @@ function OnboardingPro({ prenom }) {
 function KpiFeature({ icon: Icon, label, value, hint }) {
   return (
     <div className="relative overflow-hidden rounded-[5px] bg-[#780000] border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] p-3.5 text-white shadow-card">
-      <div className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-[5px] bg-white/10 blur-2xl" aria-hidden="true" />
       <div className="relative flex items-start justify-between gap-2">
         <span className="flex h-9 w-9 items-center justify-center rounded-[5px] bg-white/[0.16]">
           <Icon size={20} strokeWidth={2.2} />
@@ -101,8 +99,8 @@ function KpiFeature({ icon: Icon, label, value, hint }) {
         <TrendingUp size={16} className="text-white/60" />
       </div>
       <p className="relative mt-2 font-spacegrotesk text-[17px] font-extrabold leading-none tabular-nums sm:text-[19px]">{value}</p>
-      <p className="relative mt-1 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.14em] text-white/75">{label}</p>
-      <p className="relative mt-0.5 text-[9.5px] text-white/55">{hint}</p>
+      <p className="relative mt-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.14em] text-white/75">{label}</p>
+      <p className="relative mt-0.5 text-xs text-white/55">{hint}</p>
     </div>
   );
 }
@@ -115,11 +113,11 @@ function KpiCard({ icon: Icon, label, value, hint, trend }) {
         <span className="flex h-9 w-9 items-center justify-center rounded-[5px] bg-djassa-red/10 text-djassa-red">
           <Icon size={20} strokeWidth={2.2} />
         </span>
-        {trend && <span className="rounded-[5px] bg-djassa-red/5 px-2 py-0.5 font-spacegrotesk text-[8.5px] font-extrabold text-djassa-red">{trend}</span>}
+        {trend && <span className="rounded-[5px] bg-djassa-red/5 px-2 py-0.5 font-spacegrotesk text-xs font-extrabold text-djassa-red">{trend}</span>}
       </div>
       <p className="mt-2 font-spacegrotesk text-[17px] font-extrabold leading-none tabular-nums text-djassa-black sm:text-[19px]">{value}</p>
-      <p className="mt-1 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.14em] text-djassa-black/55">{label}</p>
-      <p className="mt-0.5 text-[9.5px] text-djassa-black/45">{hint}</p>
+      <p className="mt-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.14em] text-djassa-black/55">{label}</p>
+      <p className="mt-0.5 text-xs text-djassa-black/45">{hint}</p>
     </div>
   );
 }
@@ -190,11 +188,7 @@ export default function DashboardPro() {
   }, [hasBoutique]);
 
   if (isLoading) {
-    return (
-      <div className="flex justify-center py-24">
-        <Spinner size={34} />
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   if (noBoutique || !data) {
@@ -208,7 +202,7 @@ export default function DashboardPro() {
           />
           <div className="rounded-[5px] bg-amber-50 p-5">
             <p className="font-spacegrotesk text-[13px] font-extrabold text-amber-900">Mode supervision</p>
-            <p className="mt-1 max-w-xl text-[11.5px] leading-relaxed text-amber-800/80">
+            <p className="mt-1 max-w-xl text-xs leading-relaxed text-amber-800/80">
               Créer une boutique requiert le rôle <code className="rounded-[5px] bg-white/70 px-1">vendeur_pro</code>.
               Connectez-vous avec <code className="rounded-[5px] bg-white/70 px-1">bakayoko@djassaonline.ci</code> / <code className="rounded-[5px] bg-white/70 px-1">password</code> pour voir le dashboard complet.
             </p>
@@ -268,15 +262,14 @@ export default function DashboardPro() {
         className="pro-reveal relative overflow-hidden rounded-[5px] p-5 text-white shadow-card sm:p-7"
         style={{ background: 'linear-gradient(135deg, #780000 0%, #4A0000 60%, #140505 100%)' }}
       >
-        <div className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-[5px] bg-white/10 blur-[80px]" aria-hidden="true" />
-        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-[5px] bg-[#ef4444]/15 blur-[90px]" aria-hidden="true" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-[5px] bg-[#780000]/10" aria-hidden="true" />
         <div className="pointer-events-none absolute inset-0 opacity-[0.06]" aria-hidden="true" style={{ backgroundImage: 'radial-gradient(#FFFFFF 0.7px, transparent 0.7px)', backgroundSize: '20px 20px' }} />
         <img src="/images/illustrations/ecommerce-laptop-payment.webp" alt="" aria-hidden="true" className="art-warm pointer-events-none absolute -bottom-6 right-0 hidden h-56 w-auto select-none object-contain opacity-25 xl:block"  loading="lazy" decoding="async" />
 
         <div className="relative z-10 flex flex-wrap items-start justify-between gap-6">
           <div className="min-w-0 flex-1">
-            <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-white/[0.12] bg-white/10 px-3 py-1 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.2em] text-white/85 backdrop-blur">
-              <Crown size={14} /> Espace vendeur Pro
+            <span className="inline-flex items-center gap-1.5 rounded-[5px] border border-white/[0.12] bg-white/10 px-3 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.2em] text-white/85">
+              <Crown size={16} /> Espace vendeur Pro
             </span>
             <h1 className="mt-3 font-spacegrotesk text-[28px] font-extrabold leading-[1.05] tracking-tight sm:text-[38px]">
               Bonjour {prenom}<span className="text-white/60">.</span>
@@ -286,7 +279,7 @@ export default function DashboardPro() {
             </p>
 
             {/* Infos boutique intégrées — aucun bandeau redondant */}
-            <div className="mt-5 flex flex-wrap items-center gap-3 rounded-[5px] border border-white/[0.12] bg-white/[0.06] px-3.5 py-3 backdrop-blur-sm">
+            <div className="mt-5 flex flex-wrap items-center gap-3 rounded-[5px] border border-white/[0.12] bg-white/[0.06] px-3.5 py-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[5px] bg-white/[0.16] font-spacegrotesk text-[15px] font-extrabold">
                 {nomBoutique.slice(0, 1).toUpperCase()}
               </span>
@@ -294,26 +287,26 @@ export default function DashboardPro() {
                 <p className="flex flex-wrap items-center gap-1.5 font-spacegrotesk text-[13px] font-extrabold">
                   <span className="truncate">{nomBoutique}</span>
                   {boutique.verifie ? (
-                    <span className="inline-flex items-center gap-1 rounded-[5px] bg-white/[0.16] px-2 py-0.5 font-spacegrotesk text-[8px] font-extrabold uppercase tracking-wide">
+                    <span className="inline-flex items-center gap-1 rounded-[5px] bg-white/[0.16] px-2 py-0.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide">
                       <BadgeCheck size={16} /> Vérifié
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-[5px] bg-white/[0.16] px-2 py-0.5 font-spacegrotesk text-[8px] font-extrabold uppercase tracking-wide">
+                    <span className="inline-flex items-center gap-1 rounded-[5px] bg-white/[0.16] px-2 py-0.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide">
                       <Sparkles size={16} /> KYC en attente
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1 rounded-[5px] bg-white/[0.16] px-2 py-0.5 font-spacegrotesk text-[8px] font-extrabold uppercase tracking-wide">
+                  <span className="inline-flex items-center gap-1 rounded-[5px] bg-white/[0.16] px-2 py-0.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide">
                     <Crown size={16} /> Pro
                   </span>
                 </p>
-                <p className="mt-0.5 text-[10px] text-white/60">
+                <p className="mt-0.5 text-xs text-white/60">
                   {boutique.categorie ?? 'Boutique Pro'} &nbsp;•&nbsp; {boutique.ville ?? 'Abidjan'}
                   {finPro && <> &nbsp;•&nbsp; Pro actif jusqu’au {finPro}</>}
                 </p>
               </div>
               <Link
                 to={`/boutique/${boutique.slug}`}
-                className="inline-flex items-center gap-1.5 rounded-[5px] border border-white/[0.12] bg-white/10 px-3 py-2 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-wide transition hover:bg-white/20"
+                className="inline-flex items-center gap-1.5 rounded-[5px] border border-white/[0.12] bg-white/10 min-h-[44px] px-3 py-2 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide transition hover:bg-white/20"
               >
                 Voir ma vitrine <ExternalLink size={20} />
               </Link>
@@ -324,13 +317,13 @@ export default function DashboardPro() {
           <div className="flex w-full flex-col gap-2 sm:w-auto">
             <Link
               to="/publier"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] px-4 font-spacegrotesk text-[11px] font-extrabold uppercase tracking-wide text-[#780000] shadow-card transition hover:bg-white/90 active:scale-95"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] px-4 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-[#780000] shadow-card transition hover:bg-white/90 active:scale-95"
             >
               <PlusCircle size={20} /> Publier un article neuf
             </Link>
             <Link
               to="/dashboard-pro/ma-boutique"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-[5px] border border-white/[0.12] bg-white/[0.08] px-4 font-spacegrotesk text-[10.5px] font-extrabold uppercase tracking-wide text-white transition hover:bg-white/[0.16]"
+              className="inline-flex h-11 min-h-[44px] items-center justify-center gap-2 rounded-[5px] border border-white/[0.12] bg-white/[0.08] px-4 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-white/[0.16]"
             >
               Gérer la boutique <ChevronRight size={20} />
             </Link>
@@ -376,7 +369,7 @@ export default function DashboardPro() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-spacegrotesk text-[13px] font-extrabold text-djassa-black">Ventes par jour</h2>
-              <p className="mt-0.5 text-[10px] text-djassa-black/50">Fonds libérés en FCFA</p>
+              <p className="mt-0.5 text-xs text-djassa-black/50">Fonds libérés en FCFA</p>
             </div>
             <div className="inline-flex rounded-[5px] bg-djassa-cream border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] p-1" role="group" aria-label="Période du graphique">
               {[7, 14, 30].map((p) => (
@@ -384,7 +377,7 @@ export default function DashboardPro() {
                   key={p}
                   type="button"
                   onClick={() => setPeriode(p)}
-                  className={`rounded-[5px] px-3 py-1.5 font-spacegrotesk text-[10px] font-extrabold tabular-nums transition ${
+                  className={`min-h-[44px] rounded-[5px] px-3 py-1.5 font-spacegrotesk text-xs font-extrabold tabular-nums transition ${
                     periode === p ? 'bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] text-white shadow-card' : 'text-djassa-black/55 hover:text-djassa-red'
                   }`}
                 >
@@ -408,14 +401,14 @@ export default function DashboardPro() {
                         className="w-full rounded-[5px] bg-gradient-to-t from-[#4A0000] to-djassa-red transition-all group-hover:opacity-80"
                         style={{ height: `${Math.max((Number(v.total) / maxVente) * 100, 4)}%` }}
                       />
-                      <div className="pointer-events-none absolute -top-7 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-[5px] bg-[#121212] px-1.5 py-0.5 font-DM-Sans text-[8px] text-white opacity-0 transition group-hover:opacity-100">
+                      <div className="pointer-events-none absolute -top-7 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-[5px] bg-[#121212] px-1.5 py-0.5 font-DM-Sans text-xs text-white opacity-0 transition group-hover:opacity-100">
                         {formatFCFA(v.total)}
                       </div>
                     </div>
                   ))}
                 </div>
               </div>
-              <div className="mt-2 flex justify-between font-DM-Sans text-[9px] tabular-nums text-djassa-black/45">
+              <div className="mt-2 flex justify-between font-DM-Sans text-xs tabular-nums text-djassa-black/45">
                 <span>{ventesFiltrees[0] ? new Date(ventesFiltrees[0].jour).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }) : '—'}</span>
                 <span>{ventesFiltrees.at(-1) ? new Date(ventesFiltrees.at(-1).jour).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }) : '—'}</span>
               </div>
@@ -427,10 +420,10 @@ export default function DashboardPro() {
                 <path d="M4 72 C 44 60, 66 44, 104 52" fill="none" stroke="#780000" strokeWidth="2.5" strokeLinecap="round" opacity="0.65" />
               </svg>
               <p className="font-spacegrotesk text-[12px] font-extrabold text-djassa-black">Aucune vente libérée</p>
-              <p className="max-w-xs text-[10.5px] leading-relaxed text-djassa-black/50">
+              <p className="max-w-xs text-xs leading-relaxed text-djassa-black/50">
                 Dès qu’une remise sera validée par code PIN, votre chiffre d’affaires apparaîtra ici.
               </p>
-              <button type="button" onClick={partagerBoutique} className="mt-1 inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-red/5 px-3 py-2 font-spacegrotesk text-[10px] font-extrabold text-djassa-red transition hover:bg-djassa-red/10">
+              <button type="button" onClick={partagerBoutique} className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] bg-djassa-red/5 px-3 py-2 font-spacegrotesk text-xs font-extrabold text-djassa-red transition hover:bg-djassa-red/10">
                 <Copy size={16} /> Partager ma boutique
               </button>
             </div>
@@ -443,7 +436,7 @@ export default function DashboardPro() {
           <button
             type="button"
             onClick={() => setFlashOpen(true)}
-            className="group flex items-center gap-3 rounded-[5px] border border-djassa-red bg-[#0A0A0A] p-4 text-left text-white transition hover:border-[#ef4444] hover:shadow-[0_10px_28px_-6px_rgba(120,0,0,0.35)]"
+            className="group flex items-center gap-3 rounded-[5px] border border-djassa-red bg-[#0A0A0A] p-4 text-left text-white transition hover:border-[#5C0000]"
           >
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] text-white shadow-[0_0_18px_rgba(120,0,0,0.6)]">
               <Zap size={20} fill="currentColor" />
@@ -451,9 +444,9 @@ export default function DashboardPro() {
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2">
                 <span className="font-spacegrotesk text-[12px] font-extrabold">Vente Flash</span>
-                <span className="rounded-[5px] bg-djassa-red px-1.5 py-0.5 font-spacegrotesk text-[8px] font-extrabold uppercase tracking-wide">Éclair</span>
+                <span className="rounded-[5px] bg-djassa-red px-1.5 py-0.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide">Éclair</span>
               </span>
-              <span className="mt-0.5 block text-[10px] text-white/50">Boostez un article neuf publié</span>
+              <span className="mt-0.5 block text-xs text-white/50">Boostez un article neuf publié</span>
             </span>
             <ChevronRight size={20} className="text-white/40 transition group-hover:text-white" />
           </button>
@@ -463,7 +456,7 @@ export default function DashboardPro() {
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[5px] bg-djassa-red/10 text-djassa-red"><Store size={20} /></span>
             <span className="min-w-0 flex-1">
               <span className="block font-spacegrotesk text-[12px] font-extrabold text-djassa-black">Stocks & boutique</span>
-              <span className="mt-0.5 block text-[10px] text-djassa-black/50">
+              <span className="mt-0.5 block text-xs text-djassa-black/50">
                 <span className="font-extrabold tabular-nums text-djassa-red">{stats.articles_en_ligne ?? 0} articles actifs</span> &nbsp;•&nbsp; Stocks sains
               </span>
             </span>
@@ -478,7 +471,7 @@ export default function DashboardPro() {
               <span className="mt-0.5 block font-spacegrotesk text-[12px] font-extrabold tabular-nums text-djassa-red">
                 {formatFCFA(stats.encaisse_securise_fcfa ?? 0)}
               </span>
-              <span className="block text-[10px] text-djassa-black/50">
+              <span className="block text-xs text-djassa-black/50">
                 {seqEnCours.length} remise{seqEnCours.length > 1 ? 's' : ''} en attente de PIN
               </span>
             </span>
@@ -492,7 +485,7 @@ export default function DashboardPro() {
         <Panel
           title="Stock critique"
           hint="Articles neufs à 2 unités ou moins"
-          action={<Link to="/dashboard-pro/ma-boutique" className="font-spacegrotesk text-[10px] font-extrabold text-djassa-red hover:underline">Gérer les stocks</Link>}
+          action={<Link to="/dashboard-pro/ma-boutique" className="inline-flex min-h-[44px] items-center font-spacegrotesk text-xs font-extrabold text-djassa-red hover:underline">Gérer les stocks</Link>}
         >
           {stockCritique.length ? (
             <div className="space-y-2">
@@ -500,10 +493,10 @@ export default function DashboardPro() {
                 <div key={article.id} className="flex items-center gap-3 rounded-[5px] bg-djassa-red/5 p-2.5">
                   <span className="flex h-9 w-9 items-center justify-center rounded-[5px] bg-djassa-red/10 text-djassa-red"><AlertTriangle size={16} /></span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-spacegrotesk text-[11.5px] font-bold">{article.titre}</p>
-                    <p className="text-[9.5px] tabular-nums text-djassa-black/45">{formatFCFA(article.prix)}</p>
+                    <p className="truncate font-spacegrotesk text-xs font-bold">{article.titre}</p>
+                    <p className="text-xs tabular-nums text-djassa-black/45">{formatFCFA(article.prix)}</p>
                   </div>
-                  <span className="rounded-[5px] bg-djassa-red px-2.5 py-1 font-spacegrotesk text-[9px] font-extrabold text-white">
+                  <span className="rounded-[5px] bg-djassa-red px-2.5 py-1 font-spacegrotesk text-xs font-extrabold text-white">
                     {article.stock} restant{article.stock > 1 ? 's' : ''}
                   </span>
                 </div>
@@ -512,7 +505,7 @@ export default function DashboardPro() {
           ) : (
             <div className="flex items-center gap-3 rounded-[5px] bg-emerald-50 px-3 py-3 text-emerald-800">
               <CheckCircle2 size={20} />
-              <p className="text-[11px] font-semibold">Aucun stock critique — votre inventaire est sain.</p>
+              <p className="text-xs font-semibold">Aucun stock critique — votre inventaire est sain.</p>
             </div>
           )}
         </Panel>
@@ -520,7 +513,7 @@ export default function DashboardPro() {
         <Panel
           title="Ventes flash actives"
           hint="Promotions en cours sur vos articles neufs"
-          action={<button type="button" onClick={() => setFlashOpen(true)} className="inline-flex items-center gap-1 rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] px-2.5 py-1.5 font-spacegrotesk text-[9.5px] font-extrabold text-white transition hover:bg-[#9b0000]"><Zap size={20} /> Lancer</button>}
+          action={<button type="button" onClick={() => setFlashOpen(true)} className="inline-flex min-h-[44px] items-center gap-1 rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] px-2.5 py-1.5 font-spacegrotesk text-xs font-extrabold text-white transition hover:bg-[#9b0000]"><Zap size={20} /> Lancer</button>}
         >
           {flashActives.length ? (
             <div className="space-y-2">
@@ -528,13 +521,13 @@ export default function DashboardPro() {
                 <div key={article.id} className="flex items-center gap-3 rounded-[5px] bg-[#0A0A0A] border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] p-2.5 text-white">
                   <ProductThumb article={article} className="h-10 w-10" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-spacegrotesk text-[11.5px] font-bold">{article.titre}</p>
-                    <p className="text-[9.5px] tabular-nums text-white/50">
-                      <span className="font-extrabold text-[#ef4444]">{formatFCFA(article.prix_flash)}</span>{' '}
+                    <p className="truncate font-spacegrotesk text-xs font-bold">{article.titre}</p>
+                    <p className="text-xs tabular-nums text-white/50">
+                      <span className="font-extrabold text-[#E53935]">{formatFCFA(article.prix_flash)}</span>{' '}
                       <span className="line-through">{formatFCFA(article.prix)}</span>
                     </p>
                   </div>
-                  <button type="button" onClick={() => stopFlash.mutate(article.id)} disabled={stopFlash.isPending} className="rounded-[5px] p-1.5 text-white/50 transition hover:bg-white/10 hover:text-white disabled:opacity-40" aria-label="Arrêter la vente flash">
+                  <button type="button" onClick={() => stopFlash.mutate(article.id)} disabled={stopFlash.isPending} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] text-white/50 transition hover:bg-white/10 hover:text-white disabled:opacity-40" aria-label="Arrêter la vente flash">
                     <X size={20} />
                   </button>
                 </div>
@@ -546,7 +539,7 @@ export default function DashboardPro() {
                 <Zap size={20} aria-hidden="true" />
               </span>
               <p className="font-spacegrotesk text-[12px] font-bold text-djassa-black">Aucune vente flash en cours</p>
-              <p className="max-w-xs text-[10.5px] text-djassa-black/55">Lancez une promotion éclair sur un article neuf pour gagner en visibilité.</p>
+              <p className="max-w-xs text-xs text-djassa-black/55">Lancez une promotion éclair sur un article neuf pour gagner en visibilité.</p>
             </div>
           )}
         </Panel>
@@ -557,7 +550,7 @@ export default function DashboardPro() {
         <Panel
           title="Dernières ventes"
           hint="Remises, séquestre et libérations de fonds"
-          action={<Link to="/dashboard-pro/factures" className="font-spacegrotesk text-[10px] font-extrabold text-djassa-red hover:underline">Toutes les factures</Link>}
+          action={<Link to="/dashboard-pro/factures" className="inline-flex min-h-[44px] items-center font-spacegrotesk text-xs font-extrabold text-djassa-red hover:underline">Toutes les factures</Link>}
         >
           {ventes.length ? (
             <div className="divide-y divide-djassa-gray/20">
@@ -568,11 +561,11 @@ export default function DashboardPro() {
                     <ProductThumb article={tx.article} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-spacegrotesk text-[12px] font-extrabold">{tx.article?.titre ?? 'Article'}</p>
-                      <p className="mt-0.5 text-[10px] tabular-nums text-djassa-black/45">
+                      <p className="mt-0.5 text-xs tabular-nums text-djassa-black/45">
                         {formatFCFA(tx.montant)} · Acheteur {tx.acheteur?.nom ?? 'Djassa'} · {timeAgo(tx.created_at)}
                       </p>
                     </div>
-                    <span className={`rounded-[5px] px-2 py-0.5 text-[8.5px] font-extrabold uppercase tracking-wide ${statut.cls}`}>{statut.label}</span>
+                    <span className={`rounded-[5px] px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide ${statut.cls}`}>{statut.label}</span>
                   </div>
                 );
               })}
@@ -596,7 +589,7 @@ export default function DashboardPro() {
         footer={
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
-              <p className="font-DM-Sans text-[10px] font-semibold text-djassa-black/60">Nouveau prix</p>
+              <p className="font-DM-Sans text-xs font-semibold text-djassa-black/60">Nouveau prix</p>
               <p className="font-spacegrotesk text-sm font-extrabold tabular-nums">{flashPrix ? formatFCFA(flashPrix) : '—'}</p>
             </div>
             <button
@@ -620,7 +613,7 @@ export default function DashboardPro() {
               ))}
             </select>
             {eligible.length === 0 && (
-              <p className="mt-1 text-[10px] text-amber-700">Aucun article neuf publié n’est éligible. Publiez d’abord un article neuf.</p>
+              <p className="mt-1 text-xs text-amber-700">Aucun article neuf publié n’est éligible. Publiez d’abord un article neuf.</p>
             )}
           </div>
           <div>
@@ -636,7 +629,7 @@ export default function DashboardPro() {
               <option value="168">7 jours</option>
             </select>
           </div>
-          <p className="flex items-start gap-1.5 text-[10px] leading-relaxed text-djassa-black/45">
+          <p className="flex items-start gap-1.5 text-xs leading-relaxed text-djassa-black/45">
             <ClipboardList size={20} className="mt-0.5 shrink-0 text-djassa-red" />
             Seuls les articles neufs publiés dans votre boutique sont éligibles aux ventes flash.
           </p>

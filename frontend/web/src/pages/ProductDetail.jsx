@@ -11,7 +11,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useCart } from '../context/CartContext';
-import { CONDITION_LABELS, CONDITION_STYLES, formatFCFA, timeAgo } from '../lib/format';
+import { CONDITION_LABELS, CONDITION_STYLES, formatFCFA, formatNumberFR, timeAgo } from '../lib/format';
 import { Avatar, EmptyState } from '../components/ui';
 import { useFlyToCart } from '../hooks/useFlyToCart';
 import BarterModal from '../components/BarterModal';
@@ -54,7 +54,7 @@ function WorstCaseToggle() {
   }, { replace: true });
 
   return (
-    <div className="fixed bottom-20 right-3 z-[70] flex overflow-hidden rounded-[5px] bg-djassa-gray/80 p-0.5 font-sans text-[10px] text-djassa-black shadow-card ring-djassa-black/10 md:bottom-4">
+    <div className="fixed bottom-20 right-3 z-[70] flex overflow-hidden rounded-[5px] bg-djassa-gray/80 p-0.5 font-sans text-xs text-djassa-black shadow-card ring-djassa-black/10 md:bottom-4">
       {[['demo', 'Demo data'], ['worst', 'Worst case']].map(([value, label]) => (
         <button
           key={value}
@@ -191,8 +191,8 @@ export default function ProductDetail() {
             <p className="mx-auto mt-1 max-w-sm text-[12px] leading-relaxed text-white/80">
               {error?.response?.data?.message ?? 'Cette annonce n’est plus disponible.'}
             </p>
-            <Link to="/" className="mt-5 inline-flex items-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card px-4 py-2.5 font-spacegrotesk text-[11px] font-extrabold uppercase tracking-wide text-djassa-red transition hover:bg-djassa-black hover:text-white">
-              Retour au fil <ChevronRight size={14} />
+            <Link to="/" className="mt-5 inline-flex items-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card px-4 py-2.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-red transition hover:bg-djassa-black hover:text-white">
+              Retour au fil <ChevronRight size={16} />
             </Link>
           </div>
         </div>
@@ -206,12 +206,12 @@ export default function ProductDetail() {
   return (
     <div ref={scope} className="mx-auto max-w-7xl px-3 py-3 sm:px-5 md:py-5">
       {/* Fil d'Ariane */}
-      <nav className="mb-3 flex items-center gap-1.5 text-[10.5px] text-djassa-black/60" aria-label="Fil d'Ariane">
+      <nav className="mb-3 flex items-center gap-1.5 text-xs text-djassa-black/60" aria-label="Fil d'Ariane">
         <Link to="/" className="font-semibold transition hover:text-djassa-red">Accueil</Link>
-        <ChevronRight size={12} className="text-djassa-red" />
+        <ChevronRight size={16} className="text-djassa-red" />
         <Link to={`/?category=${encodeURIComponent(article.categorie)}`} className="font-semibold transition hover:text-djassa-red">{article.categorie}</Link>
-        <ChevronRight size={12} className="text-djassa-red" />
-        <span className="line-clamp-1 font-bold text-djassa-black">{article.titre}</span>
+        <ChevronRight size={16} className="text-djassa-red" />
+        <span className="line-clamp-1 min-w-0 font-bold text-djassa-black" title={article.titre}>{article.titre}</span>
       </nav>
 
       {/* ===== BANDEAU ROUGE ===== */}
@@ -221,13 +221,13 @@ export default function ProductDetail() {
       >
         <img src="/images/shoppers.webp" alt="" aria-hidden="true" className="art-warm pointer-events-none absolute -bottom-8 right-4 hidden h-40 w-auto select-none object-contain opacity-70 sm:block"  loading="lazy" decoding="async" />
         <div className="relative z-10">
-          <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/15 px-2.5 py-1 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.2em]">
-            <Store size={13} /> Vitrine Djassa
+          <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/15 px-2.5 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.2em]">
+            <Store size={16} /> Vitrine Djassa
           </span>
           <h1 className="mt-2 font-spacegrotesk text-[26px] font-extrabold uppercase leading-none tracking-[0.16em] sm:text-[36px]">
             Article<span className="text-white/55">.</span>
           </h1>
-          <p className="mt-2 max-w-lg font-DM-Sans text-[11px] leading-relaxed text-white/70">
+          <p className="mt-2 max-w-lg font-DM-Sans text-xs leading-relaxed text-white/70">
             {article.categorie} · {article.quartier ? `${article.quartier}, ` : ''}{article.ville} — paiement sécurisé par séquestre et code PIN.
           </p>
         </div>
@@ -238,7 +238,7 @@ export default function ProductDetail() {
         <div className="self-start lg:sticky lg:top-20">
           <div ref={galleryRef} className="relative overflow-hidden rounded-[5px] bg-djassa-cloud border-solid border-[0.5px] border-[rgba(18,18,18,0.08)]">
             {images[activeImage] ? (
-              <img src={images[activeImage]} alt={article.titre} width={800} height={800} fetchPriority="high" className="aspect-square w-full object-cover"  loading="lazy" decoding="async" />
+              <img src={images[activeImage]} alt={article.titre} width={800} height={800} fetchPriority="high" className="aspect-square w-full object-cover"  decoding="async" />
             ) : (
               <div className="flex aspect-square w-full flex-col items-center justify-center bg-djassa-red/[0.05]">
                 <ImageIcon size={42} className="text-djassa-red/30" />
@@ -247,19 +247,19 @@ export default function ProductDetail() {
             )}
 
             {isFlash && (
-              <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-red px-3 py-1.5 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-[0.12em] text-white shadow-pop">
+              <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-red px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.12em] text-white shadow-pop">
                 <Zap size={24} strokeWidth={3} fill="currentColor" /> Vente flash
               </span>
             )}
-            <span className="absolute bottom-3 left-3 rounded-[5px] bg-djassa-black/80 px-2.5 py-1 font-spacegrotesk text-[9px] font-extrabold text-white">
+            <span className="absolute bottom-3 left-3 rounded-[5px] bg-djassa-black/80 px-2.5 py-1 font-spacegrotesk text-xs font-extrabold text-white">
               {images.length ? `${activeImage + 1} / ${images.length}` : '0 photo'}
             </span>
             <button
               type="button"
               onClick={() => setFaved((v) => !v)}
               aria-pressed={faved}
-              aria-label="Ajouter aux favoris"
-              className="absolute right-3 top-3 rounded-[5px] bg-white p-2.5 shadow-card transition hover:scale-105 active:scale-95"
+              aria-label={faved ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+              className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-[5px] bg-white shadow-card transition hover:scale-105 active:scale-95"
             >
               <Heart size={19} className={faved ? 'fill-djassa-red text-djassa-red' : 'text-djassa-black'} strokeWidth={2.2} />
             </button>
@@ -285,11 +285,11 @@ export default function ProductDetail() {
           )}
 
           <div className="mt-3 rounded-[5px] bg-djassa-red/[0.05] p-3.5">
-            <p className="font-spacegrotesk text-[10px] font-extrabold uppercase tracking-[0.14em] text-djassa-red">Acheter sur Djassa, c’est protégé</p>
-            <ul className="mt-2.5 space-y-2 text-[10.5px] leading-snug text-djassa-black/65">
-              <li className="flex gap-2"><ShieldCheck size={14} className="mt-0.5 shrink-0 text-djassa-red" /> Paiement Mobile Moneybloqué en séquestre.</li>
-              <li className="flex gap-2"><LockKeyhole size={14} className="mt-0.5 shrink-0 text-djassa-red" /> Code PIN remis à l’acheteur, saisi par le vendeur.</li>
-              <li className="flex gap-2"><BadgeCheck size={14} className="mt-0.5 shrink-0 text-djassa-red" /> Fonds libérés après remise en main propre.</li>
+            <p className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.14em] text-djassa-red">Acheter sur Djassa, c’est protégé</p>
+            <ul className="mt-2.5 space-y-2 text-xs leading-snug text-djassa-black/65">
+              <li className="flex gap-2"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-djassa-red" /> Paiement Mobile Moneybloqué en séquestre.</li>
+              <li className="flex gap-2"><LockKeyhole size={16} className="mt-0.5 shrink-0 text-djassa-red" /> Code PIN remis à l’acheteur, saisi par le vendeur.</li>
+              <li className="flex gap-2"><BadgeCheck size={16} className="mt-0.5 shrink-0 text-djassa-red" /> Fonds libérés après remise en main propre.</li>
             </ul>
           </div>
         </div>
@@ -299,21 +299,21 @@ export default function ProductDetail() {
           {/* Titre et badges */}
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`rounded-[5px]  px-2.5 py-1 text-[9.5px] font-extrabold uppercase tracking-wide ${CONDITION_STYLES[article.condition] ?? CONDITION_STYLES.bon_etat}`}>
+              <span className={`rounded-[5px]  px-2.5 py-1 text-xs font-extrabold uppercase tracking-wide ${CONDITION_STYLES[article.condition] ?? CONDITION_STYLES.bon_etat}`}>
                 {CONDITION_LABELS[article.condition]}
               </span>
               {article.est_neuf_boutique && (
-                <span className="inline-flex items-center gap-1 rounded-[5px] bg-djassa-red px-2.5 py-1 text-[9.5px] font-extrabold uppercase tracking-wide text-white">
-                  <Store size={10} strokeWidth={3} /> Neuf boutique pro
+                <span className="inline-flex items-center gap-1 rounded-[5px] bg-djassa-red px-2.5 py-1 text-xs font-extrabold uppercase tracking-wide text-white">
+                  <Store size={16} strokeWidth={3} /> Neuf boutique pro
                 </span>
               )}
               {trocable && (
-                <span className="inline-flex items-center gap-1 rounded-[5px] bg-djassa-black px-2.5 py-1 text-[9.5px] font-extrabold uppercase tracking-wide text-white">
-                  <ArrowLeftRight size={10} strokeWidth={2.6} /> Troc accepté
+                <span className="inline-flex items-center gap-1 rounded-[5px] bg-djassa-black px-2.5 py-1 text-xs font-extrabold uppercase tracking-wide text-white">
+                  <ArrowLeftRight size={16} strokeWidth={2.6} /> Troc accepté
                 </span>
               )}
               {article.prix_negociable && (
-                <span className="rounded-[5px] bg-emerald-50 px-2.5 py-1 shadow-card text-[9.5px] font-extrabold uppercase tracking-wide text-emerald-700">
+                <span className="rounded-[5px] bg-emerald-50 px-2.5 py-1 shadow-card text-xs font-extrabold uppercase tracking-wide text-emerald-700">
                   Prix négociable
                 </span>
               )}
@@ -321,9 +321,9 @@ export default function ProductDetail() {
             <h1 className="mt-2.5 text-balance font-spacegrotesk text-[22px] font-extrabold leading-[1.12] tracking-tight text-djassa-black sm:text-[28px]">
               {article.titre}
             </h1>
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] text-djassa-black/55">
-              <span className="flex items-center gap-1"><MapPin size={12} className="text-djassa-red" />{article.quartier ? `${article.quartier}, ` : ''}{article.ville}</span>
-              <span className="flex items-center gap-1 tabular-nums"><Eye size={12} className="text-djassa-red" />{article.vues ?? 0} vue{(article.vues ?? 0) > 1 ? 's' : ''}</span>
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-djassa-black/55">
+              <span className="flex items-center gap-1"><MapPin size={16} className="text-djassa-red" />{article.quartier ? `${article.quartier}, ` : ''}{article.ville}</span>
+              <span className="flex items-center gap-1 tabular-nums"><Eye size={16} className="text-djassa-red" />{formatNumberFR(article.vues ?? 0)} vue{(article.vues ?? 0) > 1 ? 's' : ''}</span>
               <span>Publiée {timeAgo(article.created_at)}</span>
             </div>
           </div>
@@ -335,10 +335,10 @@ export default function ProductDetail() {
                 <Avatar name={sellerName} size={42} tone="red" className="ring-2 ring-white/30" />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1.5 font-spacegrotesk text-[13px] font-extrabold">
-                    <span className="truncate">{sellerName}</span>
-                    {article.boutique?.verifie && <BadgeCheck size={15} className="shrink-0 fill-white text-djassa-red" aria-label="Vendeur vérifié" />}
+                    <span className="truncate" title={sellerName ?? undefined}>{sellerName}</span>
+                    {article.boutique?.verifie && <BadgeCheck size={16} className="shrink-0 fill-white text-djassa-red" aria-label="Vendeur vérifié" />}
                   </p>
-                  <p className="mt-0.5 truncate text-[10px] text-white/80">
+                  <p className="mt-0.5 truncate text-xs text-white/80">
                     {article.boutique
                       ? `Boutique Pro${article.boutique.note_moyenne && Number(article.boutique.note_moyenne) > 0 ? ` · ★ ${Number(article.boutique.note_moyenne).toFixed(1)} (${article.boutique.nombre_avis} avis)` : ''}`
                       : `Particulier · Score ${article.proprietaire?.score_confiance ?? 50}/100`}
@@ -347,7 +347,7 @@ export default function ProductDetail() {
                 {article.boutique && (
                   <Link
                     to={`/boutique/${article.boutique.slug}`}
-                    className="hidden shrink-0 rounded-[5px] bg-white/15 px-3 py-1.5 font-spacegrotesk text-[9.5px] font-extrabold uppercase tracking-wide text-white transition hover:bg-white/25 sm:inline-flex"
+                    className="hidden shrink-0 rounded-[5px] bg-white/15 px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-white/25 sm:inline-flex"
                   >
                     Voir la boutique
                   </Link>
@@ -360,11 +360,11 @@ export default function ProductDetail() {
                     {formatFCFA(prixActuel)}
                   </p>
                   {isFlash && (
-                    <p className="price-fcfa mt-1 text-[11px] text-white/70 line-through">{formatFCFA(article.prix)}</p>
+                    <p className="price-fcfa mt-1 text-xs text-white/70 line-through">{formatFCFA(article.prix)}</p>
                   )}
                 </div>
                 {lowStock && (
-                  <span className="rounded-[5px] bg-white px-2.5 py-1 font-spacegrotesk text-[9.5px] font-extrabold uppercase tracking-wide text-djassa-red">
+                  <span className="rounded-[5px] bg-white px-2.5 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-red">
                     Plus que {article.stock} en stock
                   </span>
                 )}
@@ -373,7 +373,7 @@ export default function ProductDetail() {
               <button
                 type="button"
                 onClick={() => requireAuth() && setCheckoutOpen(true)}
-                className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] font-spacegrotesk text-[11.5px] font-extrabold uppercase tracking-[0.1em] text-djassa-red shadow-card transition hover:bg-djassa-black hover:text-white active:scale-[0.99]"
+                className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.1em] text-djassa-red shadow-card transition hover:bg-djassa-black hover:text-white active:scale-[0.99]"
               >
                 <ShieldCheck size={17} strokeWidth={2.3} /> Acheter {formatFCFA(prixActuel)}
               </button>
@@ -381,23 +381,23 @@ export default function ProductDetail() {
 
             <div className="p-4">
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <button type="button" onClick={addToCart} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[5px] px-2 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-wide text-djassa-red transition hover:bg-djassa-red hover:text-white active:scale-95">
-                  <ShoppingCart size={15} strokeWidth={2.3} /> Panier
+                <button type="button" onClick={addToCart} className="inline-flex h-11 min-h-[44px] items-center justify-center gap-1.5 rounded-[5px] px-2 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-red transition hover:bg-djassa-red hover:text-white active:scale-95">
+                  <ShoppingCart size={16} strokeWidth={2.3} /> Panier
                 </button>
                 {trocable && (
-                  <button type="button" onClick={() => requireAuth() && setBarterOpen(true)} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[5px] bg-djassa-black border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] px-2 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-wide text-white transition hover:bg-djassa-red active:scale-95">
-                    <ArrowLeftRight size={15} strokeWidth={2.4} /> Troc
+                  <button type="button" onClick={() => requireAuth() && setBarterOpen(true)} className="inline-flex h-11 min-h-[44px] items-center justify-center gap-1.5 rounded-[5px] bg-djassa-black border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] px-2 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-djassa-red active:scale-95">
+                    <ArrowLeftRight size={16} strokeWidth={2.4} /> Troc
                   </button>
                 )}
-                <button type="button" onClick={() => requireAuth() && navigate(`/messages?to=${article.proprietaire?.id}&article=${article.id}`)} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[5px] px-2 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-wide text-djassa-black transition hover:bg-djassa-black hover:text-white active:scale-95">
-                  <MessageCircle size={15} strokeWidth={2.3} /> Message
+                <button type="button" onClick={() => requireAuth() && navigate(`/messages?to=${article.proprietaire?.id}&article=${article.id}`)} className="inline-flex h-11 min-h-[44px] items-center justify-center gap-1.5 rounded-[5px] px-2 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-black transition hover:bg-djassa-black hover:text-white active:scale-95">
+                  <MessageCircle size={16} strokeWidth={2.3} /> Message
                 </button>
-                <button type="button" onClick={share} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[5px] px-2 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-wide text-djassa-black transition hover:bg-djassa-black hover:text-white active:scale-95">
-                  <Share2 size={15} strokeWidth={2.3} /> Partager
+                <button type="button" onClick={share} className="inline-flex h-11 min-h-[44px] items-center justify-center gap-1.5 rounded-[5px] px-2 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-black transition hover:bg-djassa-black hover:text-white active:scale-95">
+                  <Share2 size={16} strokeWidth={2.3} /> Partager
                 </button>
               </div>
               {!trocable && (
-                <p className="mt-2 text-[10px] text-djassa-black/50">Le troc n’est pas activé sur cet article.</p>
+                <p className="mt-2 text-xs text-djassa-black/50">Le troc n’est pas activé sur cet article.</p>
               )}
             </div>
           </section>
@@ -405,24 +405,24 @@ export default function ProductDetail() {
           {/* Description + caractéristiques */}
           <section data-reveal className="rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] p-4 shadow-card">
             <h2 className="flex items-center gap-2 font-spacegrotesk text-[13px] font-extrabold uppercase tracking-wide text-djassa-black">
-              <span className="flex h-6 w-6 items-center justify-center rounded-[5px] bg-djassa-red/10 text-djassa-red"><PackageOpen size={13} /></span>
+              <span className="flex h-6 w-6 items-center justify-center rounded-[5px] bg-djassa-red/10 text-djassa-red"><PackageOpen size={16} /></span>
               Description
             </h2>
-            <p className="mt-2.5 whitespace-pre-line text-[12.5px] leading-[1.7] text-djassa-black/75">
+            <p className="mt-2.5 whitespace-pre-line text-[12.5px] leading-[1.7] text-djassa-black/75 [overflow-wrap:anywhere]">
               {article.description || 'Aucune description fournie par le vendeur.'}
             </p>
 
             {article.specs && Object.keys(article.specs).length > 0 && (
               <div className="mt-4 pt-4">
                 <h2 className="flex items-center gap-2 font-spacegrotesk text-[13px] font-extrabold uppercase tracking-wide text-djassa-black">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-[5px] bg-djassa-red/10 text-djassa-red"><Tag size={13} /></span>
+                  <span className="flex h-6 w-6 items-center justify-center rounded-[5px] bg-djassa-red/10 text-djassa-red"><Tag size={16} /></span>
                   Caractéristiques
                 </h2>
                 <dl className="mt-2.5 divide-y divide-djassa-gray/30">
                   {Object.entries(article.specs).slice(0, 8).map(([key, value]) => (
                     <div key={key} className="grid grid-cols-[minmax(0,130px)_minmax(0,1fr)] gap-3 py-2">
-                      <dt className="text-[10px] font-bold uppercase tracking-wide text-djassa-red/80">{String(key).replaceAll('_', ' ')}</dt>
-                      <dd className="text-[12px] font-semibold text-djassa-black/80">{String(value)}</dd>
+                      <dt className="text-xs font-bold uppercase tracking-wide text-djassa-red/80 [overflow-wrap:anywhere]">{String(key).replaceAll('_', ' ')}</dt>
+                      <dd className="text-[12px] font-semibold text-djassa-black/80 [overflow-wrap:anywhere]">{String(value)}</dd>
                     </div>
                   ))}
                 </dl>
@@ -433,7 +433,7 @@ export default function ProductDetail() {
           <button
             type="button"
             onClick={() => toast.success('Signalement transmis. Notre équipe va examiner cette annonce.')}
-            className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-djassa-black/55 transition hover:text-djassa-red"
+            className="inline-flex min-h-[44px] items-center gap-1.5 px-2 text-xs font-semibold text-djassa-black/55 transition hover:text-djassa-red"
           >
             <Flag size={24} /> Signaler cette annonce
           </button>
@@ -447,8 +447,8 @@ export default function ProductDetail() {
             <h2 className="flex items-center gap-2 font-spacegrotesk text-[15px] font-extrabold tracking-tight">
               <Store size={16} /> Autres articles de la boutique
             </h2>
-            <Link to={`/boutique/${article.boutique.slug}`} className="inline-flex items-center gap-1.5 rounded-[5px] bg-white px-3 py-1.5 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-wide text-djassa-red transition hover:bg-djassa-black hover:text-white">
-              Voir la boutique <ChevronRight size={13} />
+            <Link to={`/boutique/${article.boutique.slug}`} className="inline-flex items-center gap-1.5 rounded-[5px] bg-white px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-red transition hover:bg-djassa-black hover:text-white">
+              Voir la boutique <ChevronRight size={16} />
             </Link>
           </div>
           <div className="p-3 sm:p-4">
@@ -467,7 +467,7 @@ export default function ProductDetail() {
               </div>
             )}
             {hasSimNext && (
-              <button type="button" onClick={() => fetchSimNext()} disabled={simLoading} className="mt-4 w-full rounded-[5px] py-2.5 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-wide text-djassa-red transition hover:bg-djassa-red hover:text-white disabled:cursor-not-allowed disabled:opacity-50">
+              <button type="button" onClick={() => fetchSimNext()} disabled={simLoading} className="mt-4 w-full rounded-[5px] py-2.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-red transition hover:bg-djassa-red hover:text-white disabled:cursor-not-allowed disabled:opacity-50">
                 Charger plus
               </button>
             )}

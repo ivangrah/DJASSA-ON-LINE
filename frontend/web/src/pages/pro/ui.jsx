@@ -18,7 +18,7 @@ export function PageHead({ eyebrow, title, subtitle, action }) {
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         {eyebrow && (
-          <p className="font-sans text-[11px] font-bold uppercase tracking-[0.15em] text-[#780000]">
+          <p className="font-sans text-xs font-bold uppercase tracking-[0.15em] text-[#780000]">
             {eyebrow}
           </p>
         )}
@@ -56,14 +56,11 @@ export function StatCard({ icon: Icon, label, value, hint, tone = 'light' }) {
           : 'bg-white text-djassa-black'
       }`}
     >
-      {dark && (
-        <div className="pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-[5px] bg-djassa-red/30 blur-2xl" aria-hidden="true" />
-      )}
       <div className={`relative flex h-9 w-9 items-center justify-center rounded-[5px] ${dark ? 'bg-white/10 text-djassa-red' : 'bg-djassa-red/10 text-djassa-red'}`}>
         <Icon size={17} />
       </div>
       <p className={`relative mt-3 font-display text-2xl font-extrabold leading-none tracking-tight tabular-nums lg:text-3xl ${dark ? 'text-white' : 'text-neutral-950'}`}>{renderValue()}</p>
-      <p className={`relative mt-1 font-sans text-[11px] font-semibold uppercase tracking-[0.1em] ${dark ? 'text-white/45' : 'text-[#bcb8b1]'}`}>
+      <p className={`relative mt-1 font-sans text-xs font-semibold uppercase tracking-[0.1em] ${dark ? 'text-white/45' : 'text-[#bcb8b1]'}`}>
         {label}
       </p>
       {hint && <p className={`relative mt-1.5 font-sans text-xs ${dark ? 'text-white/40' : 'text-neutral-500'}`}>{hint}</p>}

@@ -25,7 +25,7 @@ export default function AdminLitiges() {
         ) : (
           <ul className="space-y-2">
             {held.map((t) => (
-              <li key={t.id} className="flex items-center justify-between rounded-[5px] bg-djassa-cloud px-3 py-2 text-[11px]">
+              <li key={t.id} className="flex items-center justify-between rounded-[5px] bg-djassa-cloud px-3 py-2 text-xs">
                 <span className="font-semibold">{t.reference ?? t.id?.slice(0, 8)}</span>
                 <span className="font-DM-Sans text-djassa-black/60">{t.montant} FCFA · vendeur {t.vendeur_id?.slice(0, 8)}</span>
               </li>

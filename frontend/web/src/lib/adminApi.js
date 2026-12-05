@@ -24,4 +24,9 @@ export const adminApi = {
   campaigns: (params) => api.get('/admin/campaigns', { params }),
   estimateCampaign: (payload) => api.post('/admin/campaigns/estimate', payload),
   broadcast: (payload) => api.post('/admin/campaigns', payload),
+  publicites: (params) => api.get('/admin/publicites', { params }),
+  createPublicite: (payload) => api.post('/admin/publicites', payload),
+  updatePublicite: (id, payload) => api.put(`/admin/publicites/${id}`, payload),
+  deletePublicite: (id) => api.delete(`/admin/publicites/${id}`),
+  togglePublicite: (id) => api.post(`/admin/publicites/${id}/toggle`),
 };

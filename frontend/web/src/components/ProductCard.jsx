@@ -19,7 +19,8 @@ export default function ProductCard({ article }) {
   const prixOriginal = Number(article.prix);
   const discount = isFlash ? Math.round((1 - prixActuel / prixOriginal) * 100) : 0;
   const image = article.image_principale ?? article.images?.[0];
-  const sellerName = isPro ? article.boutique?.nom_boutique : article.proprietaire?.nom ?? 'Particulier';
+  // Repli explicite des deux côtés : un vendeur Pro sans nom_boutique ne doit pas planter la carte.
+  const sellerName = String((isPro ? article.boutique?.nom_boutique : article.proprietaire?.nom) ?? (isPro ? 'Boutique pro' : 'Particulier')).trim() || (isPro ? 'Boutique pro' : 'Particulier');
 
   const goTroc = (e) => {
     e.preventDefault();
@@ -42,15 +43,16 @@ export default function ProductCard({ article }) {
         {imageOk && image ? (
           <img
             src={image}
-            alt={article.titre}
+            alt=""
             loading="lazy"
+            decoding="async"
             onError={() => setImageOk(false)}
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
           />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-djassa-gray/15">
             <span className="font-spacegrotesk text-[26px] font-extrabold tracking-tight text-djassa-black/15">Djassa</span>
-            <span className="text-[8px] font-semibold uppercase tracking-[0.2em] text-djassa-black/50">{article.categorie}</span>
+            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-djassa-black/50">{article.categorie}</span>
           </div>
         )}
 
@@ -75,13 +77,13 @@ export default function ProductCard({ article }) {
           aria-pressed={faved}
           aria-label={faved ? 'Retirer des favoris' : 'Ajouter aux favoris'}
           onClick={(e) => { e.preventDefault(); const next = !faved; setFaved(next); if (next) { pulseHeart(e.currentTarget); burstParticles(e.currentTarget, '#780000'); } }}
-          className="absolute right-2.5 top-2.5 rounded-[5px] bg-white/92 p-2 shadow-md backdrop-blur transition hover:scale-110 active:scale-[0.98]"
+          className="absolute right-2.5 top-2.5 flex h-11 w-11 items-center justify-center rounded-[5px] bg-white shadow-md transition hover:scale-110 active:scale-[0.98]"
         >
           <Heart size={20} strokeWidth={2.4} className={faved ? 'fill-djassa-red text-djassa-red heart-pop' : 'text-djassa-black'} />
         </button>
 
         {/* État sur l'image */}
-        <span className="absolute bottom-2.5 left-2.5 rounded-[5px] bg-white/92 px-2.5 py-1 text-[8.5px] font-bold uppercase tracking-[0.12em] text-djassa-black shadow-sm backdrop-blur">
+        <span className="absolute bottom-2.5 left-2.5 rounded-[5px] bg-white px-2.5 py-1 text-xs font-bold uppercase tracking-[0.12em] text-djassa-black shadow-sm">
           {CONDITION_LABELS[article.condition] ?? article.condition}
         </span>
       </div>
@@ -94,23 +96,23 @@ export default function ProductCard({ article }) {
 
         {/* Prix + vendeur */}
         <div className="mt-1.5 flex items-center justify-between gap-2">
-          <div className="flex items-baseline gap-1.5">
+          <div className="flex shrink-0 items-baseline gap-1.5">
             <span className="font-spacegrotesk text-[19px] font-extrabold tracking-tight text-[#780000]">{formatFCFA(prixActuel)}</span>
-            {isFlash && <span className="font-DM-Sans text-[9.5px] text-djassa-black/70 line-through">{formatFCFA(prixOriginal)}</span>}
+            {isFlash && <span className="font-DM-Sans text-xs text-djassa-black/70 line-through">{formatFCFA(prixOriginal)}</span>}
           </div>
           <span className="flex min-w-0 items-center gap-1">
-            <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] text-[7px] font-extrabold text-white ${isPro ? 'bg-djassa-red' : 'bg-djassa-black'}`}>
-              {sellerName.slice(0, 1).toUpperCase()}
+            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-xs font-extrabold text-white ${isPro ? 'bg-djassa-red' : 'bg-djassa-black'}`}>
+              {[...sellerName][0]?.toUpperCase()}
             </span>
-            <span className="truncate text-[9px] font-semibold text-djassa-black/70">{sellerName}</span>
+            <span className="truncate text-xs font-semibold text-djassa-black/70" title={sellerName}>{sellerName}</span>
             {isPro && article.boutique?.verifie && <BadgeCheck size={16} strokeWidth={2.6} className="shrink-0 fill-djassa-red text-white" />}
           </span>
         </div>
 
         {/* Localisation */}
-        <p className="mt-1 flex items-center gap-1 text-[10px] font-medium text-djassa-black/70">
+        <p className="mt-1 flex min-w-0 items-center gap-1 text-xs font-medium text-djassa-black/70">
           <MapPin size={20} className="shrink-0" />
-          <span className="truncate">{article.quartier ? `${article.quartier}, ` : ''}{article.ville}</span>
+          <span className="truncate" title={article.quartier ? `${article.quartier}, ${article.ville ?? ''}` : article.ville}>{article.quartier ? `${article.quartier}, ` : ''}{article.ville}</span>
         </p>
 
         {/* Actions rapides — apparaissent au survol (desktop) */}
@@ -119,14 +121,14 @@ export default function ProductCard({ article }) {
             type="button"
             onClick={goTroc}
             disabled={!trocable}
-            className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[5px] font-spacegrotesk text-[9.5px] font-extrabold uppercase tracking-[0.1em] text-djassa-red transition hover:bg-djassa-red hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+            className="flex h-11 min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[5px] font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.1em] text-djassa-red transition hover:bg-djassa-red hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
           >
             <ArrowLeftRight size={24} strokeWidth={2.8} /> Troc
           </button>
           <button
             type="button"
             onClick={goMessage}
-            className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[5px] bg-djassa-black border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] font-spacegrotesk text-[9.5px] font-extrabold uppercase tracking-[0.1em] text-white transition hover:bg-djassa-red"
+            className="flex h-11 min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[5px] bg-djassa-black border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.1em] text-white transition hover:bg-djassa-red"
           >
             <MessageCircle size={24} strokeWidth={2.6} /> Message
           </button>

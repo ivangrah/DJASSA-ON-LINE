@@ -61,7 +61,7 @@ export default function Maintenance() {
       <p className="mt-3 max-w-lg text-center font-DM-Sans text-sm text-white/70">{state.message}</p>
 
       {remaining != null && (
-        <div className="mt-5 flex items-center gap-2 rounded-[5px] bg-white/10 px-4 py-2.5 backdrop-blur-sm">
+        <div className="mt-5 flex items-center gap-2 rounded-[5px] bg-white/10 px-4 py-2.5">
           <Clock3 size={18} className="text-white/80" />
           <span className="font-DM-Sans text-[13px] font-bold tabular-nums">{remainingLabel}</span>
         </div>
@@ -75,42 +75,42 @@ export default function Maintenance() {
           </span>
           <div>
             <h2 className="font-spacegrotesk text-[15px] font-extrabold">Accès administrateur</h2>
-            <p className="font-DM-Sans text-[10px] text-djassa-black/55">Réservé au rôle admin pendant la maintenance.</p>
+            <p className="font-DM-Sans text-xs text-djassa-black/55">Réservé au rôle admin pendant la maintenance.</p>
           </div>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-3">
-          <label className="block font-DM-Sans text-[10px] font-bold text-djassa-black/60">
+          <label className="block font-DM-Sans text-xs font-bold text-djassa-black/60">
             Email
             <span className="mt-1 flex items-center gap-2 rounded-[5px] bg-djassa-cloud px-3 py-2.5">
-              <Mail size={15} className="text-djassa-black/40" />
+              <Mail size={16} className="text-djassa-black/40" />
               <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@djassa.ci" className="w-full bg-transparent font-DM-Sans text-[12px] outline-none" />
             </span>
           </label>
-          <label className="block font-DM-Sans text-[10px] font-bold text-djassa-black/60">
+          <label className="block font-DM-Sans text-xs font-bold text-djassa-black/60">
             Mot de passe
             <span className="mt-1 flex items-center gap-2 rounded-[5px] bg-djassa-cloud px-3 py-2.5">
-              <LockKeyhole size={15} className="text-djassa-black/40" />
+              <LockKeyhole size={16} className="text-djassa-black/40" />
               <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••" className="w-full bg-transparent font-DM-Sans text-[12px] outline-none" />
             </span>
           </label>
 
           {error && (
-            <p className="flex items-center gap-1.5 rounded-[5px] bg-djassa-red/10 px-3 py-2 font-DM-Sans text-[11px] text-djassa-red">
-              <AlertTriangle size={14} /> {error}
+            <p className="flex items-center gap-1.5 rounded-[5px] bg-djassa-red/10 px-3 py-2 font-DM-Sans text-xs text-djassa-red">
+              <AlertTriangle size={16} /> {error}
             </p>
           )}
 
           <button type="submit" disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-[5px] bg-djassa-red py-2.5 font-spacegrotesk text-[11px] font-extrabold text-white transition hover:bg-[#9b0000] active:scale-95 disabled:opacity-60">
+            className="flex w-full items-center justify-center gap-2 rounded-[5px] bg-djassa-red py-2.5 font-spacegrotesk text-xs font-extrabold text-white transition hover:bg-[#9b0000] active:scale-95 disabled:opacity-60">
             <ShieldCheck size={16} /> {loading ? 'Connexion…' : 'Se connecter en admin'}
           </button>
         </form>
       </section>
 
-      <p className="mt-8 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.24em] text-white/40">
+      <p className="mt-8 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.24em] text-white/40">
         Djassa Online — nous revenons vite
       </p>
     </main>

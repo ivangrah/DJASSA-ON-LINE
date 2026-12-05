@@ -50,7 +50,7 @@ export default function BoutiquePage() {
 
   return (
     <div ref={scope} data-reveal className="mx-auto max-w-7xl px-3 pb-10 sm:px-6">
-      <nav className="mt-2 font-DM-Sans text-[10px] text-djassa-black/55" aria-label="Fil d’Ariane">
+      <nav className="mt-2 font-DM-Sans text-xs text-djassa-black/55" aria-label="Fil d’Ariane">
         <Link to="/" className="hover:text-djassa-red">Accueil</Link> <span className="px-1">/</span>
         <span className="font-semibold text-djassa-red">Boutique</span>
       </nav>
@@ -68,12 +68,12 @@ export default function BoutiquePage() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-spacegrotesk text-[24px] font-extrabold leading-tight tracking-tight sm:text-[32px]">{boutique.nom_boutique}</h1>
-              {boutique.verifie && <span className="inline-flex items-center gap-1 rounded-[5px] bg-white/15 px-2.5 py-1 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-wide"><BadgeCheck size={14} /> Vérifié</span>}
+              {boutique.verifie && <span className="inline-flex items-center gap-1 rounded-[5px] bg-white/15 px-2.5 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide"><BadgeCheck size={16} /> Vérifié</span>}
             </div>
-            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-DM-Sans text-[11px] text-white/70">
-              <span className="flex items-center gap-1"><MapPin size={14} />{boutique.adresse ? `${boutique.adresse}, ` : ''}{boutique.ville}</span>
-              {boutique.telephone && <a href={`tel:${boutique.telephone}`} className="flex items-center gap-1 hover:text-white"><Phone size={14} />{boutique.telephone}</a>}
-              <span className="flex items-center gap-1"><Store size={14} />{boutique.categorie ?? 'Boutique Pro'}</span>
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-DM-Sans text-xs text-white/70">
+              <span className="flex items-center gap-1"><MapPin size={16} />{boutique.adresse ? `${boutique.adresse}, ` : ''}{boutique.ville}</span>
+              {boutique.telephone && <a href={`tel:${boutique.telephone}`} className="flex items-center gap-1 hover:text-white"><Phone size={16} />{boutique.telephone}</a>}
+              <span className="flex items-center gap-1"><Store size={16} />{boutique.categorie ?? 'Boutique Pro'}</span>
             </p>
           </div>
           <img src="/images/shop-open.webp" alt="" aria-hidden="true" className="pointer-events-none hidden h-28 w-auto select-none object-contain drop-shadow-[0_10px_20px_rgba(0,0,0,0.3)] lg:block"  loading="lazy" decoding="async" />
@@ -84,28 +84,28 @@ export default function BoutiquePage() {
         {/* ===== COLONNE GAUCHE ===== */}
         <aside className="space-y-3">
           <div className="rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] p-4 shadow-card">
-            <h2 className="font-spacegrotesk text-[10px] font-extrabold uppercase tracking-[0.18em] text-djassa-red">À propos</h2>
-            {boutique.description && <p className="mt-2 font-DM-Sans text-[11px] leading-relaxed text-djassa-black/65">{boutique.description}</p>}
+            <h2 className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-djassa-red">À propos</h2>
+            {boutique.description && <p className="mt-2 font-DM-Sans text-xs leading-relaxed text-djassa-black/65">{boutique.description}</p>}
             {boutique.telephone && (
-              <a href={`tel:${boutique.telephone}`} className="mt-3 inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-red px-3 py-2 font-spacegrotesk text-[10px] font-extrabold uppercase tracking-wide text-white">
-                <Phone size={14} /> Appeler
+              <a href={`tel:${boutique.telephone}`} className="mt-3 inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-red px-3 py-2 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white">
+                <Phone size={16} /> Appeler
               </a>
             )}
           </div>
 
           <div className="rounded-[5px] bg-[#780000] p-4 text-white shadow-card">
-            <h2 className="font-spacegrotesk text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/70">La boutique en chiffres</h2>
+            <h2 className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white/70">La boutique en chiffres</h2>
             <div className="mt-3 space-y-2.5">
-              <div className="flex items-center justify-between font-DM-Sans text-[11px]">
-                <span className="flex items-center gap-2 text-white/70"><TrendingUp size={15} /> Ventes</span>
+              <div className="flex items-center justify-between font-DM-Sans text-xs">
+                <span className="flex items-center gap-2 text-white/70"><TrendingUp size={16} /> Ventes</span>
                 <span className="font-spacegrotesk font-extrabold tabular-nums">{formatNumberFR(boutique.total_ventes)}</span>
               </div>
-              <div className="flex items-center justify-between font-DM-Sans text-[11px]">
-                <span className="flex items-center gap-2 text-white/70"><Star size={15} /> Note</span>
+              <div className="flex items-center justify-between font-DM-Sans text-xs">
+                <span className="flex items-center gap-2 text-white/70"><Star size={16} /> Note</span>
                 <span className="font-spacegrotesk font-extrabold tabular-nums">{Number(boutique.note_moyenne) > 0 ? `${Number(boutique.note_moyenne).toFixed(1)}/5` : '—'}</span>
               </div>
-              <div className="flex items-center justify-between font-DM-Sans text-[11px]">
-                <span className="flex items-center gap-2 text-white/70"><ShoppingBag size={15} /> Articles</span>
+              <div className="flex items-center justify-between font-DM-Sans text-xs">
+                <span className="flex items-center gap-2 text-white/70"><ShoppingBag size={16} /> Articles</span>
                 <span className="font-spacegrotesk font-extrabold tabular-nums">{articles.length}</span>
               </div>
             </div>
@@ -114,7 +114,7 @@ export default function BoutiquePage() {
 
           <div className="overflow-hidden rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card">
             <img src="/images/bag-heart.webp" alt="" aria-hidden="true" className="h-28 w-full object-cover"  loading="lazy" decoding="async" />
-            <p className="p-3 font-DM-Sans text-[10px] leading-relaxed text-djassa-black/65">
+            <p className="p-3 font-DM-Sans text-xs leading-relaxed text-djassa-black/65">
               Chaque achat est protégé par séquestre et code PIN sur Djassa Online.
             </p>
           </div>
@@ -127,7 +127,7 @@ export default function BoutiquePage() {
               <h2 className="font-spacegrotesk text-[18px] font-extrabold text-djassa-black sm:text-[22px]">
                 Nouveautés de la boutique<span className="text-djassa-red">.</span>
               </h2>
-              <p className="mt-0.5 font-DM-Sans text-[11px] text-djassa-black/55">{articles.length} article{articles.length > 1 ? 's' : ''} en ligne</p>
+              <p className="mt-0.5 font-DM-Sans text-xs text-djassa-black/55">{articles.length} article{articles.length > 1 ? 's' : ''} en ligne</p>
             </div>
             <img src="/images/shoppers.webp" alt="" aria-hidden="true" className="art-warm pointer-events-none hidden h-16 w-auto select-none object-contain sm:block"  loading="lazy" decoding="async" />
           </div>
@@ -159,18 +159,18 @@ export default function BoutiquePage() {
                           onClick={() => toggleFav(a.id)}
                           aria-label={isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}
                           aria-pressed={isFav}
-                          className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-[5px] bg-white shadow-card transition hover:scale-105"
+                          className="absolute right-2 top-2 flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-[5px] bg-white shadow-card transition hover:scale-105"
                         >
-                          <Heart size={16} className={isFav ? 'fill-djassa-red text-djassa-red' : 'text-djassa-black'} />
+                          <Heart size={20} className={isFav ? 'fill-djassa-red text-djassa-red' : 'text-djassa-black'} />
                         </button>
                       </div>
                       <div className="p-2.5">
-                        <Link to={`/article/${a.id}`} className="line-clamp-2 min-h-[2.2rem] font-spacegrotesk text-[11.5px] font-bold leading-snug text-djassa-black transition hover:text-djassa-red">
+                        <Link to={`/article/${a.id}`} className="line-clamp-2 min-h-[2.2rem] font-spacegrotesk text-xs font-bold leading-snug text-djassa-black transition hover:text-djassa-red">
                           {a.titre}
                         </Link>
                         <p className="mt-1 font-spacegrotesk text-[14px] font-extrabold tabular-nums text-[#780000]">{formatFCFA(prixActuel)}</p>
                         <div className="mt-2 flex gap-1.5">
-                          <Link to={`/article/${a.id}`} className="flex-1 rounded-[5px] bg-djassa-red px-2 py-2 text-center font-spacegrotesk text-[9px] font-extrabold uppercase tracking-wide text-white transition hover:bg-[#9b0000]">
+                          <Link to={`/article/${a.id}`} className="flex-1 rounded-[5px] bg-djassa-red px-2 py-2 text-center font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-[#9b0000]">
                             Voir
                           </Link>
                         </div>

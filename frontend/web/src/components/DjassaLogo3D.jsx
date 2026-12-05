@@ -1,10 +1,19 @@
-import React, { useRef, useMemo, useEffect } from 'react';
+import React, { useRef, useMemo, useEffect, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useLoader } from '@react-three/fiber';
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader';
 import { Environment, Float, Sparkles, ContactShadows, Lightformer } from '@react-three/drei';
 import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
 import gsap from 'gsap';
+
+function hasWebGLSupport() {
+  try {
+    const probe = document.createElement('canvas');
+    return Boolean(probe.getContext('webgl2') || probe.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
 
 function ExtrudedLogoMesh({ svgUrl = '/images/logo-mark.svg', initialTiltDeg = -20 }) {
   const groupRef = useRef();
@@ -145,9 +154,26 @@ export default function DjassaLogo3D({
   tiltDeg = -20,
   compact = false,
 }) {
+  const [contextLost, setContextLost] = useState(false);
+  const [webglAvailable] = useState(hasWebGLSupport);
+
+  // Sur GPU logiciel (Firefox) WebGL peut être indisponible ou perdre son contexte :
+  // dans les deux cas on rend le SVG statique, déjà utilisé comme fallback de
+  // chargement dans Feed.jsx, au lieu d'un logo vide ou d'une exception Three.js.
+  if (contextLost || !webglAvailable) {
+    return (
+      <div className={`pointer-events-none select-none ${className}`} aria-hidden="true">
+        <img src={svgUrl} alt="" className="h-full w-full object-contain" />
+      </div>
+    );
+  }
+
   return (
     <div className={`pointer-events-none select-none ${className}`} aria-hidden="true">
       <Canvas
+        onCreated={({ gl }) =>
+          gl.domElement.addEventListener('webglcontextlost', () => setContextLost(true), { once: true })
+        }
         dpr={[1, 2]}
         eventSource={document.getElementById('root') || undefined}
         eventPrefix="client"

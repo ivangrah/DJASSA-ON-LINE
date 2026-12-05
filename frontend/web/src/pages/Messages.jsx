@@ -178,7 +178,7 @@ export default function Messages() {
                   Sélectionnez une conversation pour reprendre l’échange, ou ouvrez une fiche article pour proposer un troc.
                 </p>
               </div>
-              <Link to="/" className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#780000] px-4 py-2 text-[11px] font-extrabold uppercase tracking-wide text-white transition hover:bg-[#121212]">
+              <Link to="/" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] bg-[#780000] px-4 py-2 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-[#121212]">
                 Explorer le marché <ExternalLink size={16} />
               </Link>
             </div>
@@ -229,29 +229,29 @@ function Inbox({ conversations, isLoading, partnerId, articleId, onSelect }) {
             <h1 className="text-[17px] font-extrabold tracking-tight text-white" style={{ fontFamily: FONT_TITLE }}>
               Messages <span className="text-white/80">& Négociations</span>
             </h1>
-            <p className="mt-0.5 text-[10.5px] text-white/80">
+            <p className="mt-0.5 text-xs text-white/80">
               {conversations.length} conversation{conversations.length > 1 ? 's' : ''}
               {totalUnread > 0 && <> · {totalUnread} non lue{totalUnread > 1 ? 's' : ''}</>}
             </p>
           </div>
           {totalUnread > 0 && (
-            <span className="mt-0.5 flex h-6 min-w-6 items-center justify-center rounded-[5px] bg-white px-1.5 text-[10px] font-extrabold text-[#780000] shadow-sm">
+            <span className="mt-0.5 flex h-6 min-w-6 items-center justify-center rounded-[5px] bg-white px-1.5 text-xs font-extrabold text-[#780000] shadow-sm">
               {totalUnread}
             </span>
           )}
         </div>
 
-        <div className="mt-3 flex h-9 items-center gap-2 rounded-[5px] bg-white/15 px-3 transition focus-within:bg-white focus-within:ring-2 focus-within:ring-white/70">
+        <div className="mt-3 flex h-11 min-h-[44px] items-center gap-2 rounded-[5px] bg-white/15 px-3 transition focus-within:bg-white focus-within:ring-2 focus-within:ring-white">
           <Search size={16} className="shrink-0 text-white/75" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Rechercher une conversation…"
             aria-label="Rechercher une conversation"
-            className="min-w-0 flex-1 bg-transparent text-[11.5px] text-white outline-none placeholder:text-white/75 focus:text-[#121212] focus:placeholder:text-[#121212]/40"
+            className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-white/75 focus:text-[#121212] focus:placeholder:text-[#121212]/40"
           />
           {query && (
-            <button type="button" onClick={() => setQuery('')} className="rounded-[5px] p-1 text-white/75 transition hover:bg-white/15 hover:text-white" aria-label="Effacer la recherche">
+            <button type="button" onClick={() => setQuery('')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] text-white/75 transition hover:bg-white/15 hover:text-white" aria-label="Effacer la recherche">
               <X size={16} />
             </button>
           )}
@@ -268,7 +268,7 @@ function Inbox({ conversations, isLoading, partnerId, articleId, onSelect }) {
               role="tab"
               aria-selected={onlyUnread === value}
               onClick={() => { setOnlyUnread(value); playButtonClick(); }}
-              className={`flex-1 rounded-[5px] py-1.5 text-[10px] font-extrabold transition ${
+              className={`flex-1 min-h-[44px] rounded-[5px] py-1.5 text-xs font-extrabold transition ${
                 onlyUnread === value ? 'bg-white text-[#780000] shadow-sm' : 'text-white/80 hover:text-white'
               }`}
             >
@@ -283,7 +283,7 @@ function Inbox({ conversations, isLoading, partnerId, articleId, onSelect }) {
           <div className="space-y-3 p-4">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="flex gap-3">
-                <div className="skeleton h-10 w-10 shrink-0 rounded-[5px]" />
+                <div className="skeleton h-11 w-11 shrink-0 rounded-[5px]" />
                 <div className="flex-1 space-y-2 pt-1">
                   <div className="skeleton h-3 w-3/5" />
                   <div className="skeleton h-2.5 w-4/5" />
@@ -321,7 +321,7 @@ function Inbox({ conversations, isLoading, partnerId, articleId, onSelect }) {
                 <div className="relative shrink-0">
                   <Avatar name={conv.with?.nom} size={40} tone={conv.with?.is_pro ? 'black' : 'red'} />
                   {unread > 0 && (
-                    <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-[5px] bg-[#780000] px-1 text-[9px] font-extrabold text-white ring-2 ring-white">
+                    <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-[5px] bg-[#780000] px-1 text-xs font-extrabold text-white ring-2 ring-white">
                       {unread}
                     </span>
                   )}
@@ -331,23 +331,23 @@ function Inbox({ conversations, isLoading, partnerId, articleId, onSelect }) {
                     <p className={`truncate text-[12px] font-extrabold ${activeRow ? 'text-[#780000]' : 'text-[#121212]'}`} style={{ fontFamily: FONT_TITLE }}>
                       {conv.with?.nom ?? 'Partenaire'}
                     </p>
-                    <time className="shrink-0 text-[9px] text-[#121212]/45">
+                    <time className="shrink-0 text-xs text-[#121212]/45">
                       {timeAgo(conv.dernier_message?.created_at)}
                     </time>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className={`inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wide ${meta.pill}`}>
+                    <span className={`inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide ${meta.pill}`}>
                       <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} /> {status}
                     </span>
                     {conv.with?.is_pro && (
-                      <span className="inline-flex items-center gap-0.5 rounded-[5px] bg-[#EFEFEF] px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wide text-[#121212]/70">
+                      <span className="inline-flex items-center gap-0.5 rounded-[5px] bg-[#EFEFEF] px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-[#121212]/70">
                         <BadgeCheck size={16} /> Pro
                       </span>
                     )}
                   </div>
                   <div className="mt-1.5 flex items-center gap-1.5">
                     <Icon size={16} className={unread ? 'shrink-0 text-[#780000]' : 'shrink-0 text-[#121212]/35'} />
-                    <p className={`truncate text-[11px] ${unread ? 'font-semibold text-[#121212]' : 'text-[#121212]/55'}`}>
+                    <p className={`truncate text-xs ${unread ? 'font-semibold text-[#121212]' : 'text-[#121212]/55'}`}>
                       {preview(conv)}
                     </p>
                   </div>
@@ -385,9 +385,11 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
   const [dealLieu, setDealLieu] = useState('');
 
   const { data: thread, isLoading } = useQuery({
-    queryKey: ['messages', 'thread', partnerId, articleId],
-    queryFn: async () => (await api.get('/messages/thread', { params: { with: partnerId, article_id: articleId || undefined } })).data,
-    refetchInterval: 4000,
+    queryKey: ['messages', 'thread', conversation?.id],
+    queryFn: async () => (await api.get('/messages/thread', { params: { conversation_id: conversation.id } })).data,
+    enabled: Boolean(conversation?.id),
+    retry: false,
+    refetchInterval: conversation?.id ? 4000 : false,
   });
 
   const { data: articleData } = useQuery({
@@ -400,7 +402,8 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
     queryKey: ['deals', conversation?.id],
     queryFn: async () => (await api.get('/deals', { params: { conversation_id: conversation.id } })).data,
     enabled: Boolean(conversation?.id),
-    refetchInterval: 6000,
+    retry: false,
+    refetchInterval: conversation?.id ? 6000 : false,
   });
   const deals = dealsData?.data ?? [];
 
@@ -562,7 +565,7 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
     <div className="flex h-full min-h-0 w-full flex-col" ref={threadRef}>
       {/* En-tête de conversation */}
       <div className="flex shrink-0 items-center gap-3 bg-white px-3 py-2.5 sm:px-4">
-        <button type="button" onClick={onBack} className="rounded-[5px] p-1.5 text-[#121212]/60 transition hover:bg-[#EFEFEF] hover:text-[#780000] md:hidden" aria-label="Retour aux conversations">
+        <button type="button" onClick={onBack} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] text-[#121212]/60 transition hover:bg-[#EFEFEF] hover:text-[#780000] md:hidden" aria-label="Retour aux conversations">
           <ChevronLeft size={20} />
         </button>
         <div className="relative shrink-0">
@@ -574,21 +577,21 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
             <h2 className="truncate text-[13px] font-extrabold tracking-tight text-[#121212]" style={{ fontFamily: FONT_TITLE }}>
               {partner?.nom ?? 'Conversation'}
             </h2>
-            <span className={`inline-flex shrink-0 items-center gap-0.5 rounded-[5px] px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wide ${badge.className}`}>
+            <span className={`inline-flex shrink-0 items-center gap-0.5 rounded-[5px] px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide ${badge.className}`}>
               {badge.verified && <BadgeCheck size={16} />}
               <span className="sm:hidden">{badge.short}</span>
               <span className="hidden sm:inline">{badge.label}</span>
             </span>
           </div>
-          <p className="mt-0.5 truncate text-[10px] text-[#121212]/50">
+          <p className="mt-0.5 truncate text-xs text-[#121212]/50">
             {partner?.en_ligne === true ? 'En ligne' : 'Hors ligne'} · {article ? `Négociation · ${article.titre}` : 'Négociation Djassa Online'}
           </p>
         </div>
-        <button type="button" onClick={onToggleSummary} className="rounded-[5px] bg-[#EFEFEF] p-2 text-[#121212]/70 transition hover:bg-[#121212] hover:text-white xl:hidden" aria-label="Ouvrir le récapitulatif">
+        <button type="button" onClick={onToggleSummary} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] bg-[#EFEFEF] transition hover:bg-[#121212] hover:text-white xl:hidden" aria-label="Ouvrir le récapitulatif">
           <ChevronRight size={18} />
         </button>
         {article && trocableHint(article) && (
-          <button type="button" onClick={() => { setTrocSoulte(''); setTrocOpen(true); playButtonClick(); }} aria-label="Proposer un troc" className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-[#780000] p-2 text-[10px] font-extrabold uppercase tracking-wide text-white transition hover:bg-[#121212] sm:px-3 sm:py-2">
+          <button type="button" onClick={() => { setTrocSoulte(''); setTrocOpen(true); playButtonClick(); }} aria-label="Proposer un troc" className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] bg-[#780000] p-2 min-h-[44px] text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-[#121212] sm:px-3 sm:py-2">
             <ArrowLeftRight size={16} /> <span className="hidden lg:inline">Proposer un troc</span>
           </button>
         )}
@@ -596,10 +599,10 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
 
       {/* Bandeau article — écrans moyens (l'aside le remplace en xl) */}
       {article && (
-        <Link to={`/article/${article.id}`} className="flex shrink-0 items-center gap-2.5 bg-[#EFEFEF] px-3 py-2 transition hover:bg-[#F7F7F7] xl:hidden">
+        <Link to={`/article/${article.id}`} className="flex min-h-[44px] shrink-0 items-center gap-2.5 bg-[#EFEFEF] px-3 py-2 transition hover:bg-[#F7F7F7] xl:hidden">
           <ArticleThumb article={article} className="h-9 w-9" />
-          <span className="min-w-0 flex-1 truncate text-[10.5px] font-semibold text-[#121212]/70">{article.titre}</span>
-          <span className="shrink-0 text-[11px] font-extrabold text-[#780000]">{formatFCFA(article.prix_actuel ?? article.prix)}</span>
+          <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#121212]/70">{article.titre}</span>
+          <span className="shrink-0 text-xs font-extrabold text-[#780000]">{formatFCFA(article.prix_actuel ?? article.prix)}</span>
           <ExternalLink size={16} className="shrink-0 text-[#780000]" />
         </Link>
       )}
@@ -618,14 +621,14 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
               <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
                 <MessageCircle size={30} className="text-[#121212]/15" />
                 <p className="text-[12px] font-extrabold text-[#121212]" style={{ fontFamily: FONT_TITLE }}>Aucun message dans ce fil</p>
-                <p className="max-w-[260px] text-[10.5px] text-[#121212]/50">Écrivez le premier message pour lancer la négociation.</p>
+                <p className="max-w-[260px] text-xs text-[#121212]/50">Écrivez le premier message pour lancer la négociation.</p>
               </div>
             ) : (
               <>
                 {dayLabel && (
                   <div data-thread-item className="flex items-center gap-3 py-1">
                     <span className="h-px flex-1 bg-[#780000]/25" />
-                    <time className="shrink-0 text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>{dayLabel}</time>
+                    <time className="shrink-0 text-xs font-extrabold uppercase tracking-[0.14em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>{dayLabel}</time>
                     <span className="h-px flex-1 bg-[#780000]/25" />
                   </div>
                 )}
@@ -683,12 +686,12 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
                   onKeyDown={(e) => e.key === 'Enter' && submitOffer()}
                   placeholder="Montant proposé en FCFA"
                   aria-label="Montant de l'offre en FCFA"
-                  className="h-9 min-w-0 flex-1 rounded-[5px] bg-white px-3 text-[12px] text-[#121212] outline-none focus:ring-2 focus:ring-[#780000]/30"
+                  className="h-11 min-h-[44px] min-w-0 flex-1 rounded-[5px] bg-white px-3 text-[12px] text-[#121212] outline-none focus:ring-2 focus:ring-[#780000]/30"
                 />
-                <button type="button" className="inline-flex h-9 items-center gap-1.5 rounded-[5px] bg-[#121212] px-3 text-[10px] font-extrabold uppercase tracking-wide text-white transition hover:bg-[#780000] disabled:cursor-not-allowed disabled:opacity-40" disabled={!offerAmount || Number(offerAmount) <= 0 || send.isPending} onClick={submitOffer}>
+                <button type="button" className="inline-flex h-11 min-h-[44px] items-center gap-1.5 rounded-[5px] bg-[#121212] px-3 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-[#780000] disabled:cursor-not-allowed disabled:opacity-40" disabled={!offerAmount || Number(offerAmount) <= 0 || send.isPending} onClick={submitOffer}>
                   Envoyer
                 </button>
-                <button type="button" className="rounded-[5px] p-1.5 text-[#121212]/60 transition hover:bg-white" onClick={() => setOfferMode(false)} aria-label="Annuler l'offre">
+                <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] text-[#121212]/60 transition hover:bg-white" onClick={() => setOfferMode(false)} aria-label="Annuler l'offre">
                   <X size={16} />
                 </button>
               </div>
@@ -700,8 +703,8 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
             {attachedPhoto && (
               <div className="mb-2 flex items-center gap-2 rounded-[5px] bg-[#EFEFEF] px-2.5 py-2">
                 <img src={attachedPhoto.dataUrl} alt="Aperçu de la photo jointe" className="h-9 w-9 rounded-[5px] object-cover" />
-                <span className="min-w-0 flex-1 truncate text-[10.5px] font-semibold text-[#121212]/70">{attachedPhoto.name}</span>
-                <button type="button" onClick={() => setAttachedPhoto(null)} className="rounded-[5px] p-1 text-[#121212]/55 hover:bg-white hover:text-[#780000]" aria-label="Retirer la photo">
+                <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#121212]/70">{attachedPhoto.name}</span>
+                <button type="button" onClick={() => setAttachedPhoto(null)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] text-[#121212]/55 hover:bg-white hover:text-[#780000]" aria-label="Retirer la photo">
                   <X size={16} />
                 </button>
               </div>
@@ -713,7 +716,7 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
                 onClick={() => fileRef.current?.click()}
                 aria-label="Joindre une photo ou une offre"
                 title="Joindre une photo"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[5px] bg-[#EFEFEF] text-[#121212]/70 transition hover:bg-[#780000]/10 hover:text-[#780000]"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] bg-[#EFEFEF] text-[#121212]/70 transition hover:bg-[#780000]/10 hover:text-[#780000]"
               >
                 <Plus size={18} />
               </button>
@@ -723,7 +726,7 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
                 aria-label="Faire une offre de prix"
                 aria-pressed={offerMode}
                 title="Faire une offre de prix"
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[5px] transition ${
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] transition ${
                   offerMode ? 'bg-[#780000] text-white' : 'bg-[#EFEFEF] text-[#121212]/70 hover:bg-[#780000]/10 hover:text-[#780000]'
                 }`}
               >
@@ -735,19 +738,19 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
                 onKeyDown={(e) => e.key === 'Enter' && submit()}
                 placeholder="Écrire un message…"
                 aria-label="Votre message"
-                className="h-10 min-w-0 flex-1 rounded-[5px] bg-[#F7F7F7] px-4 text-[12.5px] text-[#121212] outline-none transition placeholder:text-[#121212]/40 focus:bg-white focus:ring-2 focus:ring-[#780000]/25"
+                className="h-11 min-h-[44px] min-w-0 flex-1 rounded-[5px] bg-[#F7F7F7] px-4 text-[12.5px] text-[#121212] outline-none transition placeholder:text-[#121212]/40 focus:bg-white focus:ring-2 focus:ring-[#780000]/25"
               />
               <button
                 type="button"
                 onClick={submit}
                 disabled={(!text.trim() && !attachedPhoto) || send.isPending}
                 aria-label="Envoyer le message"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[5px] bg-[#780000] text-white shadow-card transition hover:bg-[#121212] disabled:cursor-not-allowed disabled:bg-[#EFEFEF] disabled:text-[#121212]/35"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] bg-[#780000] text-white shadow-card transition hover:bg-[#121212] disabled:cursor-not-allowed disabled:bg-[#EFEFEF] disabled:text-[#121212]/35"
               >
                 {send.isPending ? <Spinner size={16} /> : <span ref={sendIconRef} className="inline-flex"><SendHorizonal size={18} /></span>}
               </button>
             </div>
-            <p className="mt-1.5 pl-12 text-[9px] text-[#121212]/35">Entrée pour envoyer · Les échanges restent dans votre fil Djassa.</p>
+            <p className="mt-1.5 pl-12 text-xs text-[#121212]/35">Entrée pour envoyer · Les échanges restent dans votre fil Djassa.</p>
           </div>
         </div>
       </div>
@@ -773,7 +776,7 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
       >
         <div className="grid gap-3">
           <label className="grid gap-1">
-            <span className="text-[11px] font-semibold text-[#121212]/70">Prix proposé (FCFA)</span>
+            <span className="text-xs font-semibold text-[#121212]/70">Prix proposé (FCFA)</span>
             <input
               type="number" min="0" value={dealMontant}
               onChange={(e) => setDealMontant(e.target.value)}
@@ -782,7 +785,7 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
             />
           </label>
           <label className="grid gap-1">
-            <span className="text-[11px] font-semibold text-[#121212]/70">Lieu de remise</span>
+            <span className="text-xs font-semibold text-[#121212]/70">Lieu de remise</span>
             <input
               type="text" value={dealLieu}
               onChange={(e) => setDealLieu(e.target.value)}
@@ -840,8 +843,8 @@ function ActionCard({ icon: Icon, title, hint, onClick, to }) {
         <Icon size={16} />
       </span>
       <span className="min-w-0 flex-1 text-left">
-        <span className="block truncate text-[11px] font-extrabold text-[#121212]" style={{ fontFamily: FONT_TITLE }}>{title}</span>
-        <span className="mt-0.5 block truncate text-[9.5px] text-[#121212]/55">{hint}</span>
+        <span className="block truncate text-xs font-extrabold text-[#121212]" style={{ fontFamily: FONT_TITLE }}>{title}</span>
+        <span className="mt-0.5 block truncate text-xs text-[#121212]/55">{hint}</span>
       </span>
       <ChevronRight size={16} className="shrink-0 text-[#121212]/35" />
     </>
@@ -860,19 +863,19 @@ function ArticleActionCard({ article, status }) {
     <div data-action-card className="flex items-center gap-3 rounded-[5px] bg-white px-3 py-2.5 shadow-card sm:col-span-2">
       <ArticleThumb article={article} className="h-12 w-12" />
       <div className="min-w-0 flex-1">
-        <p className="text-[8.5px] font-extrabold uppercase tracking-[0.14em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>Article concerné</p>
-        <p className="mt-0.5 truncate text-[11.5px] font-extrabold text-[#121212]" style={{ fontFamily: FONT_TITLE }}>
+        <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>Article concerné</p>
+        <p className="mt-0.5 truncate text-xs font-extrabold text-[#121212]" style={{ fontFamily: FONT_TITLE }}>
           {article?.titre ?? 'Aucun article lié à ce fil'}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-extrabold text-[#780000]">{article ? formatFCFA(article.prix_actuel ?? article.prix) : '—'}</span>
-          <span className={`inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wide ${meta.pill}`}>
+          <span className="text-xs font-extrabold text-[#780000]">{article ? formatFCFA(article.prix_actuel ?? article.prix) : '—'}</span>
+          <span className={`inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide ${meta.pill}`}>
             <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} /> {status}
           </span>
         </div>
       </div>
       {article && (
-        <Link to={`/article/${article.id}`} onClick={() => playButtonClick()} className="inline-flex shrink-0 items-center gap-1 rounded-[5px] bg-[#EFEFEF] px-2.5 py-2 text-[9.5px] font-extrabold text-[#121212]/75 transition hover:bg-[#121212] hover:text-white" aria-label="Voir l'article">
+        <Link to={`/article/${article.id}`} onClick={() => playButtonClick()} className="inline-flex shrink-0 items-center gap-1 rounded-[5px] bg-[#EFEFEF] px-2.5 py-2 min-h-[44px] text-xs font-extrabold text-[#121212]/75 transition hover:bg-[#121212] hover:text-white" aria-label="Voir l'article">
           Voir <ExternalLink size={16} />
         </Link>
       )}
@@ -901,10 +904,10 @@ function Summary({ conversation, status, onClose, embedded = false }) {
   return (
     <aside className={`${embedded ? 'h-full w-full' : 'h-full w-[min(88vw,340px)]'} flex flex-col overflow-y-auto bg-[#F7F7F7]`} aria-label="Récapitulatif de transaction">
       <div className="flex items-center justify-between px-4 pb-2 pt-4">
-        <h3 className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>Récapitulatif</h3>
+        <h3 className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>Récapitulatif</h3>
         {!embedded && (
-          <button type="button" onClick={onClose} className="rounded-[5px] bg-white p-1.5 text-[#121212]/60 transition hover:bg-[#121212] hover:text-white" aria-label="Fermer le récapitulatif">
-            <X size={16} />
+          <button type="button" onClick={onClose} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] bg-white text-[#121212]/60 transition hover:bg-[#121212] hover:text-white" aria-label="Fermer le récapitulatif">
+            <X size={20} />
           </button>
         )}
       </div>
@@ -914,20 +917,20 @@ function Summary({ conversation, status, onClose, embedded = false }) {
           <div className="flex items-center gap-2.5">
             <ArticleThumb article={article} className="h-12 w-12" />
             <div className="min-w-0 flex-1">
-              <p className="line-clamp-2 text-[11.5px] font-extrabold leading-snug text-[#121212]" style={{ fontFamily: FONT_TITLE }}>
+              <p className="line-clamp-2 text-xs font-extrabold leading-snug text-[#121212]" style={{ fontFamily: FONT_TITLE }}>
                 {article?.titre ?? 'Aucun article lié'}
               </p>
               <p className="mt-1 text-[13px] font-extrabold text-[#780000]">{formatFCFA(amount)}</p>
             </div>
           </div>
           {soulte > 0 && (
-            <div className="mt-2.5 flex items-center justify-between rounded-[5px] bg-[#EFEFEF] px-2.5 py-2 text-[10px]">
+            <div className="mt-2.5 flex items-center justify-between rounded-[5px] bg-[#EFEFEF] px-2.5 py-2 text-xs">
               <span className="text-[#121212]/60">Soulte proposée</span>
               <span className="font-extrabold text-[#780000]">{formatFCFA(soulte)}</span>
             </div>
           )}
           {article?.condition && (
-            <p className="mt-2 text-[8.5px] font-extrabold uppercase tracking-wide text-[#121212]/55">
+            <p className="mt-2 text-xs font-extrabold uppercase tracking-wide text-[#121212]/55">
               {CONDITION_LABELS[article.condition] ?? article.condition}
             </p>
           )}
@@ -938,10 +941,10 @@ function Summary({ conversation, status, onClose, embedded = false }) {
       <div className="px-4 pb-3">
         <div className="rounded-[5px] bg-[#121212] p-4 text-white shadow-card">
           <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.12em]" style={{ fontFamily: FONT_TITLE }}>
+            <span className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.12em]" style={{ fontFamily: FONT_TITLE }}>
               <LockKeyhole size={16} className="text-white" /> Séquestre Djassa
             </span>
-            <span className="rounded-[5px] bg-[#780000] px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-wide text-white">{status}</span>
+            <span className="rounded-[5px] bg-[#780000] px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide text-white">{status}</span>
           </div>
           <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-white/15" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Progression de la transaction">
             <div className="h-full rounded-full bg-[#780000]" style={{ width: `${progress}%` }} />
@@ -950,7 +953,7 @@ function Summary({ conversation, status, onClose, embedded = false }) {
             {['Paiement bloqué', 'Remise en main propre', 'Code PIN', 'Fonds libérés'].map((step, i) => {
               const done = progress >= 100 || i < Math.floor(progress / 25);
               return (
-                <li key={step} className="flex items-center gap-2 text-[10px]">
+                <li key={step} className="flex items-center gap-2 text-xs">
                   <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] ${done ? 'bg-[#780000] text-white' : 'bg-white/15 text-white/60'}`}>
                     {done ? <CheckCheck size={16} /> : <span className="h-1.5 w-1.5 rounded-full bg-white/50" />}
                   </span>
@@ -964,21 +967,21 @@ function Summary({ conversation, status, onClose, embedded = false }) {
 
       <div className="px-4 pb-3">
         <div className="rounded-[5px] bg-white p-3 shadow-card">
-          <p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>Prochaine étape</p>
-          <p className="mt-1.5 text-[10.5px] leading-relaxed text-[#121212]/65">{nextStep}</p>
-          <span className={`mt-2 inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-[8.5px] font-extrabold uppercase tracking-wide ${meta.pill}`}>
+          <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>Prochaine étape</p>
+          <p className="mt-1.5 text-xs leading-relaxed text-[#121212]/65">{nextStep}</p>
+          <span className={`mt-2 inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-xs font-extrabold uppercase tracking-wide ${meta.pill}`}>
             <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} /> {status}
           </span>
         </div>
       </div>
 
       <div className="mt-auto px-4 pb-4">
-        <p className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>Actions rapides</p>
+        <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>Actions rapides</p>
         <div className="mt-2 grid gap-1.5">
-          <Link to={conversation?.article ? `/article/${conversation.article.id}` : '/'} onClick={() => playButtonClick()} className="flex items-center gap-2 rounded-[5px] bg-white px-3 py-2 text-[10.5px] font-bold text-[#121212]/75 transition hover:bg-[#EFEFEF]">
+          <Link to={conversation?.article ? `/article/${conversation.article.id}` : '/'} onClick={() => playButtonClick()} className="flex items-center gap-2 rounded-[5px] bg-white px-3 py-2 min-h-[44px] text-xs font-bold text-[#121212]/75 transition hover:bg-[#EFEFEF]">
             <ShoppingBag size={16} className="text-[#780000]" /> Voir l’annonce
           </Link>
-          <Link to="/dashboard?onglet=achats" onClick={() => playButtonClick()} className="flex items-center gap-2 rounded-[5px] bg-white px-3 py-2 text-[10.5px] font-bold text-[#121212]/75 transition hover:bg-[#EFEFEF]">
+          <Link to="/dashboard?onglet=achats" onClick={() => playButtonClick()} className="flex items-center gap-2 rounded-[5px] bg-white px-3 py-2 min-h-[44px] text-xs font-bold text-[#121212]/75 transition hover:bg-[#EFEFEF]">
             <ShieldCheck size={16} className="text-[#780000]" /> Mes achats & PIN
           </Link>
         </div>
@@ -1032,18 +1035,18 @@ function PinSheet({ open, onClose, transactionId, dashboardPath }) {
     <Modal open={open} onClose={onClose} title="Code PIN de remise">
       {transactionId ? (
         <div className="space-y-3">
-          <p className="text-[11.5px] leading-relaxed text-[#121212]/65">
+          <p className="text-xs leading-relaxed text-[#121212]/65">
             Saisissez le code PIN à 4 chiffres transmis par l’acheteur au moment de la remise en main propre.
           </p>
           <PinInput onComplete={(pin) => { setError(false); verify.mutate(pin); }} error={error} />
-          {verify.isPending && <p className="text-center text-[10px] text-[#121212]/50">Validation en cours…</p>}
+          {verify.isPending && <p className="text-center text-xs text-[#121212]/50">Validation en cours…</p>}
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-[11.5px] leading-relaxed text-[#121212]/65">
+          <p className="text-xs leading-relaxed text-[#121212]/65">
             Aucune transaction en séquestre n’est liée à ce fil. Retrouvez vos codes et transactions depuis votre espace achats.
           </p>
-          <Link to={dashboardPath === '/dashboard-pro' ? '/dashboard-pro/achats' : '/dashboard?onglet=achats'} onClick={onClose} className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#780000] px-3 py-2 text-[10px] font-extrabold uppercase tracking-wide text-white transition hover:bg-[#121212]">
+          <Link to={dashboardPath === '/dashboard-pro' ? '/dashboard-pro/achats' : '/dashboard?onglet=achats'} onClick={onClose} className="inline-flex items-center gap-1.5 rounded-[5px] bg-[#780000] px-3 py-2 min-h-[44px] text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-[#121212]">
             Voir mes achats <ExternalLink size={16} />
           </Link>
         </div>
@@ -1093,7 +1096,7 @@ function ArticleThumb({ article, className = 'h-12 w-12' }) {
 function SystemNote({ message }) {
   return (
     <div className="flex justify-center py-1">
-      <p className="inline-flex max-w-[90%] items-center gap-2 rounded-[5px] bg-[#780000] px-3.5 py-1.5 text-center text-[10px] font-medium leading-snug text-white shadow-card">
+      <p className="inline-flex max-w-[90%] items-center gap-2 rounded-[5px] bg-[#780000] px-3.5 py-1.5 text-center text-xs font-medium leading-snug text-white shadow-card">
         <ShieldCheck size={16} className="shrink-0 text-white" />
         {message.contenu}
       </p>
@@ -1108,7 +1111,7 @@ function TextBubble({ message, mine, partnerName, onRead }) {
     <>
       {photo && <img src={photo} alt={message.payload?.photo_nom ?? 'Photo jointe'} className="mb-2 max-h-48 w-full rounded-[5px] object-cover" loading="lazy" decoding="async" />}
       <p className="whitespace-pre-wrap break-words">{message.contenu}</p>
-      <span className={`mt-1.5 flex items-center justify-end gap-1 text-[8.5px] ${mine ? 'text-white/50' : 'text-[#121212]/40'}`}>
+      <span className={`mt-1.5 flex items-center justify-end gap-1 text-xs ${mine ? 'text-white/50' : 'text-[#121212]/40'}`}>
         {timeAgo(message.created_at)}
         {mine && message.lu_at && <CheckCheck size={16} className="text-[#780000]" />}
       </span>
@@ -1123,7 +1126,7 @@ function TextBubble({ message, mine, partnerName, onRead }) {
           onClick={onRead}
           title="Marquer comme lu"
           aria-label={`Marquer le message de ${partnerName ?? ' votre interlocuteur'} comme lu`}
-          className={`max-w-[78%] rounded-[5px] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-left shadow-card transition hover:shadow-pop ${
+          className={`max-w-[78%] rounded-[5px] min-h-[44px] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-left shadow-card transition hover:shadow-pop ${
             mine ? 'bg-[#121212] text-white' : 'bg-white text-[#121212]'
           }`}
         >
@@ -1146,13 +1149,13 @@ function PriceCard({ message, mine }) {
       <div className="w-full max-w-[320px] overflow-hidden rounded-[5px] bg-white shadow-card">
         <div className="flex items-center gap-2 bg-[#EFEFEF] px-3 py-2">
           <Tag size={16} className="text-[#780000]" />
-          <p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>Offre de prix formelle</p>
+          <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>Offre de prix formelle</p>
         </div>
         <div className="p-3">
           <p className="text-[20px] font-extrabold tracking-tight text-[#780000]" style={{ fontFamily: FONT_TITLE }}>
             {formatFCFA(message.payload?.montant_fcfa ?? 0)}
           </p>
-          <p className="mt-1 text-[10px] leading-relaxed text-[#121212]/50">
+          <p className="mt-1 text-xs leading-relaxed text-[#121212]/50">
             {mine ? 'En attente de réponse de votre interlocuteur.' : 'Vous pouvez accepter ou refuser cette offre depuis la fiche article.'}
           </p>
         </div>
@@ -1172,32 +1175,32 @@ function DealCard({ deal, mine, onRespond, pending }) {
     <div className="rounded-2xl bg-white p-3 shadow-[0_2px_10px_rgba(18,18,18,0.06)]" data-deal-id={deal.id}>
       <div className="flex items-center gap-2">
         <Handshake size={18} className="text-[#780000]" />
-        <span className="text-[11px] font-bold text-[#121212]" style={{ fontFamily: FONT_TITLE }}>Deal de remise</span>
-        <span className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold ${meta.className}`}>{meta.label}</span>
+        <span className="text-xs font-bold text-[#121212]" style={{ fontFamily: FONT_TITLE }}>Deal de remise</span>
+        <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-bold ${meta.className}`}>{meta.label}</span>
       </div>
       <p className="mt-2 text-[20px] font-extrabold tracking-tight text-[#780000]" style={{ fontFamily: FONT_TITLE }}>
         {formatFCFA(Number(deal.montant_fcfa ?? 0))}
       </p>
-      <p className="mt-1 text-[11px] text-[#121212]/60">📍 {deal.lieu_remise}</p>
+      <p className="mt-1 text-xs text-[#121212]/60">📍 {deal.lieu_remise}</p>
       {canRespond && (
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" disabled={pending} onClick={() => onRespond.mutate({ id: deal.id, action: 'accept' })}
-            className="h-9 rounded-xl bg-[#780000] px-3 text-[11px] font-bold text-white disabled:opacity-40">Accepter</button>
+            className="h-11 min-h-[44px] rounded-xl bg-[#780000] px-3 text-xs font-bold text-white disabled:opacity-40">Accepter</button>
           <button type="button" disabled={pending} onClick={() => onRespond.mutate({ id: deal.id, action: 'reject' })}
-            className="h-9 rounded-xl bg-[#EFEFEF] px-3 text-[11px] font-bold text-[#121212] disabled:opacity-40">Refuser</button>
+            className="h-11 min-h-[44px] rounded-xl bg-[#EFEFEF] px-3 text-xs font-bold text-[#121212] disabled:opacity-40">Refuser</button>
           <button type="button" disabled={pending} onClick={() => setCounterOpen((v) => !v)}
-            className="h-9 rounded-xl bg-[#121212] px-3 text-[11px] font-bold text-white disabled:opacity-40">Contre-proposer</button>
+            className="h-11 min-h-[44px] rounded-xl bg-[#121212] px-3 text-xs font-bold text-white disabled:opacity-40">Contre-proposer</button>
         </div>
       )}
       {canRespond && counterOpen && (
         <div className="mt-3 grid gap-2 rounded-xl bg-[#F6F6F6] p-3">
           <input type="number" min="0" value={counterMontant} onChange={(e) => setCounterMontant(e.target.value)} placeholder="Montant FCFA"
-            className="h-10 rounded-lg border-0 bg-white px-3 text-xs outline-none focus:ring-2 focus:ring-[#780000]" />
+            className="h-11 min-h-[44px] rounded-lg border-0 bg-white px-3 text-xs outline-none focus:ring-2 focus:ring-[#780000]" />
           <input type="text" value={counterLieu} onChange={(e) => setCounterLieu(e.target.value)} placeholder="Lieu de remise"
-            className="h-10 rounded-lg border-0 bg-white px-3 text-xs outline-none focus:ring-2 focus:ring-[#780000]" />
+            className="h-11 min-h-[44px] rounded-lg border-0 bg-white px-3 text-xs outline-none focus:ring-2 focus:ring-[#780000]" />
           <button type="button" disabled={pending || !counterMontant || !counterLieu}
             onClick={() => { onRespond.mutate({ id: deal.id, action: 'counter', montant: counterMontant, lieu: counterLieu }); setCounterOpen(false); }}
-            className="h-10 rounded-lg bg-[#780000] text-xs font-bold text-white disabled:opacity-40">Envoyer la contre-proposition</button>
+            className="h-11 min-h-[44px] rounded-lg bg-[#780000] text-xs font-bold text-white disabled:opacity-40">Envoyer la contre-proposition</button>
         </div>
       )}
     </div>
@@ -1232,50 +1235,50 @@ function TrocCard({ message, mine, onRespond, pending }) {
       <div className="w-full max-w-[420px] overflow-hidden rounded-[5px] bg-white shadow-card">
         <div className="flex items-center gap-2 bg-[#121212] px-3.5 py-2.5 text-white">
           <ArrowLeftRight size={16} className="text-white" strokeWidth={2.5} />
-          <p className="text-[9.5px] font-extrabold uppercase tracking-[0.15em]" style={{ fontFamily: FONT_TITLE }}>Proposition de troc</p>
-          <span className="ml-auto rounded-[5px] bg-[#780000] px-2 py-0.5 text-[8px] font-extrabold uppercase tracking-wide text-white">
+          <p className="text-xs font-extrabold uppercase tracking-[0.15em]" style={{ fontFamily: FONT_TITLE }}>Proposition de troc</p>
+          <span className="ml-auto rounded-[5px] bg-[#780000] px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide text-white">
             {statusMeta.label}
           </span>
         </div>
 
         <div className="p-3.5">
-          <p className="text-[9px] font-extrabold uppercase tracking-[0.14em] text-[#121212]/45" style={{ fontFamily: FONT_TITLE }}>
+          <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#121212]/45" style={{ fontFamily: FONT_TITLE }}>
             {mine ? 'Vous proposez' : 'L’acheteur propose'}
           </p>
           {offered.length > 0 ? (
             <ul className="mt-2 space-y-1.5">
               {offered.map((item, i) => (
-                <li key={`${item}-${i}`} className="flex items-start gap-2 text-[11.5px] font-semibold leading-snug text-[#121212]">
+                <li key={`${item}-${i}`} className="flex items-start gap-2 text-xs font-semibold leading-snug text-[#121212]">
                   <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] bg-[#780000]/10 text-[#780000]"><Zap size={16} /></span>
                   {item}
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="mt-1 text-[11px] text-[#121212]/50">Article proposé sans détail complémentaire.</p>
+            <p className="mt-1 text-xs text-[#121212]/50">Article proposé sans détail complémentaire.</p>
           )}
 
           <div className="mt-3 flex items-center justify-between gap-3 rounded-[5px] bg-[#F7F7F7] px-3 py-2.5">
             <div>
-              <p className="text-[8.5px] font-extrabold uppercase tracking-wide text-[#780000]/75" style={{ fontFamily: FONT_TITLE }}>Soulte proposée</p>
+              <p className="text-xs font-extrabold uppercase tracking-wide text-[#780000]/75" style={{ fontFamily: FONT_TITLE }}>Soulte proposée</p>
               <p className="mt-0.5 text-[17px] font-extrabold leading-none text-[#780000]" style={{ fontFamily: FONT_TITLE }}>{formatFCFA(soulte)}</p>
             </div>
-            <span className="rounded-[5px] bg-[#EFEFEF] px-2.5 py-1 text-[9px] font-extrabold text-[#121212]/70">
+            <span className="rounded-[5px] bg-[#EFEFEF] px-2.5 py-1 text-xs font-extrabold text-[#121212]/70">
               {Number(soulte) === 0 ? 'Troc pur' : 'Troc mixte'}
             </span>
           </div>
 
           {offer?.message && (
-            <p className="mt-2.5 rounded-[5px] bg-[#F7F7F7] px-2.5 py-2 text-[10.5px] italic leading-relaxed text-[#121212]/60">“{offer.message}”</p>
+            <p className="mt-2.5 rounded-[5px] bg-[#F7F7F7] px-2.5 py-2 text-xs italic leading-relaxed text-[#121212]/60">“{offer.message}”</p>
           )}
 
           {canRespond ? (
             <div className="mt-3.5 space-y-2">
               <div className="flex gap-2">
-                <button type="button" disabled={pending} onClick={() => onRespond.mutate({ offerId: offer.id, action: 'accept' })} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[5px] bg-[#780000] px-3 py-2 text-[10px] font-extrabold uppercase tracking-wide text-white transition hover:bg-[#121212] disabled:cursor-not-allowed disabled:opacity-50">
+                <button type="button" disabled={pending} onClick={() => onRespond.mutate({ offerId: offer.id, action: 'accept' })} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[5px] bg-[#780000] px-3 py-2 min-h-[44px] text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-[#121212] disabled:cursor-not-allowed disabled:opacity-50">
                   <CheckCheck size={16} /> Accepter
                 </button>
-                <button type="button" disabled={pending} onClick={() => onRespond.mutate({ offerId: offer.id, action: 'reject' })} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[5px] bg-[#EFEFEF] px-3 py-2 text-[10px] font-extrabold uppercase tracking-wide text-[#121212]/70 transition hover:bg-[#121212] hover:text-white disabled:cursor-not-allowed disabled:opacity-50">
+                <button type="button" disabled={pending} onClick={() => onRespond.mutate({ offerId: offer.id, action: 'reject' })} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[5px] bg-[#EFEFEF] px-3 py-2 min-h-[44px] text-xs font-extrabold uppercase tracking-wide text-[#121212]/70 transition hover:bg-[#121212] hover:text-white disabled:cursor-not-allowed disabled:opacity-50">
                   <X size={16} /> Refuser
                 </button>
               </div>
@@ -1288,15 +1291,15 @@ function TrocCard({ message, mine, onRespond, pending }) {
                   onChange={(e) => setCounter(e.target.value)}
                   placeholder="Contre-offre en FCFA…"
                   aria-label="Montant de la contre-offre"
-                  className="h-9 min-w-0 flex-1 rounded-[5px] bg-[#F7F7F7] px-2.5 text-[11px] text-[#121212] outline-none"
+                  className="h-11 min-h-[44px] min-w-0 flex-1 rounded-[5px] bg-[#F7F7F7] px-2.5 text-xs text-[#121212] outline-none"
                 />
-                <button type="button" disabled={pending || !counter || Number(counter) < 0} onClick={() => onRespond.mutate({ offerId: offer.id, action: 'counter', montant: Number(counter) })} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[5px] bg-[#121212] px-3 text-[9.5px] font-extrabold uppercase tracking-wide text-white transition hover:bg-[#780000] disabled:cursor-not-allowed disabled:opacity-40">
+                <button type="button" disabled={pending || !counter || Number(counter) < 0} onClick={() => onRespond.mutate({ offerId: offer.id, action: 'counter', montant: Number(counter) })} className="inline-flex h-11 min-h-[44px] shrink-0 items-center gap-1.5 rounded-[5px] bg-[#121212] px-3 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-[#780000] disabled:cursor-not-allowed disabled:opacity-40">
                   Contre-offrir
                 </button>
               </div>
             </div>
           ) : (
-            <p className="mt-3 text-[10px] text-[#780000]/75">
+            <p className="mt-3 text-xs text-[#780000]/75">
               {mine ? 'En attente de la réponse du vendeur.' : 'Cette proposition ne nécessite plus votre action.'}
             </p>
           )}

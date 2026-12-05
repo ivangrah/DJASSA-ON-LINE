@@ -94,8 +94,6 @@ export default function ChoisirOffre() {
   return (
     <div ref={root} className="relative min-h-screen overflow-hidden bg-djassa-black font-DM-Sans text-white">
       {/* Halos de marque */}
-      <div className="pointer-events-none absolute -left-40 top-[-10%] h-[520px] w-[520px] rounded-[5px] bg-djassa-red/25 blur-[130px]" aria-hidden="true" />
-      <div className="pointer-events-none absolute -right-32 bottom-[-15%] h-[460px] w-[460px] rounded-[5px] bg-djassa-red/15 blur-[120px]" aria-hidden="true" />
       <div className="pointer-events-none absolute inset-0 opacity-[0.035]" aria-hidden="true" style={{ backgroundImage: 'radial-gradient(#FFFFFF 0.7px, transparent 0.7px)', backgroundSize: '18px 18px' }} />
       <img src="/images/illustrations/storefront-arrows.webp" alt="" aria-hidden="true" className="art-warm pointer-events-none absolute right-2 top-20 hidden h-44 w-auto select-none object-contain opacity-25 lg:block"  loading="lazy" decoding="async" />
 
@@ -106,22 +104,22 @@ export default function ChoisirOffre() {
             Djassa<span className="text-white/45"> Online</span>
           </span>
         </Link>
-        <span className="ml-2 hidden rounded-[5px] bg-white/5 px-3 py-1 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.18em] text-white/60 sm:inline-flex">
+        <span className="ml-2 hidden rounded-[5px] bg-white/5 px-3 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white/60 sm:inline-flex">
           Étape 2 · Votre offre
         </span>
         <div className="ml-auto flex items-center gap-2">
-          <Link to="/" className="hidden items-center gap-1.5 rounded-[5px] px-3 py-2 text-[11px] font-bold text-white/60 transition hover:text-white sm:inline-flex">
-            <ArrowLeft size={13} /> Retour au marché
+          <Link to="/" className="hidden items-center gap-1.5 rounded-[5px] px-3 py-2 text-xs font-bold text-white/60 transition hover:text-white sm:inline-flex">
+            <ArrowLeft size={16} /> Retour au marché
           </Link>
-          <button type="button" onClick={logout} className="rounded-[5px] p-2.5 text-white/45 transition hover:bg-white/10 hover:text-white" aria-label="Se déconnecter">
-            <LogOut size={17} />
+          <button type="button" onClick={logout} className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[5px] text-white/45 transition hover:bg-white/10 hover:text-white" aria-label="Se déconnecter">
+            <LogOut size={20} />
           </button>
         </div>
       </header>
 
       <main className="relative z-10 mx-auto max-w-6xl px-4 pb-20 pt-4 sm:px-6 lg:px-8 lg:pt-6">
         <div className="offer-head mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red/10 px-3.5 py-1.5 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.2em] text-djassa-red">
+          <span className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red/10 px-3.5 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.2em] text-djassa-red">
             <Sparkles size={20} /> Dernière étape avant votre dashboard
           </span>
           <h1 className="mt-4 font-spacegrotesk text-[32px] font-extrabold leading-[1.05] tracking-tight sm:text-[44px]">
@@ -153,18 +151,18 @@ export default function ChoisirOffre() {
                 <UserRound size={22} />
               </div>
               {current === 'gratuit' ? (
-                <span className="rounded-[5px] bg-djassa-black px-3 py-1 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-wide text-white">
+                <span className="rounded-[5px] bg-djassa-black px-3 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white">
                   Offre actuelle
                 </span>
               ) : (
-                <span className="rounded-[5px] bg-djassa-cloud px-3 py-1 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-wide text-djassa-black/50">
+                <span className="rounded-[5px] bg-djassa-cloud px-3 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-black/50">
                   0 FCFA / toujours
                 </span>
               )}
             </div>
 
             <h2 className="mt-5 font-spacegrotesk text-[24px] font-extrabold tracking-tight">Offre Gratuite</h2>
-            <p className="mt-1 font-spacegrotesk text-[11px] font-extrabold uppercase tracking-[0.16em] text-djassa-black/40">
+            <p className="mt-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.16em] text-djassa-black/40">
               Particulier · C2C & troc
             </p>
             <p className="mt-3 text-[12.5px] leading-relaxed text-djassa-black/60">
@@ -174,7 +172,7 @@ export default function ChoisirOffre() {
             <div className="mt-5 flex items-end gap-1.5">
               <span className="font-spacegrotesk text-[38px] font-extrabold leading-none tracking-tight">0</span>
               <span className="pb-1 font-spacegrotesk text-[13px] font-extrabold text-djassa-black/45">FCFA</span>
-              <span className="pb-1.5 pl-1 text-[11px] text-djassa-black/40">sans engagement</span>
+              <span className="pb-1.5 pl-1 text-xs text-djassa-black/40">sans engagement</span>
             </div>
 
             <ul className="mt-6 flex-1 space-y-2.5">
@@ -197,27 +195,26 @@ export default function ChoisirOffre() {
               {pending === 'gratuit' ? (
                 <><Spinner size={16} className="" /> Activation…</>
               ) : (
-                <>{current === 'gratuit' ? 'Continuer sur mon espace' : 'Continuer gratuitement'} <ArrowRight size={15} /></>
+                <>{current === 'gratuit' ? 'Continuer sur mon espace' : 'Continuer gratuitement'} <ArrowRight size={16} /></>
               )}
             </button>
-            <p className="mt-2.5 text-center text-[9.5px] text-djassa-black/40">
+            <p className="mt-2.5 text-center text-xs text-djassa-black/40">
               Accès immédiat — aucune carte bancaire requise.
             </p>
           </section>
 
           {/* Offre Pro */}
           <section className="offer-card relative flex flex-col overflow-hidden rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] p-6 text-white shadow-[0_28px_90px_rgba(120,0,0,0.4)] sm:p-8">
-            <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-[5px] bg-white/10 blur-2xl" aria-hidden="true" />
             <div className="relative flex items-start justify-between gap-3">
               <div className="flex h-12 w-12 items-center justify-center rounded-[5px] bg-black/20 text-white">
                 <Store size={22} />
               </div>
               <div className="flex flex-col items-end gap-1.5">
-                <span className="rounded-[5px] bg-white px-3 py-1 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-wide text-djassa-red shadow-sm">
+                <span className="rounded-[5px] bg-white px-3 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-red shadow-sm">
                   Recommandé
                 </span>
                 {current === 'pro' && (
-                  <span className="rounded-[5px] bg-black/20 px-3 py-1 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-wide text-white">
+                  <span className="rounded-[5px] bg-black/20 px-3 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white">
                     Offre actuelle
                   </span>
                 )}
@@ -225,7 +222,7 @@ export default function ChoisirOffre() {
             </div>
 
             <h2 className="relative mt-5 font-spacegrotesk text-[24px] font-extrabold tracking-tight">Offre Pro</h2>
-            <p className="relative mt-1 font-spacegrotesk text-[11px] font-extrabold uppercase tracking-[0.16em] text-white/60">
+            <p className="relative mt-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.16em] text-white/60">
               Commerçant · Boutique officielle
             </p>
             <p className="relative mt-3 text-[12.5px] leading-relaxed text-white/75">
@@ -235,7 +232,7 @@ export default function ChoisirOffre() {
             <div className="relative mt-5 flex items-end gap-1.5">
               <span className="font-spacegrotesk text-[38px] font-extrabold leading-none tracking-tight">5 000</span>
               <span className="pb-1 font-spacegrotesk text-[13px] font-extrabold text-white/60">FCFA</span>
-              <span className="pb-1.5 pl-1 text-[11px] text-white/55">/ mois</span>
+              <span className="pb-1.5 pl-1 text-xs text-white/55">/ mois</span>
             </div>
 
             <ul className="relative mt-6 flex-1 space-y-2.5">
@@ -258,42 +255,42 @@ export default function ChoisirOffre() {
               {pending === 'pro' ? (
                 <><Spinner size={16} className="" /> Activation…</>
               ) : (
-                <>{current === 'pro' ? 'Accéder à mon espace Pro' : 'Passer Pro'} <Crown size={15} /></>
+                <>{current === 'pro' ? 'Accéder à mon espace Pro' : 'Passer Pro'} <Crown size={16} /></>
               )}
             </button>
-            <p className="relative mt-2.5 text-center text-[9.5px] text-white/55">
+            <p className="relative mt-2.5 text-center text-xs text-white/55">
               Activation immédiate · Renouvellement mensuel · Résiliable à tout moment.
             </p>
           </section>
         </div>
 
         {/* Comparatif */}
-        <section className="mt-10 overflow-hidden rounded-[5px] bg-white/[0.04] backdrop-blur-sm lg:mt-12">
+        <section className="mt-10 overflow-hidden rounded-[5px] bg-white/[0.04] lg:mt-12">
           <div className="grid grid-cols-[1fr_88px_88px] items-center gap-2 px-4 py-3 sm:grid-cols-[1fr_120px_120px] sm:px-6">
-            <p className="font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.18em] text-white/40">Comparaison des offres</p>
-            <p className="text-center font-spacegrotesk text-[10px] font-extrabold text-white/60">Gratuit</p>
-            <p className="text-center font-spacegrotesk text-[10px] font-extrabold text-djassa-red">Pro</p>
+            <p className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white/40">Comparaison des offres</p>
+            <p className="text-center font-spacegrotesk text-xs font-extrabold text-white/60">Gratuit</p>
+            <p className="text-center font-spacegrotesk text-xs font-extrabold text-djassa-red">Pro</p>
           </div>
           {COMPARISON.map(([label, free, pro]) => (
             <div key={label} className="offer-row grid grid-cols-[1fr_88px_88px] items-center gap-2 px-4 py-2.5 sm:grid-cols-[1fr_120px_120px] sm:px-6">
-              <p className="text-[11.5px] text-white/65">{label}</p>
+              <p className="text-xs text-white/65">{label}</p>
               <div className="flex justify-center">
-                {free ? <Check size={15} className="text-white/70" strokeWidth={3} /> : <X size={14} className="text-white/20" />}
+                {free ? <Check size={16} className="text-white/70" strokeWidth={3} /> : <X size={16} className="text-white/20" />}
               </div>
               <div className="flex justify-center">
-                {pro ? <Check size={15} className="text-djassa-red" strokeWidth={3} /> : <X size={14} className="text-white/20" />}
+                {pro ? <Check size={16} className="text-djassa-red" strokeWidth={3} /> : <X size={16} className="text-white/20" />}
               </div>
             </div>
           ))}
         </section>
 
         <div className="mt-8 flex flex-col items-center justify-between gap-3 text-center sm:flex-row sm:text-left">
-          <p className="flex items-center gap-2 text-[10.5px] text-white/40">
-            <ShieldCheck size={13} className="text-djassa-red" />
+          <p className="flex items-center gap-2 text-xs text-white/40">
+            <ShieldCheck size={16} className="text-djassa-red" />
             Paiements protégés par séquestre — Wave, Orange Money, MTN, Moov.
           </p>
-          <p className="flex items-center gap-1.5 text-[10.5px] text-white/40">
-            <Wallet size={13} className="text-djassa-red" /> Tous les montants sont en FCFA.
+          <p className="flex items-center gap-1.5 text-xs text-white/40">
+            <Wallet size={16} className="text-djassa-red" /> Tous les montants sont en FCFA.
           </p>
         </div>
       </main>

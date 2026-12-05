@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { gsap } from 'gsap';
 import { playErrorThud } from '../utils/soundEffects';
@@ -148,35 +148,55 @@ function MessageArt() {
 /* ---------- Modal / Bottom sheet (mobile-first) ---------- */
 export function Modal({ open, onClose, title, children, wide = false, footer, panelRef: panelRefProp }) {
   const panelRef = useRef(null);
+  const titleId = useId();
 
   useEffect(() => {
     if (!open) return undefined;
-    const onKey = (e) => e.key === 'Escape' && onClose?.();
+    const previousFocus = document.activeElement;
+    const onKey = (e) => {
+      if (e.key === 'Escape') { onClose?.(); return; }
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      // Piège de focus : cycle Tab à l'intérieur de la modale.
+      const focusable = [...panelRef.current.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )].filter((el) => el.offsetParent !== null || el === document.activeElement);
+      if (focusable.length === 0) { e.preventDefault(); return; }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
     window.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
+    // Amène le focus dans la modale sans voler un autoFocus déjà pris (ex. saisie PIN).
+    if (panelRef.current && !panelRef.current.contains(document.activeElement)) {
+      panelRef.current.focus({ preventScroll: true });
+    }
     return () => {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
+      if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus({ preventScroll: true });
     };
   }, [open, onClose]);
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6" role="dialog" aria-modal="true" aria-label={title ?? 'Boîte de dialogue'}>
-      <button className="absolute inset-0 bg-djassa-black/60 backdrop-blur-[2px]" onClick={onClose} aria-label="Fermer" />
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6" role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : 'Boîte de dialogue'}>
+      <button className="absolute inset-0 bg-djassa-black/60" onClick={onClose} aria-label="Fermer" />
       <div
         ref={(node) => { panelRef.current = node; if (panelRefProp) panelRefProp.current = node; }}
-        className={`relative w-full ${wide ? 'max-w-xl' : 'max-w-md'} max-h-[calc(100vh-2rem)] overflow-y-auto rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-2xl ${panelRefProp ? '' : 'animate-[sheetIn_.28s_cubic-bezier(.22,1,.36,1)]'} sm:max-h-[calc(100vh-3rem)]`}
+        tabIndex={-1}
+        className={`relative w-full outline-none ${wide ? 'max-w-xl' : 'max-w-md'} max-h-[calc(100vh-2rem)] overflow-y-auto rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-2xl ${panelRefProp ? '' : 'animate-[sheetIn_.28s_cubic-bezier(.22,1,.36,1)]'} sm:max-h-[calc(100vh-3rem)]`}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-white/95 px-5 py-4 backdrop-blur">
-          <h3 className="font-spacegrotesk font-extrabold text-djassa-black">{title}</h3>
-          <button onClick={onClose} className="rounded-[5px] p-1.5 text-djassa-black/70 hover:bg-djassa-cloud" aria-label="Fermer">
-            <X size={18} />
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-white px-5 py-4">
+          <h3 id={titleId} className="font-spacegrotesk font-extrabold text-djassa-black">{title}</h3>
+          <button onClick={onClose} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] text-djassa-black/70 hover:bg-djassa-cloud" aria-label="Fermer">
+            <X size={20} />
           </button>
         </div>
         <div className="px-5 py-4">{children}</div>
-        {footer && <div className="sticky bottom-0 bg-white/95 px-5 py-3 backdrop-blur">{footer}</div>}
+        {footer && <div className="sticky bottom-0 bg-white px-5 py-3">{footer}</div>}
       </div>
       <style>{`@keyframes sheetIn { from { transform: translateY(20px) scale(.98); opacity: 0 } to { transform: translateY(0) scale(1); opacity: 1 } }`}</style>
     </div>
@@ -302,12 +322,11 @@ export function PinInput({ onComplete, autoFocus = true, error = false }) {
 
 /* ---------- Avatar initiales (fallback charte : blanc sur noir/rouge) ---------- */
 export function Avatar({ name, size = 40, tone = 'black', className = '' }) {
-  const initials = (name ?? '?')
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join('');
+  // Nom vide/blanc ou préfixe emoji : repli « ? » plutôt qu'une pastille vide ou un surrogate coupé.
+  const words = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+  const initials = (words.length > 0
+    ? words.slice(0, 2).map((p) => [...p][0]?.toUpperCase()).join('')
+    : '?') || '?';
 
   const bg = tone === 'red' ? 'bg-djassa-red' : 'bg-djassa-black';
 

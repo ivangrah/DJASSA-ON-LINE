@@ -164,8 +164,8 @@ export default function Publish() {
     <div ref={scope} data-reveal className="mx-auto max-w-3xl px-3 pb-10 pt-4 sm:px-6">
       {/* ===== BANDEAU ROUGE ===== */}
       <div className="rounded-[5px] p-4 text-white shadow-card sm:p-6" style={{ background: 'linear-gradient(135deg, #780000 0%, #4A0000 60%, #140505 100%)' }}>
-        <nav className="font-DM-Sans text-[10px] text-white/55" aria-label="Fil d’Ariane">
-          <Link to="/" className="hover:text-white">Accueil</Link> <span className="px-1">/</span>
+        <nav className="font-DM-Sans text-xs text-white/55" aria-label="Fil d’Ariane">
+          <Link to="/" className="inline-flex min-h-[44px] items-center px-1 hover:text-white">Accueil</Link> <span className="px-1">/</span>
           <span className="font-semibold text-white">Publier</span>
         </nav>
         <div className="mt-2 flex items-center justify-between gap-4">
@@ -173,7 +173,7 @@ export default function Publish() {
             <h1 className="font-spacegrotesk text-[30px] font-extrabold uppercase leading-none tracking-[0.16em] text-white sm:text-[40px]">
               Publier<span className="text-white/55">.</span>
             </h1>
-            <p className="mt-2 font-DM-Sans text-[11px] text-white/70">
+            <p className="mt-2 font-DM-Sans text-xs text-white/70">
               Moins de 60 secondes chrono — le mode Flash Djassa.
             </p>
           </div>
@@ -187,8 +187,8 @@ export default function Publish() {
             const active = i === step;
             return (
               <li key={label} className="flex flex-1 items-center">
-                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] font-spacegrotesk text-xs font-extrabold transition ${done || active ? 'bg-white text-[#780000]' : 'bg-white/15 text-white/60'}`}>{done ? <Check size={15} strokeWidth={3.5} /> : i + 1}</span>
-                <span className={`ml-2 hidden text-[11px] font-bold sm:block ${active ? 'text-white' : 'text-white/60'}`}>{label}</span>
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] font-spacegrotesk text-xs font-extrabold transition ${done || active ? 'bg-white text-[#780000]' : 'bg-white/15 text-white/60'}`}>{done ? <Check size={16} strokeWidth={3.5} /> : i + 1}</span>
+                <span className={`ml-2 hidden text-xs font-bold sm:block ${active ? 'text-white' : 'text-white/60'}`}>{label}</span>
                 {i < STEPS.length - 1 && <span className={`mx-2 h-0.5 flex-1 rounded-[5px] ${done ? 'bg-white' : 'bg-white/25'}`} />}
               </li>
             );
@@ -206,11 +206,11 @@ export default function Publish() {
             <img src="/images/publish-folder.webp" alt="" aria-hidden="true" className="pointer-events-none absolute -right-4 -top-4 h-36 w-auto select-none object-contain opacity-40 sm:h-44"  loading="lazy" decoding="async" />
             {compressing ? <Spinner size={34} /> : <CloudUpload size={38} className="relative text-djassa-red" />}
             <p className="relative font-spacegrotesk text-sm font-bold text-djassa-black">{compressing ? 'Compression WebP en cours…' : 'Ajoutez 4 photos du produit'}</p>
-            <p className={`relative font-DM-Sans text-[10px] font-semibold ${images.length >= 4 ? 'text-emerald-600' : 'text-djassa-red'}`}>
+            <p className={`relative font-DM-Sans text-xs font-semibold ${images.length >= 4 ? 'text-emerald-600' : 'text-djassa-red'}`}>
               {images.length >= 4 ? `✓ ${images.length} photos — prêt pour la publication` : `${images.length}/4 photos ajoutées · 4 vues exigées (face, dos, détails, en usage)`}
             </p>
-            <p className="relative text-[10px] text-djassa-black/70">JPEG, PNG, WebP — compressées automatiquement (&lt; 350 Ko)</p>
-            <p className="relative mt-1 inline-flex items-center gap-1.5 rounded-[5px] bg-white px-3 py-1.5 text-[10px] font-semibold text-djassa-black/70"><Camera size={12} /> ou glissez-déposez ici</p>
+            <p className="relative text-xs text-djassa-black/70">JPEG, PNG, WebP — compressées automatiquement (&lt; 350 Ko)</p>
+            <p className="relative mt-1 inline-flex items-center gap-1.5 rounded-[5px] bg-white px-3 py-1.5 text-xs font-semibold text-djassa-black/70"><Camera size={16} /> ou glissez-déposez ici</p>
             <input id="photos" ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
           </label>
 
@@ -219,13 +219,13 @@ export default function Publish() {
               {images.map((img, i) => (
                 <div key={i} className="group relative aspect-square overflow-hidden rounded-[5px] bg-djassa-cloud border-solid border-[0.5px] border-[rgba(18,18,18,0.08)]">
                   <img src={img.url} alt={`Photo ${i + 1}`} className="h-full w-full object-cover"  loading="lazy" decoding="async" />
-                  <button onClick={() => removeImage(i)} className="absolute right-1 top-1 rounded-[5px] bg-black/60 p-1.5 text-white opacity-80 transition hover:bg-djassa-red" aria-label="Retirer la photo"><Trash2 size={12} /></button>
-                  {i === 0 && <span className="absolute bottom-1 left-1 rounded-[5px] bg-djassa-black/70 px-2 py-0.5 text-[8px] font-bold uppercase text-white">Principale</span>}
+                  <button onClick={() => removeImage(i)} className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-[5px] bg-djassa-black/70 text-white opacity-80 transition hover:bg-djassa-red" aria-label="Retirer la photo"><Trash2 size={16} /></button>
+                  {i === 0 && <span className="absolute bottom-1 left-1 rounded-[5px] bg-djassa-black/70 px-2 py-0.5 text-xs font-bold uppercase text-white">Principale</span>}
                 </div>
               ))}
             </div>
           )}
-          <p className="mt-2 text-[10px] text-djassa-black/70"><ImageIcon size={16} className="inline" /> Sans photo, votre annonce part avec le visuel générique Djassa.</p>
+          <p className="mt-2 text-xs text-djassa-black/70"><ImageIcon size={16} className="inline" /> Sans photo, votre annonce part avec le visuel générique Djassa.</p>
         </section>
       )}
 
@@ -242,7 +242,7 @@ export default function Publish() {
             <div className="flex flex-wrap gap-1.5">
               {PUBLISH_CATEGORIES.map(({ key, label, Icon }) => (
                 <button key={key} onClick={() => setForm({ ...form, categorie: key })} className={form.categorie === key ? 'pill-black-active' : 'pill-idle'} aria-pressed={form.categorie === key}>
-                  <Icon size={13} /> {label}
+                  <Icon size={16} /> {label}
                 </button>
               ))}
             </div>
@@ -259,10 +259,10 @@ export default function Publish() {
                     disabled={locked}
                     title={locked ? 'Réservé aux Boutiques Pro vérifiées' : hint}
                     onClick={() => setForm({ ...form, condition: key })}
-                    className={`rounded-[5px]  p-2 text-left transition disabled:cursor-not-allowed disabled:opacity-45 ${form.condition === key ? ' bg-djassa-red/5' : ' bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] '}`}
+                    className={`min-h-[44px] rounded-[5px] p-2 text-left transition disabled:cursor-not-allowed disabled:opacity-45 ${form.condition === key ? ' bg-djassa-red/5' : ' bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] '}`}
                   >
-                    <span className="block font-spacegrotesk text-[11px] font-extrabold text-djassa-black">{label}</span>
-                    <span className="mt-0.5 block text-[8px] leading-tight text-djassa-black/70">{locked ? 'Pro vérifiée requis' : hint}</span>
+                    <span className="block font-spacegrotesk text-xs font-extrabold text-djassa-black">{label}</span>
+                    <span className="mt-0.5 block text-xs leading-tight text-djassa-black/70">{locked ? 'Pro vérifiée requis' : hint}</span>
                   </button>
                 );
               })}
@@ -276,10 +276,10 @@ export default function Publish() {
                 <Crown size={17} />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="font-spacegrotesk text-[11.5px] font-extrabold text-djassa-black">
+                <p className="font-spacegrotesk text-xs font-extrabold text-djassa-black">
                   Vendre du neuf est réservé aux Boutiques Pro vérifiées
                 </p>
-                <p className="mt-0.5 text-[10px] leading-relaxed text-djassa-black/55">
+                <p className="mt-0.5 text-xs leading-relaxed text-djassa-black/55">
                   {isPro
                     ? 'Votre offre Pro est active : créez votre boutique puis attendez le badge Vendeur Vérifié.'
                     : 'Passez à l’offre Pro pour ouvrir une boutique, gérer vos stocks et éditer vos factures PDF.'}
@@ -287,9 +287,9 @@ export default function Publish() {
               </div>
               <Link
                 to={upgradeTo}
-                className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] px-3 py-1.5 font-spacegrotesk text-[9.5px] font-extrabold uppercase tracking-wide text-white transition hover:bg-djassa-red-dark"
+                className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] min-h-[44px] px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-djassa-red-dark"
               >
-                {isPro ? 'Ouvrir ma boutique' : 'Passer Pro'} <ArrowRight size={12} />
+                {isPro ? 'Ouvrir ma boutique' : 'Passer Pro'} <ArrowRight size={16} />
               </Link>
             </div>
           )}
@@ -307,11 +307,11 @@ export default function Publish() {
                 <div key={i} className="flex gap-1.5">
                   <input className="input !py-2 text-xs" placeholder="Ex : marque" value={spec.key} onChange={(e) => updateSpec(i, 'key', e.target.value)} />
                   <input className="input !py-2 text-xs" placeholder="Ex : Bosch" value={spec.value} onChange={(e) => updateSpec(i, 'value', e.target.value)} />
-                  {form.specs.length > 1 && <button onClick={() => removeSpec(i)} className="rounded-[5px] px-2 text-djassa-black/70 hover:bg-djassa-cloud hover:text-djassa-red" aria-label="Retirer"><Trash2 size={15} /></button>}
+                  {form.specs.length > 1 && <button onClick={() => removeSpec(i)} className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[5px] px-2 text-djassa-black/70 hover:bg-djassa-cloud hover:text-djassa-red" aria-label="Retirer"><Trash2 size={16} /></button>}
                 </div>
               ))}
             </div>
-            <button onClick={addSpec} className="mt-1.5 text-[10px] font-bold text-djassa-red hover:underline">+ Ajouter une caractéristique</button>
+            <button onClick={addSpec} className="mt-1.5 inline-flex min-h-[44px] items-center text-xs font-bold text-djassa-red hover:underline">+ Ajouter une caractéristique</button>
           </fieldset>
         </section>
       )}
@@ -348,7 +348,7 @@ export default function Publish() {
                   className={`flex flex-col items-center gap-1 rounded-[5px]  p-3 transition ${form.mode_transaction === key ? ' bg-djassa-red/5 shadow-pop' : ' bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)]'}`}>
                   <Icon size={20} className={form.mode_transaction === key ? 'text-djassa-red' : 'text-djassa-black'} />
                   <span className="font-spacegrotesk text-xs font-extrabold">{label}</span>
-                  <span className="text-center text-[8px] leading-tight text-djassa-black/70">{hint}</span>
+                  <span className="text-center text-xs leading-tight text-djassa-black/70">{hint}</span>
                 </button>
               ))}
             </div>
@@ -368,10 +368,10 @@ export default function Publish() {
 
           {/* Récapitulatif */}
           <div className="rounded-[5px] bg-djassa-black border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] p-4 text-white">
-            <p className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-white/60">Récapitulatif <BadgeCheck size={12} className="text-djassa-red" /></p>
+            <p className="flex items-center justify-between text-xs font-semibold uppercase tracking-widest text-white/60">Récapitulatif <BadgeCheck size={16} className="text-djassa-red" /></p>
             <p className="mt-1 font-spacegrotesk text-sm font-bold leading-snug">{form.titre || 'Votre article'}</p>
-            <p className="mt-1 font-spacegrotesk text-xl font-extrabold text-white">{form.prix ? formatFCFA(form.prix) : '—'} <span className="text-[10px] font-DM-Sans font-medium text-white/60">· {form.mode_transaction === 'vente' ? 'Vente cash' : form.mode_transaction === 'troc' ? 'Troc uniquement' : 'Troc + soulte'}</span></p>
-            {isNeufLocked && <p className="mt-1.5 text-[9px] font-bold uppercase tracking-wide text-amber-400">Article neuf — vitrine Boutique Pro {boutique?.nom_boutique}</p>}
+            <p className="mt-1 font-spacegrotesk text-xl font-extrabold text-white">{form.prix ? formatFCFA(form.prix) : '—'} <span className="text-xs font-DM-Sans font-medium text-white/60">· {form.mode_transaction === 'vente' ? 'Vente cash' : form.mode_transaction === 'troc' ? 'Troc uniquement' : 'Troc + soulte'}</span></p>
+            {isNeufLocked && <p className="mt-1.5 text-xs font-bold uppercase tracking-wide text-amber-400">Article neuf — vitrine Boutique Pro {boutique?.nom_boutique}</p>}
           </div>
         </section>
       )}

@@ -97,7 +97,7 @@ export default function Cart() {
                 <div key={r.id} className="flex items-center gap-3 rounded-[5px] bg-djassa-cream px-3 py-2.5">
                   <CheckCircle2 size={16} className="shrink-0 text-emerald-600" />
                   <span className="min-w-0 flex-1 truncate font-DM-Sans text-xs font-semibold text-djassa-black">{r.titre}</span>
-                  <span className="font-DM-Sans text-[10px] text-djassa-black/70">{r.ref}</span>
+                  <span className="font-DM-Sans text-xs text-djassa-black/70">{r.ref}</span>
                 </div>
               ))}
             </div>
@@ -105,9 +105,9 @@ export default function Cart() {
 
           {errors.length > 0 && (
             <div className="mt-4 rounded-[5px] bg-amber-50 p-3 text-left">
-              <p className="font-spacegrotesk text-[11px] font-extrabold text-amber-800">À traiter :</p>
+              <p className="font-spacegrotesk text-xs font-extrabold text-amber-800">À traiter :</p>
               {errors.map((e) => (
-                <p key={e.id} className="mt-1 font-DM-Sans text-[11px] text-amber-900">
+                <p key={e.id} className="mt-1 font-DM-Sans text-xs text-amber-900">
                   • {e.titre} — {e.url ? <a href={e.url} target="_blank" rel="noreferrer" className="underline">ouvrir le paiement</a> : e.error}
                 </p>
               ))}
@@ -119,7 +119,7 @@ export default function Cart() {
               to={dashboardPath === '/dashboard-pro' ? '/dashboard-pro/achats' : '/dashboard?onglet=achats'}
               className="btn-red btn-sm"
             >
-              Voir mes achats <ArrowRight size={14} />
+              Voir mes achats <ArrowRight size={16} />
             </Link>
             <button onClick={() => { setPhase('idle'); setResults([]); setErrors([]); }} className="btn-outline btn-sm">Retour au panier</button>
           </div>
@@ -131,7 +131,7 @@ export default function Cart() {
   return (
     <div ref={scope} data-reveal className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-6 md:py-8">
       <div className="rounded-[5px] p-4 text-white shadow-card sm:p-6 md:p-8" style={{ background: 'linear-gradient(135deg, #780000 0%, #4A0000 60%, #140505 100%)' }}>
-        <nav className="font-DM-Sans text-[10px] text-white/55" aria-label="Fil d’Ariane">
+        <nav className="font-DM-Sans text-xs text-white/55" aria-label="Fil d’Ariane">
           <Link to="/" className="hover:text-white">Accueil</Link> <span className="px-1">/</span>
           <span className="font-semibold text-white">Panier</span>
         </nav>
@@ -141,7 +141,7 @@ export default function Cart() {
             <h1 className="font-spacegrotesk text-[34px] font-extrabold uppercase leading-none tracking-[0.16em] text-white sm:text-[46px]">
               Panier<span className="text-white/55">.</span>
             </h1>
-            <p className="mt-2 font-DM-Sans text-[11px] text-white/70">
+            <p className="mt-2 font-DM-Sans text-xs text-white/70">
               Révision de {count} article{count > 1 ? 's' : ''} · {formatFCFA(total)}
             </p>
           </div>
@@ -161,8 +161,8 @@ export default function Cart() {
               <Icon size={18} />
             </span>
             <div className="min-w-0">
-              <p className="font-spacegrotesk text-[11px] font-extrabold text-white">{title}</p>
-              <p className="mt-0.5 font-DM-Sans text-[9.5px] leading-relaxed text-white/65">{text}</p>
+              <p className="font-spacegrotesk text-xs font-extrabold text-white">{title}</p>
+              <p className="mt-0.5 font-DM-Sans text-xs leading-relaxed text-white/65">{text}</p>
             </div>
           </div>
         ))}
@@ -178,8 +178,8 @@ export default function Cart() {
               className="art-warm h-44 w-auto shrink-0 select-none object-contain sm:h-56"
              loading="lazy" decoding="async" />
             <div className="mt-5 sm:mt-0">
-              <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-red/10 px-2.5 py-1 font-spacegrotesk text-[9px] font-extrabold uppercase tracking-[0.18em] text-djassa-red">
-                <PackageOpen size={14} /> Panier vide
+              <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-red/10 px-2.5 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-djassa-red">
+                <PackageOpen size={16} /> Panier vide
               </span>
               <h2 className="mt-3 font-spacegrotesk text-[22px] font-extrabold leading-tight text-djassa-black sm:text-[28px]">
                 Votre panier attend<br />son premier article<span className="text-djassa-red">.</span>
@@ -188,7 +188,7 @@ export default function Cart() {
                 Explorez le marché, trouvez un coup de cœur en occasion, neuf ou troc, et ajoutez-le ici pour payer en toute sécurité.
               </p>
               <Link to="/#feed" className="btn-red mt-5 inline-flex">
-                Explorer le marché <ArrowRight size={14} />
+                Explorer le marché <ArrowRight size={16} />
               </Link>
             </div>
           </div>
@@ -201,7 +201,7 @@ export default function Cart() {
               <h2 className="font-spacegrotesk text-[12px] font-extrabold uppercase tracking-[0.16em] text-djassa-black/60">
                 Vos articles
               </h2>
-              <span className="font-spacegrotesk text-[11px] font-extrabold tabular-nums text-djassa-red">
+              <span className="font-spacegrotesk text-xs font-extrabold tabular-nums text-djassa-red">
                 {count} article{count > 1 ? 's' : ''}
               </span>
             </div>
@@ -209,7 +209,7 @@ export default function Cart() {
             <div className="space-y-3 p-4 pt-0 sm:p-5 sm:pt-0">
               {items.map((item, index) => (
                 <article key={item.id} data-cart-item={item.id} className="flex flex-wrap items-center gap-3 rounded-[5px] bg-djassa-cream p-3 transition-colors">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] bg-white font-spacegrotesk text-[10px] font-extrabold tabular-nums text-djassa-red">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] bg-white font-spacegrotesk text-xs font-extrabold tabular-nums text-djassa-red">
                     {String(index + 1).padStart(2, '0')}
                   </span>
                   <Link to={`/article/${item.id}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] sm:h-24 sm:w-24">
@@ -223,10 +223,10 @@ export default function Cart() {
                     <Link to={`/article/${item.id}`} className="line-clamp-2 font-spacegrotesk text-[12.5px] font-bold leading-snug text-djassa-black transition hover:text-djassa-red">
                       {item.titre}
                     </Link>
-                    <p className="mt-0.5 truncate font-DM-Sans text-[9.5px] text-djassa-black/55">
+                    <p className="mt-0.5 truncate font-DM-Sans text-xs text-djassa-black/55">
                       {item.boutique ?? 'Particulier'}{item.quartier ? ` · ${item.quartier}` : item.ville ? ` · ${item.ville}` : ''}
                     </p>
-                    <p className="mt-1 font-DM-Sans text-[9.5px] tabular-nums text-djassa-black/60">
+                    <p className="mt-1 font-DM-Sans text-xs tabular-nums text-djassa-black/60">
                       {formatFCFA(item.prix)} <span className="text-djassa-black/40">/ unité</span>
                     </p>
                   </div>
@@ -242,9 +242,9 @@ export default function Cart() {
                         remove(item.id);
                       }}
                       aria-label={`Retirer ${item.titre}`}
-                      className="rounded-[5px] p-2 text-djassa-black/45 transition hover:bg-white hover:text-djassa-red active:scale-[0.98]"
+                      className="flex h-11 w-11 items-center justify-center rounded-[5px] text-djassa-black/45 transition hover:bg-white hover:text-djassa-red active:scale-[0.98]"
                     >
-                      <Trash2 size={16} />
+                      <Trash2 size={20} />
                     </button>
                   </div>
                 </article>
@@ -252,8 +252,8 @@ export default function Cart() {
             </div>
 
             <div className="flex items-center justify-between gap-3 p-4 sm:p-5">
-              <Link to="/" className="inline-flex items-center gap-1.5 font-DM-Sans text-[10px] font-semibold text-djassa-black/60 transition hover:text-djassa-red">
-                <ArrowLeft size={13} /> Retour à la boutique
+              <Link to="/" className="inline-flex min-h-[44px] items-center gap-1.5 px-2 font-DM-Sans text-xs font-semibold text-djassa-black/60 transition hover:text-djassa-red">
+                <ArrowLeft size={16} /> Retour à la boutique
               </Link>
               <img src="/images/cart-floating-products.webp" alt="" aria-hidden="true" className="art-warm h-14 w-auto select-none object-contain"  loading="lazy" decoding="async" />
             </div>
@@ -263,17 +263,17 @@ export default function Cart() {
           <aside className="space-y-4">
             <div className="rounded-[5px] bg-[#0A0A0A] p-5 text-white shadow-card">
               <h2 className="font-spacegrotesk text-[12px] font-extrabold uppercase tracking-[0.16em]">Détails du paiement</h2>
-              <p className="mt-1 font-DM-Sans text-[10px] text-white/55">Choisissez votre moyen au moment du paiement.</p>
+              <p className="mt-1 font-DM-Sans text-xs text-white/55">Choisissez votre moyen au moment du paiement.</p>
               <div className="mt-4 grid grid-cols-2 gap-2">
                 {PAYMENTS.map(({ icon: Icon, label }) => (
-                  <span key={label} className="flex items-center gap-2 rounded-[5px] bg-white/10 px-2.5 py-2 font-DM-Sans text-[10px] font-semibold text-white/85">
+                  <span key={label} className="flex items-center gap-2 rounded-[5px] bg-white/10 px-2.5 py-2 font-DM-Sans text-xs font-semibold text-white/85">
                     <Icon size={16} className="text-white" /> {label}
                   </span>
                 ))}
               </div>
               <div className="mt-4 flex items-center gap-3">
                 <img src="/images/cart-basket-receipt.webp" alt="" aria-hidden="true" className="art-warm h-16 w-16 shrink-0 select-none object-contain"  loading="lazy" decoding="async" />
-                <p className="font-DM-Sans text-[10px] leading-relaxed text-white/55">
+                <p className="font-DM-Sans text-xs leading-relaxed text-white/55">
                   Les fonds sont séquestrés jusqu’à la remise de l’article et la validation du code PIN par le vendeur.
                 </p>
               </div>
@@ -310,11 +310,11 @@ export default function Cart() {
                 </button>
               )}
               {!isAuthenticated && (
-                <p className="mt-2 font-DM-Sans text-[10px] text-djassa-black/55">
+                <p className="mt-2 font-DM-Sans text-xs text-djassa-black/55">
                   Votre panier est conservé sur cet appareil.
                 </p>
               )}
-              <button onClick={clear} className="mt-3 w-full font-DM-Sans text-[10px] font-semibold text-djassa-black/55 transition hover:text-djassa-red">
+              <button onClick={clear} className="mt-3 flex min-h-[44px] w-full items-center justify-center font-DM-Sans text-xs font-semibold text-djassa-black/55 transition hover:text-djassa-red">
                 Vider le panier
               </button>
             </div>

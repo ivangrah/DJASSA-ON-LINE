@@ -10,7 +10,7 @@ export default function AdminUtilisateurs() {
         <p className="text-[12px] text-djassa-black/60">
           Administrateur : <span className="font-semibold text-djassa-black">{user?.nom}</span> ({user?.email})
         </p>
-        <p className="mt-2 text-[11px] text-djassa-black/50">
+        <p className="mt-2 text-xs text-djassa-black/50">
           La liste complète des utilisateurs nécessite un endpoint dédié côté backend (à venir).
         </p>
       </Panel>
