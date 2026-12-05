@@ -223,7 +223,7 @@ function PinSuccessOverlay({ amount, onClose }) {
         <Animated.View style={scale}>
           <Svg viewBox="0 0 200 200" width={150} height={150}>
             <Circle cx="100" cy="100" r="78" stroke="#121212" strokeWidth="12" fill="none" />
-            <Path d="M62 104 L92 134 L142 74" stroke="#E11D48" strokeWidth="13" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <Path d="M62 104 L92 134 L142 74" stroke="#780000" strokeWidth="13" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
         </Animated.View>
         <Text style={styles.overlayTitle}>Fonds libérés !</Text>

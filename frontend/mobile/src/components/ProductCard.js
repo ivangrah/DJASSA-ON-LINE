@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   badges: { position: 'absolute', left: 6, top: 6, gap: 4, alignItems: 'flex-start' },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3.5 },
   badgeTroc: { backgroundColor: Couleurs.red },
-  badgeFlash: { backgroundColor: '#C1112E' },
+  badgeFlash: { backgroundColor: '#780000' },
   badgePro: { backgroundColor: Couleurs.black },
   badgeText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 8, letterSpacing: 0.6 },
   heart: {

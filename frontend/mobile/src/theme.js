@@ -1,16 +1,16 @@
 /** Djassa Online — design tokens (mobile) */
 export const Couleurs = {
-  red: '#E11D48',
-  redStrong: '#E60023',
-  redDark: '#BE123C',
-  redSoft: '#FECDD3',
+  red: '#780000',
+  redStrong: '#5C0000',
+  redDark: '#4A0000',
+  redSoft: '#F6F6F6',
   black: '#121212',
   ink: '#0F172A',
   white: '#FFFFFF',
   cloud: '#F5F5F5',
   mist: '#F8FAFC',
   slate: '#64748B',
-  flashGradient: ['#C1112E', '#E11D48', '#E60023'],
+  flashGradient: ['#780000', '#5C0000', '#900000'],
 };
 
 export const Polices = {
@@ -31,9 +31,9 @@ export const Ombres = {
     elevation: 4,
   },
   pop: {
-    shadowColor: '#E11D48',
+    shadowColor: '#780000',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.38,
+    shadowOpacity: 0.25,
     shadowRadius: 18,
     elevation: 8,
   },

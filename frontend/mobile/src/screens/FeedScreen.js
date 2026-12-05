@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
   flashBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     marginHorizontal: 12, marginTop: 12, borderRadius: 18, padding: 10,
-    backgroundColor: '#C1112E', borderWidth: 1, borderColor: '#E11D48',
+    backgroundColor: '#780000', borderWidth: 1, borderColor: '#5C0000',
   },
   flashIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
   flashBody: { flex: 1, minWidth: 0 },
