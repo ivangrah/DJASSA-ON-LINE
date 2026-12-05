@@ -51,7 +51,7 @@ class AdminBoutiqueController extends Controller
 
         $rows = $boutiques->map(function ($b) use ($responses) {
             $res = $responses[$b->utilisateur_id] ?? null;
-            $stats = ($res && $res->successful()) ? $res->json() : [];
+            $stats = ($res instanceof \Illuminate\Http\Client\Response && $res->successful()) ? $res->json() : [];
             return [
                 'boutique_id' => $b->id,
                 'nom_boutique' => $b->nom_boutique,

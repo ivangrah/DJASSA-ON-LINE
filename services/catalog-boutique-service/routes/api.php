@@ -1,12 +1,20 @@
 <?php
+use App\Http\Controllers\AdminPubliciteController;
 use App\Http\Controllers\BoutiqueController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\PubliciteController;
 use App\Http\Controllers\SouhaitController;
 use Illuminate\Support\Facades\Route;
 
 // Catalogue public (aucun JWT, cache Redis)
 Route::get('/api/v1/products', [ProductController::class, 'index']);
 Route::get('/api/v1/products/flash', [ProductController::class, 'index']);
+// Route littérale AVANT {product} (sinon « mine » capturé comme UUID → 500).
+Route::get('/api/v1/products/mine', function (Illuminate\Http\Request $request) {
+    $page = \App\Models\Article::where('utilisateur_id', (string) $request->header('X-User-Id'))
+        ->select(['id','titre','prix','statut','created_at'])->paginate(20);
+    return response()->json(['data' => $page->items(), 'meta' => ['total' => $page->total()]]);
+});
 Route::get('/api/v1/products/{product}', [ProductController::class, 'show']);
 // Super Dashboard Admin — boutiques & finances (X-User-Role injecté par la gateway).
 Route::middleware('admin.catalog')->prefix('/api/v1/admin/catalog')->group(function () {
@@ -17,20 +25,32 @@ Route::middleware('admin.catalog')->prefix('/api/v1/admin/catalog')->group(funct
     Route::put('/boutiques/{id}', [App\Http\Controllers\AdminBoutiqueController::class, 'update']);
     Route::delete('/boutiques/{id}', [App\Http\Controllers\AdminBoutiqueController::class, 'destroy']);
 });
+// Super Dashboard Admin — publicités & promos de la page d'accueil.
+Route::middleware('admin.catalog')->prefix('/api/v1/admin')->group(function () {
+    Route::get('/publicites', [AdminPubliciteController::class, 'index']);
+    Route::post('/publicites', [AdminPubliciteController::class, 'store']);
+    Route::get('/publicites/{id}', [AdminPubliciteController::class, 'show']);
+    Route::put('/publicites/{id}', [AdminPubliciteController::class, 'update']);
+    Route::delete('/publicites/{id}', [AdminPubliciteController::class, 'destroy']);
+    Route::post('/publicites/{id}/toggle', [AdminPubliciteController::class, 'toggle']);
+});
 
 Route::get('/api/v1/boutiques', [BoutiqueController::class, 'index']);
 Route::get('/api/v1/boutiques/{boutique:slug}', [BoutiqueController::class, 'show']);
 Route::get('/api/v1/souhaits', [SouhaitController::class, 'index']);
+// Route littérale AVANT {souhait} (sinon « mine » capturé comme UUID → 500).
+Route::get('/api/v1/souhaits/mine', function (Illuminate\Http\Request $request) {
+    $page = \App\Models\Souhait::where('utilisateur_id', (string) $request->header('X-User-Id'))
+        ->select(['id','titre','statut','created_at'])->paginate(20);
+    return response()->json(['data' => $page->items(), 'meta' => ['total' => $page->total()]]);
+});
 Route::get('/api/v1/souhaits/{souhait}', function (string $souhait) {
     return \App\Http\Resources\SouhaitResource::make(\App\Models\Souhait::findOrFail($souhait));
 });
+// Publicités & promos publiques (carrousel de la page d'accueil, aucun JWT).
+Route::get('/api/v1/publicites', [PubliciteController::class, 'index']);
 
 // Écritures : le gateway a validé le JWT et injecté X-User-Id / X-User-Role.
-Route::get('/api/v1/products/mine', function (Illuminate\Http\Request $request) {
-    $page = \App\Models\Article::where('utilisateur_id', (string) $request->header('X-User-Id'))
-        ->select(['id','titre','prix','statut','created_at'])->paginate(20);
-    return response()->json(['data' => $page->items(), 'meta' => ['total' => $page->total()]]);
-});
 Route::post('/api/v1/products', [ProductController::class, 'store']);
 Route::put('/api/v1/products/{product}', [ProductController::class, 'update']);
 Route::delete('/api/v1/products/{product}', [ProductController::class, 'destroy']);

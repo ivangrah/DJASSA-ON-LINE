@@ -33,4 +33,19 @@ class AdminBoutiqueTest extends TestCase
             ->getJson('/api/v1/admin/catalog/boutiques/finances')
             ->assertOk()->assertJsonStructure(['data', 'totaux' => ['chiffre_affaires', 'fonds_held', 'fonds_released']]);
     }
+
+    public function test_finances_resistent_a_une_indisponibilite_escrow(): void
+    {
+        Boutique::create([
+            'utilisateur_id' => '22222222-2222-4222-8222-222222222223',
+            'nom_boutique' => 'Shop Hors Ligne', 'slug' => 'shop-hors-ligne',
+            'telephone' => '+2250700000001', 'categorie' => 'High-Tech', 'is_active' => true,
+        ]);
+        config()->set('services.internal.escrow_url', 'http://127.0.0.1:1');
+
+        $response = $this->withHeaders(['X-User-Role' => 'admin', 'Accept' => 'application/json'])
+            ->getJson('/api/v1/admin/catalog/boutiques/finances');
+
+        $response->assertOk()->assertJsonPath('data.0.chiffre_affaires', 0);
+    }
 }
