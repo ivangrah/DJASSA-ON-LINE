@@ -6,11 +6,11 @@
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&display=swap" rel="stylesheet" />
     <style>
       :root {
-        --red: #ED0F02;
-        --red-dark: #C1112E;
+        --red: #780000;
+        --red-dark: #5C0000;
         --ink: #121212;
         --cream: #F7F1E6;
         --white: #FFFFFF;
@@ -29,7 +29,7 @@
         background: linear-gradient(180deg, #f2f2f2 0%, #e8e8e8 100%);
       }
       .clip { position: absolute; }
-      .font-display { font-family: 'Sora', system-ui, sans-serif; }
+      .font-display { font-family: 'Space Grotesk', system-ui, sans-serif; }
 
       /* Scène 3D */
       .scene {
@@ -47,10 +47,11 @@
         background: #fff; border-radius: 10px;
         box-shadow: 0 12px 32px rgba(0,0,0,0.16), 0 2px 6px rgba(0,0,0,0.08);
         font-family: 'DM Sans', system-ui, sans-serif; color: var(--ink);
+        z-index: 4;
       }
       .receipt .row { display: flex; justify-content: space-between; font-size: 16px; margin: 6px 0; }
       .receipt .total { font-weight: 800; font-size: 18px; border-top: 1px dashed #ccc; padding-top: 8px; margin-top: 8px; }
-      .receipt.glow { box-shadow: 0 0 0 4px var(--red), 0 12px 32px rgba(237,15,2,0.4); }
+      .receipt.glow { box-shadow: 0 0 0 4px var(--red), 0 12px 32px rgba(120,0,0,0.4); }
       .receipt .pin { color: var(--red); font-weight: 800; letter-spacing: 0.18em; }
 
       /* Carte produit */
@@ -62,21 +63,21 @@
       .product-card .img { height: 380px; background: #f0f0f0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
       .product-card .img img { width: 100%; height: 100%; object-fit: cover; }
       .product-card .body { padding: 20px 24px; }
-      .product-card .title { font-family: 'Sora'; font-size: 22px; font-weight: 800; color: var(--ink); line-height: 1.15; }
-      .product-card .price { font-family: 'Sora'; font-size: 30px; font-weight: 800; color: var(--red); margin-top: 8px; }
+      .product-card .title { font-family: 'Space Grotesk'; font-size: 22px; font-weight: 800; color: var(--ink); line-height: 1.15; }
+      .product-card .price { font-family: 'Space Grotesk'; font-size: 30px; font-weight: 800; color: var(--red); margin-top: 8px; }
       .product-card .badge { display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #fff; }
-      .badge-flash { background: linear-gradient(90deg, #ED0F02, #ff5a3c); }
-      .badge-troc { background: #ED0F02; }
+      .badge-flash { background: linear-gradient(90deg, #780000, #5C0000); }
+      .badge-troc { background: #780000; }
 
       /* Escrow card */
       .escrow-card {
         position: absolute; width: 560px;
         background: #121212; color: #fff; border-radius: 24px; padding: 30px;
-        box-shadow: 0 22px 56px rgba(237,15,2,0.28);
+        box-shadow: 0 22px 56px rgba(120,0,0,0.28);
       }
-      .escrow-card .amount { font-family: 'Sora'; font-size: 44px; font-weight: 800; color: var(--red); }
-      .escrow-card .status { display: inline-block; padding: 5px 12px; border-radius: 999px; background: #ED0F02; font-size: 11px; font-weight: 800; text-transform: uppercase; }
-      .escrow-card .row { display: flex; justify-content: space-between; margin-top: 12px; font-size: 14px; color: rgba(255,255,255,0.7); }
+      .escrow-card .amount { font-family: 'Space Grotesk'; font-size: 44px; font-weight: 800; color: #E53935; }
+      .escrow-card .status { display: inline-block; padding: 5px 12px; border-radius: 999px; background: #780000; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+      .escrow-card .row { display: flex; justify-content: space-between; margin-top: 12px; font-size: 14px; color: rgba(255,255,255,0.92); }
 
       /* Boutique card */
       .boutique-card {
@@ -84,35 +85,35 @@
         background: #fff; border-radius: 24px; padding: 30px;
         box-shadow: 0 22px 56px rgba(18,18,18,0.14);
       }
-      .boutique-card .name { font-family: 'Sora'; font-size: 24px; font-weight: 800; color: var(--ink); }
+      .boutique-card .name { font-family: 'Space Grotesk'; font-size: 24px; font-weight: 800; color: var(--ink); }
       .boutique-card .stars { color: #fbbf24; font-size: 20px; }
 
       /* CTA final */
       .cta-card {
         position: absolute; width: 820px;
-        background: linear-gradient(135deg, #ED0F02, #b80b00);
+        background: linear-gradient(135deg, #780000, #5C0000);
         border-radius: 32px; padding: 48px; color: #fff; text-align: center;
-        box-shadow: 0 30px 70px rgba(237,15,2,0.45);
+        box-shadow: 0 30px 70px rgba(120,0,0,0.45);
       }
-      .cta-card .title { font-family: 'Sora'; font-size: 56px; font-weight: 800; line-height: 1.0; }
-      .cta-card .btn { display: inline-block; margin-top: 24px; padding: 16px 40px; background: #fff; color: var(--red); border-radius: 999px; font-family: 'Sora'; font-weight: 800; font-size: 15px; text-transform: uppercase; letter-spacing: 0.1em; }
+      .cta-card .title { font-family: 'Space Grotesk'; font-size: 56px; font-weight: 800; line-height: 1.0; }
+      .cta-card .btn { display: inline-block; margin-top: 24px; padding: 16px 40px; background: #fff; color: var(--red); border-radius: 999px; font-family: 'Space Grotesk'; font-weight: 800; font-size: 15px; text-transform: uppercase; letter-spacing: 0.1em; }
 
       /* Logo mark */
-      .logo-mark { width: 80px; height: 80px; border-radius: 20px; box-shadow: 0 8px 24px rgba(237,15,2,0.4); }
+      .logo-mark { width: 80px; height: 80px; border-radius: 20px; box-shadow: 0 8px 24px rgba(120,0,0,0.4); }
 
       /* Titre hero */
-      .hero-title { font-family: 'Sora'; font-size: 150px; font-weight: 800; line-height: 0.92; letter-spacing: -0.03em; color: var(--ink); text-align: center; }
+      .hero-title { font-family: 'Space Grotesk'; font-size: 150px; font-weight: 800; line-height: 0.92; letter-spacing: -0.03em; color: var(--ink); text-align: center; }
       .hero-title .red { color: var(--red); }
 
       /* Wordmark */
-      .wordmark { font-family: 'Sora'; font-size: 64px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+      .wordmark { font-family: 'Space Grotesk'; font-size: 64px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
       .wordmark .red { color: var(--red); }
 
       /* Tagline */
       .tagline { font-family: 'DM Sans'; font-size: 34px; font-weight: 500; color: var(--slate); text-align: center; line-height: 1.3; }
 
       /* Stat */
-      .stat { font-family: 'Sora'; font-size: 48px; font-weight: 800; color: var(--ink); }
+      .stat { font-family: 'Space Grotesk'; font-size: 48px; font-weight: 800; color: var(--ink); }
       .stat-label { font-family: 'DM Sans'; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.16em; color: var(--slate); }
 
       /* Hand */
@@ -132,22 +133,23 @@
       data-width="1080"
       data-height="1920"
     >
+      <audio id="music" src="./assets/corporate-music.mp3" data-start="0" data-duration="30.5" data-volume="0.9" data-fade-in="0.6" data-fade-out="1.5"></audio>
       <div class="scene" id="scene">
       <!-- ===== SHOT 1 : Hook — reçus balayés (0 → 3s) ===== -->
       <div class="clip" data-start="0" data-duration="3" data-track-index="0" id="shot1">
         <div class="desk"></div>
         <!-- Reçus imprimés -->
-        <div class="receipt depth-1" id="r1" style="left: 140px; top: 820px; transform: rotate(-6deg);">
+        <div class="receipt depth-1" id="r1" style="left: 40px; top: 1010px; transform: rotate(-6deg);">
           <div class="row"><span>Reçu #0042</span><span>12 000 FCFA</span></div>
           <div class="row"><span>Reçu #0043</span><span>8 500 FCFA</span></div>
           <div class="row total"><span>Total</span><span>20 500 FCFA</span></div>
         </div>
-        <div class="receipt depth-1" id="r2" style="left: 320px; top: 880px; transform: rotate(4deg);">
+        <div class="receipt depth-1" id="r2" style="left: 40px; top: 1155px; transform: rotate(4deg);">
           <div class="row"><span>Reçu #0044</span><span>4 200 FCFA</span></div>
           <div class="row"><span>Reçu #0045</span><span>11 000 FCFA</span></div>
           <div class="row total"><span>Total</span><span>15 200 FCFA</span></div>
         </div>
-        <div class="receipt depth-1" id="r3" style="left: 500px; top: 800px; transform: rotate(-3deg);">
+        <div class="receipt depth-1" id="r3" style="left: 40px; top: 1301px; transform: rotate(-3deg);">
           <div class="row"><span>Reçu #0046</span><span>6 800 FCFA</span></div>
           <div class="row"><span>Reçu #0047</span><span>9 300 FCFA</span></div>
           <div class="row total"><span>Total</span><span>16 100 FCFA</span></div>
@@ -218,8 +220,8 @@
         <div class="product-card clip depth-2" data-start="14" data-duration="4" data-track-index="1" id="trocCard" style="left: 230px; top: 660px;">
           <div class="img" style="display:flex; align-items:center; justify-content:center; gap:16px; background:#f0f0f0;">
             <img src="./assets/1517694712202-14dd9538aa97.jpg" alt="" style="width:160px; height:160px; object-fit:cover; border-radius:16px;" />
-            <span style="font-family:'Sora'; font-size:34px; font-weight:800; color:var(--red);">+</span>
-            <span style="font-family:'Sora'; font-size:26px; font-weight:800; color:var(--ink);">15 000 FCFA</span>
+            <span style="font-family:'Space Grotesk'; font-size:34px; font-weight:800; color:var(--red);">+</span>
+            <span style="font-family:'Space Grotesk'; font-size:26px; font-weight:800; color:var(--ink);">15 000 FCFA</span>
           </div>
           <div class="body">
             <span class="badge badge-troc">Troc + soulte</span>
@@ -254,17 +256,17 @@
         <div class="desk"></div>
         <div class="boutique-card clip depth-2" data-start="21" data-duration="4" data-track-index="1" id="boutiqueCard" style="left: 260px; top: 720px;">
           <div style="display:flex; align-items:center; gap:16px;">
-            <div style="width:64px; height:64px; border-radius:18px; background:linear-gradient(135deg,#ED0F02,#b80b00); display:flex; align-items:center; justify-content:center; font-family:'Sora'; font-weight:800; color:#fff; font-size:26px;">Q</div>
+            <div style="width:64px; height:64px; border-radius:18px; background:linear-gradient(135deg,#780000,#5C0000); display:flex; align-items:center; justify-content:center; font-family:'Space Grotesk'; font-weight:800; color:#fff; font-size:26px;">Q</div>
             <div>
               <p class="name">Quincaillerie Moderne</p>
               <p style="font-size:12px; color:var(--slate);">Boutique Pro vérifiée · Abidjan</p>
             </div>
-            <span style="margin-left:auto; padding:5px 12px; border-radius:999px; background:#ED0F02; color:#fff; font-size:11px; font-weight:800;">VÉRIFIÉ</span>
+            <span style="margin-left:auto; padding:5px 12px; border-radius:999px; background:#780000; color:#fff; font-size:11px; font-weight:800;">VÉRIFIÉ</span>
           </div>
           <div style="margin-top:16px; display:flex; gap:24px;">
-            <div><p style="font-size:11px; color:var(--slate); text-transform:uppercase; letter-spacing:0.1em;">Note</p><p style="font-family:'Sora'; font-size:24px; font-weight:800;">4.8 <span style="color:#fbbf24;">★</span></p></div>
-            <div><p style="font-size:11px; color:var(--slate); text-transform:uppercase; letter-spacing:0.1em;">Avis</p><p style="font-family:'Sora'; font-size:24px; font-weight:800;">128</p></div>
-            <div><p style="font-size:11px; color:var(--slate); text-transform:uppercase; letter-spacing:0.1em;">Ventes</p><p style="font-family:'Sora'; font-size:24px; font-weight:800;">486</p></div>
+            <div><p style="font-size:11px; color:var(--slate); text-transform:uppercase; letter-spacing:0.1em;">Note</p><p style="font-family:'Space Grotesk'; font-size:24px; font-weight:800;">4.8 <span style="color:#b45309;">★</span></p></div>
+            <div><p style="font-size:11px; color:var(--slate); text-transform:uppercase; letter-spacing:0.1em;">Avis</p><p style="font-family:'Space Grotesk'; font-size:24px; font-weight:800;">128</p></div>
+            <div><p style="font-size:11px; color:var(--slate); text-transform:uppercase; letter-spacing:0.1em;">Ventes</p><p style="font-family:'Space Grotesk'; font-size:24px; font-weight:800;">486</p></div>
           </div>
           <p style="margin-top:16px; font-size:12px; color:var(--slate);">Facture PDF · Neuf garanti · KYC vérifié</p>
         </div>
@@ -297,7 +299,7 @@
         <div class="clip" data-start="28" data-duration="2.5" data-track-index="1" id="outro" style="left: 0; top: 780px; width: 1080px; text-align: center;">
           <p class="wordmark" style="color: var(--ink);">Djassa <span class="red">Online</span></p>
           <p class="tagline" style="color: var(--slate); margin-top: 16px;">Le Djassa dans ta poche.</p>
-          <p style="margin-top: 28px; font-family:'DM Sans'; font-size: 14px; color: var(--slate);">Wave · Orange Money · MTN · Moov · Séquestre + PIN</p>
+          <p style="margin-top: 28px; font-family:'DM Sans'; font-size: 14px; color: #4b5563;">Wave · Orange Money · MTN · Moov · Séquestre + PIN</p>
         </div>
       </div>
     </div>
@@ -310,7 +312,7 @@
       tl.fromTo('#r2', { x: 0, y: 0, opacity: 1 }, { x: 260, y: -100, opacity: 0, duration: 1.2, ease: 'power2.in' }, 0.3);
       tl.fromTo('#r3', { x: 0, y: 0, opacity: 1 }, { x: -200, y: 140, opacity: 0, duration: 1.2, ease: 'power2.in' }, 0.4);
       tl.fromTo('#rStay', { scale: 0.9, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.6, ease: 'back.out(1.6)' }, 0.9);
-      tl.fromTo('#rStay', { boxShadow: '0 8px 24px rgba(0,0,0,0.18)' }, { boxShadow: '0 0 0 4px #ED0F02, 0 8px 24px rgba(237,15,2,0.4)', duration: 0.4, ease: 'power2.out' }, 1.3);
+      tl.fromTo('#rStay', { boxShadow: '0 8px 24px rgba(0,0,0,0.18)' }, { boxShadow: '0 0 0 4px #780000, 0 8px 24px rgba(120,0,0,0.4)', duration: 0.4, ease: 'power2.out' }, 1.3);
       tl.fromTo('#hand', { x: 0, y: 0 }, { x: -700, y: 0, duration: 1.4, ease: 'power2.inOut' }, 0);
       tl.fromTo('#hookText', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, 0.3);
       // Shot 2 — logo
@@ -328,7 +330,7 @@
       tl.fromTo('#trocText', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, 14.3);
       // Shot 6 — surprise freeze puis drop
       tl.fromTo('#flashCard2', { scale: 1, opacity: 1 }, { scale: 1, opacity: 1, duration: 0.3, ease: 'none' }, 18);
-      tl.fromTo('#strikePrice', { scale: 1 }, { scale: 1.4, color: '#ED0F02', duration: 0.4, ease: 'expo.out' }, 18.3);
+      tl.fromTo('#strikePrice', { scale: 1 }, { scale: 1.4, color: '#780000', duration: 0.4, ease: 'expo.out' }, 18.3);
       tl.fromTo('#surpriseText', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'back.out(1.6)' }, 18.3);
       // Shot 7 — boutique
       tl.fromTo('#boutiqueCard', { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: 'power3.out' }, 21);
@@ -348,5 +350,3 @@
     </script>
   </body>
 </html>
-EOF
-echo "written"

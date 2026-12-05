@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<title>Charte graphique — Djassa Online</title>
+<style>
+  @font-face {
+    font-family: 'Space Grotesk';
+    src: url('../../frontend/web/public/fonts/space-grotesk-latin.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: block;
+  }
+  @font-face {
+    font-family: 'DM Sans';
+    src: url('../../frontend/web/public/fonts/dm-sans-latin.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: block;
+  }
+  :root {
+    --accent: #780000;
+    --accent-dark: #5C0000;
+    --ink: #121212;
+    --white: #FFFFFF;
+    --surface: #F6F6F6;
+    --surface-2: #EFEFEF;
+    --muted: #6B6565;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    width: 1600px;
+    height: 1180px;
+    background: var(--surface-2);
+    color: var(--ink);
+    font-family: 'DM Sans', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .sheet {
+    width: 1536px;
+    height: 1116px;
+    margin: 32px auto;
+    background: var(--white);
+    box-shadow: 0 18px 60px rgba(18,18,18,.12);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Header */
+  header {
+    height: 176px;
+    flex: none;
+    background: var(--ink);
+    color: var(--white);
+    padding: 30px 52px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .kicker {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,.62);
+  }
+  .kicker::before { content: ''; width: 34px; height: 5px; background: var(--accent); }
+  h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 62px;
+    line-height: 1.02;
+    font-weight: 700;
+    letter-spacing: -.035em;
+    margin: 12px 0 6px;
+  }
+  .subtitle { font-size: 18px; color: rgba(255,255,255,.66); }
+  .lockup {
+    background: var(--white);
+    border-radius: 22px;
+    padding: 18px 26px 18px 18px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    color: var(--ink);
+  }
+  .lockup svg { width: 66px; height: 66px; display: block; }
+  .lockup .brand {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -.03em;
+    white-space: nowrap;
+  }
+  .lockup .brand em { color: var(--accent); font-style: normal; }
+
+  /* Body grid */
+  main {
+    flex: 1;
+    min-height: 0;
+    padding: 30px 52px 26px;
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 26px;
+  }
+  .col { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+  section { min-width: 0; }
+  .section-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -.02em;
+    margin: 0 0 4px;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .section-title span {
+    font: 600 11px/1 'DM Sans', sans-serif;
+    letter-spacing: .16em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  .rule { height: 2px; background: var(--ink); margin: 10px 0 16px; width: 42px; }
+
+  /* Palette */
+  .palette { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .swatch { min-width: 0; }
+  .chip { height: 88px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(18,18,18,.08); }
+  .swatch .hex {
+    font: 700 14px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+    margin-top: 8px;
+  }
+  .swatch .role { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+  /* Typography */
+  .type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .type-card { background: var(--surface); border-radius: 14px; padding: 18px 20px; }
+  .type-name {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: .01em;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .type-name small { font: 600 10px/1 'DM Sans', sans-serif; letter-spacing: .14em; color: var(--accent); text-transform: uppercase; }
+  .specimen { margin-top: 10px; white-space: nowrap; }
+  .specimen.display { font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 700; letter-spacing: -.03em; }
+  .specimen.body { font-family: 'DM Sans', sans-serif; font-size: 19px; font-weight: 500; line-height: 1.35; }
+  .type-meta { font-size: 11px; color: var(--muted); margin-top: 8px; }
+
+  /* Components */
+  .components { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
+  .panel { background: var(--surface); border-radius: 14px; padding: 18px 20px; }
+  .panel-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .btn {
+    border: none;
+    border-radius: 10px;
+    padding: 12px 20px;
+    font: 700 14px/1 'DM Sans', sans-serif;
+    height: 46px;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-secondary { background: var(--ink); color: #fff; }
+  .btn-ghost { background: var(--surface-2); color: var(--ink); }
+  .card-demo {
+    background: #fff;
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 8px 22px rgba(18,18,18,.08);
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    margin-top: 16px;
+  }
+  .card-demo .thumb { width: 46px; height: 46px; border-radius: 10px; background: var(--surface-2); display:grid; place-items:center; color: var(--accent); }
+  .card-demo .t { font: 700 15px/1.2 'Space Grotesk', sans-serif; }
+  .card-demo .p { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .card-demo .price { margin-left: auto; font: 700 17px/1 'Space Grotesk', sans-serif; color: var(--accent); }
+  .icons { display: flex; gap: 12px; flex-wrap: wrap; }
+  .icon-box {
+    width: 46px; height: 46px; border-radius: 10px; background: #fff;
+    display: grid; place-items: center; color: var(--ink);
+    box-shadow: inset 0 0 0 1px rgba(18,18,18,.06);
+  }
+  .icon-box.accent { background: var(--accent); color: #fff; }
+  .icon-box svg { width: 24px; height: 24px; }
+  .pills { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .pill { border-radius: 999px; padding: 7px 12px; font-size: 11px; font-weight: 700; }
+  .pill.ok { background: var(--surface-2); color: var(--ink); }
+  .pill.hot { background: var(--accent); color: #fff; }
+
+  /* Right column */
+  .logo-block {
+    background: var(--surface);
+    border-radius: 16px;
+    padding: 20px;
+  }
+  .logo-row { display: flex; align-items: center; gap: 18px; }
+  .logo-row svg { width: 84px; height: 84px; flex: none; }
+  .logo-rules { font-size: 13px; line-height: 1.6; margin: 14px 0 0; padding-left: 18px; color: #3B3636; }
+  .logo-rules li::marker { color: var(--accent); }
+  .ban { background: var(--ink); color: #fff; border-radius: 16px; padding: 20px; }
+  .ban h3 { margin: 0 0 12px; font: 700 16px/1.2 'Space Grotesk', sans-serif; }
+  .ban .forbidden { display: flex; gap: 10px; }
+  .ban .forbidden div {
+    flex: 1; height: 46px; border-radius: 8px;
+    display: grid; place-items: center;
+    font: 600 11px/1 ui-monospace, monospace;
+    text-decoration: line-through;
+    background: rgba(255,255,255,.08);
+  }
+  .ban p { font-size: 12px; color: rgba(255,255,255,.7); margin: 12px 0 0; line-height: 1.5; }
+  .motion { border-radius: 16px; padding: 20px; background: #fff; box-shadow: inset 0 0 0 1px rgba(18,18,18,.07); }
+  .motion-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .metric { font: 700 20px/1 'Space Grotesk', sans-serif; color: var(--accent); }
+  .metric-label { font-size: 11px; color: var(--muted); margin-top: 5px; line-height: 1.35; }
+  .motion p { font-size: 12px; line-height: 1.55; margin: 14px 0 0; color: #3B3636; }
+
+  /* Footer */
+  footer {
+    height: 64px;
+    flex: none;
+    background: var(--ink);
+    color: rgba(255,255,255,.65);
+    display: flex;
+    align-items: center;
+    padding: 0 52px;
+    font-size: 12px;
+    letter-spacing: .02em;
+  }
+  footer .bar { width: 8px; height: 30px; background: var(--accent); margin-right: 16px; }
+  footer strong { color: #fff; font-weight: 700; }
+  footer .right { margin-left: auto; font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <header>
+    <div>
+      <div class="kicker">Identité visuelle · version active</div>
+      <h1>Charte graphique</h1>
+      <div class="subtitle">Djassa Online — la marketplace de revente et de troc en Afrique de l’Ouest</div>
+    </div>
+    <div class="lockup">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+        <rect x="0" y="0" width="100" height="100" rx="22" fill="#780000"/>
+        <path fill="#ffffff" d="M34 26 H56 Q72 26 72 50 Q72 74 56 74 H34 V57 H52 Q60 57 60 50 Q60 43 52 43 H34 Z"/>
+      </svg>
+      <div class="brand">Djassa <em>Online</em></div>
+    </div>
+  </header>
+
+  <main>
+    <div class="col">
+      <section>
+        <h2 class="section-title"><span>01</span> Palette</h2>
+        <div class="rule"></div>
+        <div class="palette">
+          <div class="swatch"><div class="chip" style="background:#780000"></div><div class="hex">#780000</div><div class="role">Accent principal</div></div>
+          <div class="swatch"><div class="chip" style="background:#121212"></div><div class="hex">#121212</div><div class="role">Encre / texte</div></div>
+          <div class="swatch"><div class="chip" style="background:#FFFFFF"></div><div class="hex">#FFFFFF</div><div class="role">Blanc / fond</div></div>
+          <div class="swatch"><div class="chip" style="background:#F6F6F6"></div><div class="hex">#F6F6F6</div><div class="role">Surface claire</div></div>
+          <div class="swatch"><div class="chip" style="background:#EFEFEF"></div><div class="hex">#EFEFEF</div><div class="role">Surface secondaire</div></div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="section-title"><span>02</span> Typographie</h2>
+        <div class="rule"></div>
+        <div class="type-grid">
+          <div class="type-card">
+            <div class="type-name">Space Grotesk <small>Titres</small></div>
+            <div class="specimen display">Le Djassa dans ta poche.</div>
+            <div class="type-meta">700 · letter-spacing −0.03em · auto-hébergé .woff2</div>
+          </div>
+          <div class="type-card">
+            <div class="type-name">DM Sans <small>Corps</small></div>
+            <div class="specimen body">Publie, troque, vends en toute confiance.</div>
+            <div class="type-meta">500 / 600 / 700 · line-height 1.4 · graisses 400–700</div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="section-title"><span>03</span> Composants</h2>
+        <div class="rule"></div>
+        <div class="components">
+          <div class="panel">
+            <div class="panel-label">Boutons &amp; carte</div>
+            <div class="btn-row">
+              <div class="btn btn-primary">Publier une annonce</div>
+              <div class="btn btn-secondary">Proposer un troc</div>
+              <div class="btn btn-ghost">Annuler</div>
+            </div>
+            <div class="card-demo">
+              <div class="thumb">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
+              </div>
+              <div><div class="t">Meuleuse Makita</div><div class="p">Abidjan · Bon état · Troc accepté</div></div>
+              <div class="price">45 000 F</div>
+            </div>
+            <div class="pills">
+              <div class="pill ok">Publié</div><div class="pill hot">Vente flash −15 %</div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-label">Iconographie Lucide · 24 px</div>
+            <div class="icons">
+              <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z"/></svg></div>
+              <div class="icon-box accent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h13l-3-3M17 17H4l3 3"/></svg></div>
+              <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h18l-1-5H4zM5 9v11h14V9M9 20v-6h6v6"/></svg></div>
+              <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+              <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.7-7.5 1.1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></div>
+              <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.2A8.5 8.5 0 0 1 4 11.5a8.4 8.4 0 0 1 9-8.4 8.4 8.4 0 0 1 8 8.4z"/></svg></div>
+              <div class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+            </div>
+            <div class="panel-label" style="margin:18px 0 8px">Règles de forme</div>
+            <div style="font-size:12px; line-height:1.5; color:#3B3636">Grille 8 px · rayons 10–24 px · composants <strong>border-none</strong> · cibles tactiles ≥ 44 px.</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section>
+        <h2 class="section-title"><span>04</span> Logo</h2>
+        <div class="rule"></div>
+        <div class="logo-block">
+          <div class="logo-row">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+              <rect x="0" y="0" width="100" height="100" rx="22" fill="#780000"/>
+              <path fill="#ffffff" d="M34 26 H56 Q72 26 72 50 Q72 74 56 74 H34 V57 H52 Q60 57 60 50 Q60 43 52 43 H34 Z"/>
+            </svg>
+            <div style="font:700 30px/1.1 'Space Grotesk',sans-serif; letter-spacing:-.03em">Djassa<br><span style="color:#780000">Online</span></div>
+          </div>
+          <ul class="logo-rules">
+            <li>Espace clair = hauteur du D sur tous les côtés.</li>
+            <li>Taille minimale digitale : 120 px.</li>
+            <li>Ne pas étirer, recolorier ni ajouter d’ombre.</li>
+            <li>Variantes : pleine couleur, monochrome, inversée.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="section-title"><span>05</span> À proscrire</h2>
+        <div class="rule"></div>
+        <div class="ban">
+          <h3>Anciens tokens &amp; couleurs interdites</h3>
+          <div class="forbidden">
+            <div>#E11D48</div><div>#E60023</div><div>Verts citron / olive</div>
+          </div>
+          <p>Pas de dégradés violets/bleus, de glow, de verre ni de fond crème + serif. Le rouge Djassa reste unique : <strong>#780000</strong>.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="section-title"><span>06</span> Motion &amp; accessibilité</h2>
+        <div class="rule"></div>
+        <div class="motion">
+          <div class="motion-grid">
+            <div><div class="metric">300–450 ms</div><div class="metric-label">Entrées · expo.out / power4.out</div></div>
+            <div><div class="metric">0,5×</div><div class="metric-label">Sorties plus courtes que les entrées</div></div>
+            <div><div class="metric">4,5:1</div><div class="metric-label">Contraste minimal WCAG AA</div></div>
+            <div><div class="metric">≥ 16 px</div><div class="metric-label">Icômes Lucide (24 px recommandés)</div></div>
+          </div>
+          <p><strong>GSAP sobre</strong> : un mouvement principal par écran, jamais de dérive après atterrissage. <strong>prefers-reduced-motion</strong> toujours respecté. Polices auto-hébergées, lazy loading sous la ligne de flottaison.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="bar"></div>
+    <div><strong>Djassa Online</strong> · Design system officiel · couleurs, typographies et composants validés</div>
+    <div class="right">#780000 · #121212 · #FFFFFF</div>
+  </footer>
+</div>
+</body>
+</html>
