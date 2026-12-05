@@ -61,4 +61,58 @@ class InternalApiClient
 
         return $data['boutique'] ?? null;
     }
+
+    /** Transaction escrow par identifiant (appel interne signé). */
+    public function getTransaction(string $id): array
+    {
+        $body = '';
+        $signature = hash_hmac('sha256', 'GET'."\n/internal/escrow/transactions/".$id."\n".$body, $this->signingKey);
+        $base = (string) config('services.internal.escrow_url', 'http://escrow-payment-service:8080');
+
+        $response = Http::withHeaders([
+            'Content-Type' => 'application/json', 'X-Djassa-Signature' => $signature,
+        ])->withBody($body, 'application/json')->connectTimeout(3)->timeout(8)
+            ->get(rtrim($base, '/').'/internal/escrow/transactions/'.$id);
+
+        if ($response->failed()) {
+            throw new RuntimeException('Appel interne GET /internal/escrow/transactions/'.$id.' échoué ('.$response->status().').');
+        }
+
+        return $response->json() ?? [];
+    }
+
+    /** Escrow : marque la remise obligatoire avant libération (attribution d'une mission livreur). */
+    public function marquerRemiseRequise(string $transactionId): array
+    {
+        return $this->posterVersEscrow('/internal/escrow/transactions/'.$transactionId.'/remise-requise');
+    }
+
+    /** Escrow : enregistre la preuve de remise (mission livrée). Idempotent côté escrow. */
+    public function confirmerRemise(string $transactionId): array
+    {
+        return $this->posterVersEscrow('/internal/escrow/transactions/'.$transactionId.'/remise-confirmee');
+    }
+
+    /** POST interne signé vers escrow, corps vide (la signature couvre le chemin exact). */
+    private function posterVersEscrow(string $path): array
+    {
+        if (empty($this->signingKey)) {
+            throw new RuntimeException('DJASSA_INTERNAL_SIGNING_KEY manquante.');
+        }
+
+        $body = '';
+        $signature = hash_hmac('sha256', 'POST'."\n".$path."\n".$body, $this->signingKey);
+        $base = (string) config('services.internal.escrow_url', 'http://escrow-payment-service:8080');
+
+        $response = Http::withHeaders([
+            'Content-Type' => 'application/json', 'X-Djassa-Signature' => $signature,
+        ])->withBody($body, 'application/json')->connectTimeout(3)->timeout(8)
+            ->post(rtrim($base, '/').$path);
+
+        if ($response->failed()) {
+            throw new RuntimeException("Appel interne POST $path échoué ({$response->status()}).");
+        }
+
+        return $response->json() ?? [];
+    }
 }

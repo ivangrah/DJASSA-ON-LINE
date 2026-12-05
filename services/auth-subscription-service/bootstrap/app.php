@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'admin' => \App\Http\Middleware\EnsureAdmin::class,
+            'livreur' => \App\Http\Middleware\EnsureLivreurApproved::class,
             'maintenance' => \App\Http\Middleware\MaintenanceMode::class,
         ]);
         // Mode Maintenance global (les admins passent, voir le middleware).

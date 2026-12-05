@@ -16,11 +16,13 @@ class User extends Authenticatable
     public const ROLE_PARTICULIER = 'particulier';
     public const ROLE_VENDEUR_PRO = 'vendeur_pro';
     public const ROLE_ADMIN = 'admin';
+    public const ROLE_LIVREUR = 'livreur';
 
     protected $fillable = [
         'nom', 'email', 'telephone', 'password', 'google_id', 'role', 'statut',
         'plan_abonnement', 'abonnement_actif_jusqu_au', 'verifie', 'kyc_status',
         'ville', 'quartier', 'avatar', 'solde_portefeuille', 'email_verified_at',
+        'statut_livreur',
     ];
 
     protected $hidden = ['password', 'remember_token'];
@@ -36,7 +38,14 @@ class User extends Authenticatable
     public function isAdmin(): bool { return $this->role === self::ROLE_ADMIN; }
     public function isProSeller(): bool { return $this->role === self::ROLE_VENDEUR_PRO; }
     public function isParticulier(): bool { return $this->role === self::ROLE_PARTICULIER; }
+    public function isLivreur(): bool { return $this->role === self::ROLE_LIVREUR; }
     public function hasChosenPlan(): bool { return $this->plan_abonnement !== null; }
+
+    /** Une seule candidature active par utilisateur (pending/approved/suspended). */
+    public function livreurCandidature(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(CandidatureLivreur::class, 'user_id')->latest();
+    }
 
     /** W2 : une date absente n'est PAS un abonnement actif. */
     public function hasActiveProPlan(): bool

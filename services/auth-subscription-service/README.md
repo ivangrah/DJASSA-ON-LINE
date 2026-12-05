@@ -19,6 +19,13 @@ Propriétaire exclusif : **`djassa_auth_db`**. Aucun accès SQL direct à une au
 - `GET  /api/v1/auth/me — profil + rôle + plan + has_active_pro_plan`
 - `GET  /internal/jwt/validate — validation interne pour le gateway (auth_request)`
 
+## Missions livreur (V1.3)
+
+- **3 missions actives maximum par livreur** (`proposee`, `acceptee`, `en_cours`) à l'attribution admin : au-delà, `409`. Une mission `echec` n'est pas comptée (elle attend reprise ou annulation) ; les missions terminales (`livree`, `refusee`, `annulee`) libèrent la place.
+- **Refus d'une mission** : `POST /api/v1/livreur/missions/{id}/refuse` avec `motif` optionnel (≤ 500 caractères) : `proposee → refusee`. La mission refusée reste consultable (historique) et n'a aucune transition sortante : l'admin réattribue via `POST /api/v1/admin/livreur/missions`, qui crée une nouvelle mission `proposee` pour la même transaction (index UNIQUE partiel hors `refusee`/`annulee`).
+- **3 tentatives de livraison maximum** par mission (démarrage = 1ʳᵉ tentative, chaque reprise `echec → en_cours` incrémente). La 4ᵉ reprise est refusée (`409`) et la mission est **annulée** avec le motif « Nombre maximal de tentatives de livraison atteint (3) ».
+- Aucune donnée escrow (PIN, montant, coordonnées) ne transite par la mission.
+
 ## Événements
 
 Publiés :

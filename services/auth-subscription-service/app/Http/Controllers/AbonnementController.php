@@ -29,7 +29,8 @@ class AbonnementController extends Controller
         return response()->json([
             'abonnement' => $abonnement ? AbonnementResource::make($abonnement)->resolve() : null,
             'plan' => $user->plan_abonnement,
-            'needs_plan' => ! $user->hasChosenPlan(),
+            // Livreur exempt du choix de plan (V1.3) — jamais bloqué par l'onboarding vendeur.
+            'needs_plan' => ! $user->isAdmin() && ! $user->isLivreur() && ! $user->hasChosenPlan(),
             'has_active_pro_plan' => $user->hasActiveProPlan(),
         ]);
     }
@@ -81,7 +82,10 @@ class AbonnementController extends Controller
             ->update(['statut' => Abonnement::STATUT_CANCELLED]);
         $user->forceFill([
             'plan_abonnement' => User::PLAN_GRATUIT,
-            'role' => $user->isAdmin() ? User::ROLE_ADMIN : User::ROLE_PARTICULIER,
+            // La résiliation ne dégrade jamais un admin ni un livreur (V1.3).
+            'role' => $user->isAdmin()
+                ? User::ROLE_ADMIN
+                : ($user->isLivreur() ? User::ROLE_LIVREUR : User::ROLE_PARTICULIER),
             'abonnement_actif_jusqu_au' => null,
         ])->save();
 

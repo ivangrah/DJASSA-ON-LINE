@@ -63,11 +63,15 @@ class ConsumeAuthEvents extends Command
             'debut_at' => $debut,
             'fin_at' => $debut->copy()->addMonth(),
         ]);
-        User::whereKey($abonnement->utilisateur_id)->update([
-            'plan_abonnement' => User::PLAN_PRO,
-            'role' => User::ROLE_VENDEUR_PRO,
-            'abonnement_actif_jusqu_au' => $debut->copy()->addMonth(),
-        ]);
+        // V1.3 : un abonnement Pro ne promeut jamais un livreur (ni un admin) vers vendeur_pro.
+        $cible = User::query()->find($abonnement->utilisateur_id);
+        if ($cible !== null && ! in_array($cible->role, [User::ROLE_LIVREUR, User::ROLE_ADMIN], true)) {
+            User::whereKey($abonnement->utilisateur_id)->update([
+                'plan_abonnement' => User::PLAN_PRO,
+                'role' => User::ROLE_VENDEUR_PRO,
+                'abonnement_actif_jusqu_au' => $debut->copy()->addMonth(),
+            ]);
+        }
         Log::info('[Auth] Abonnement Pro activé', ['reference' => $reference]);
     }
 }

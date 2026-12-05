@@ -9,8 +9,11 @@ use App\Http\Requests\RegisterRequest;
 use App\Http\Requests\SelectPlanRequest;
 use App\Http\Resources\AbonnementResource;
 use App\Http\Resources\UserResource;
+use App\Jobs\SendEmailOtp;
 use App\Models\Abonnement;
 use App\Models\User;
+use App\Services\CandidatureLivreurService;
+use App\Services\EmailVerificationService;
 use App\Services\GoogleTokenVerifier;
 use App\Services\InternalApiClient;
 use Illuminate\Http\JsonResponse;
@@ -25,6 +28,8 @@ class AuthController extends Controller
         private readonly GoogleTokenVerifier $google,
         private readonly InternalApiClient $internal,
         private readonly \App\Services\AuditService $audit,
+        private readonly CandidatureLivreurService $candidatures,
+        private readonly EmailVerificationService $emailVerification,
     ) {
     }
 
@@ -60,15 +65,38 @@ class AuthController extends Controller
 
     public function register(RegisterRequest $request): JsonResponse
     {
-        $user = User::create([
-            'nom' => $request->validated('nom'),
-            'email' => $request->validated('email'),
-            'telephone' => $request->validated('telephone'),
-            'password' => $request->validated('password'),
-            'ville' => $request->validated('ville', 'Abidjan'),
-            'role' => User::ROLE_PARTICULIER,
-            'plan_abonnement' => null, // onboarding obligatoire
-        ]);
+        $data = $request->validated();
+        $wantsLivreur = (bool) ($data['souhaite_livreur'] ?? false);
+
+        // Inscription « Je souhaite devenir livreur » : compte particulier,
+        // candidature pending et OTP envoyé après commit, dans une seule transaction.
+        $user = DB::transaction(function () use ($data, $wantsLivreur): User {
+            $user = User::create([
+                'nom' => $data['nom'],
+                'email' => $data['email'],
+                'telephone' => $data['telephone'],
+                'password' => $data['password'],
+                'ville' => $data['ville'] ?? 'Abidjan',
+                'role' => User::ROLE_PARTICULIER,
+                'plan_abonnement' => null, // onboarding obligatoire
+            ]);
+
+            if ($wantsLivreur) {
+                $this->candidatures->create($user->id, [
+                    'ville' => $data['ville'] ?? 'Abidjan',
+                    'zone' => $data['zone'],
+                    'photo' => $data['photo'] ?? null,
+                ]);
+                $otp = $this->emailVerification->issue($user->id);
+                SendEmailOtp::dispatch($user->email, $otp)->afterCommit();
+            }
+
+            return $user;
+        });
+
+        // La candidature et le statut métier sont écrits dans la transaction :
+        // rafraîchir le modèle pour que UserResource reflète l'état réel en base.
+        $user->refresh();
 
         return $this->respond($user, $user->createToken('djassa-web')->plainTextToken);
     }
@@ -121,6 +149,11 @@ class AuthController extends Controller
 
         if ($user->isAdmin()) {
             return response()->json(['message' => 'Le compte administrateur n’est pas soumis au choix d’une offre.'], 422);
+        }
+        if ($user->isLivreur()) {
+            // Exemption livreur (V1.3) : bloquer avant tout forceFill, sinon le rôle
+            // « livreur » serait réinitialisé vers « particulier ».
+            return response()->json(['message' => 'Le compte livreur n’est pas soumis au choix d’une offre.'], 422);
         }
         if ($user->hasChosenPlan()) {
             return response()->json(['message' => 'Votre offre est déjà choisie.'], 422);

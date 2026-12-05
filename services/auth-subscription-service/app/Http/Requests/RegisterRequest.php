@@ -12,6 +12,9 @@ class RegisterRequest extends FormRequest
             'telephone' => ['required','string','regex:/^\+?[0-9 ().-]{8,20}$/'],
             'password' => ['required','string','min:8','confirmed'],
             'ville' => ['sometimes','string','max:100'],
+            'souhaite_livreur' => ['sometimes','boolean'],
+            'zone' => ['required_if:souhaite_livreur,true','nullable','string','max:150'],
+            'photo' => ['sometimes','nullable','string','max:255'],
         ];
     }
 }
