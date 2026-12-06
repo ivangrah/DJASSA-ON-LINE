@@ -33,6 +33,8 @@ const AdminBoutiques = lazy(() => import('./pages/admin/AdminBoutiques'));
 const AdminUtilisateurs = lazy(() => import('./pages/admin/AdminUtilisateurs'));
 const AdminSecurite = lazy(() => import('./pages/admin/AdminSecurite'));
 const AdminPublicites = lazy(() => import('./pages/admin/AdminPublicites'));
+const AdminCandidatures = lazy(() => import('./pages/admin/AdminCandidatures'));
+const AdminMissionsLivreur = lazy(() => import('./pages/admin/AdminMissionsLivreur'));
 const Maintenance = lazy(() => import('./pages/Maintenance'));
 
 /** Redirection de compatibilité pour les anciens liens /moi et /pro/dashboard. */
@@ -98,6 +100,8 @@ export default function App() {
         <Route path="utilisateurs" element={<AdminUtilisateurs />} />
         <Route path="securite" element={<AdminSecurite />} />
         <Route path="publicites" element={<AdminPublicites />} />
+        <Route path="candidatures" element={<AdminCandidatures />} />
+        <Route path="missions-livreur" element={<AdminMissionsLivreur />} />
       </Route>
 
       {/* --- Page Maintenance (hors shell) --- */}

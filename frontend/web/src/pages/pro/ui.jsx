@@ -60,10 +60,10 @@ export function StatCard({ icon: Icon, label, value, hint, tone = 'light' }) {
         <Icon size={17} />
       </div>
       <p className={`relative mt-3 font-display text-2xl font-extrabold leading-none tracking-tight tabular-nums lg:text-3xl ${dark ? 'text-white' : 'text-neutral-950'}`}>{renderValue()}</p>
-      <p className={`relative mt-1 font-sans text-xs font-semibold uppercase tracking-[0.1em] ${dark ? 'text-white/45' : 'text-[#bcb8b1]'}`}>
+      <p className={`relative mt-1 font-sans text-xs font-semibold uppercase tracking-[0.1em] ${dark ? 'text-white/70' : 'text-[#595959]'}`}>
         {label}
       </p>
-      {hint && <p className={`relative mt-1.5 font-sans text-xs ${dark ? 'text-white/40' : 'text-neutral-500'}`}>{hint}</p>}
+      {hint && <p className={`relative mt-1.5 font-sans text-xs ${dark ? 'text-white/65' : 'text-neutral-500'}`}>{hint}</p>}
     </div>
   );
 }

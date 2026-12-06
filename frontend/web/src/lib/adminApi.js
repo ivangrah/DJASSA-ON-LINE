@@ -29,4 +29,22 @@ export const adminApi = {
   updatePublicite: (id, payload) => api.put(`/admin/publicites/${id}`, payload),
   deletePublicite: (id) => api.delete(`/admin/publicites/${id}`),
   togglePublicite: (id) => api.post(`/admin/publicites/${id}/toggle`),
+  // Candidatures livreur (KYC) — auth admin vérifié par la gateway + service.
+  // Les champs *_path ne sont jamais exposés ; les documents passent uniquement
+  // par le stream privé document() ci-dessous (chaque consultation est auditée).
+  livreurCandidatures: (params) => api.get('/admin/livreur/candidatures', { params }),
+  livreurCandidature: (id) => api.get(`/admin/livreur/candidatures/${id}`),
+  livreurCandidatureHistorique: (id) => api.get(`/admin/livreur/candidatures/${id}/historique`),
+  approveLivreurCandidature: (id, payload = {}) => api.post(`/admin/livreur/candidatures/${id}/approve`, payload),
+  rejectLivreurCandidature: (id, payload) => api.post(`/admin/livreur/candidatures/${id}/reject`, payload),
+  livreurCandidatureDocument: (id, type) =>
+    api.get(`/admin/livreur/candidatures/${id}/documents/${type}`, { responseType: 'blob' }),
+  // Missions livreur — supervision admin (attribution automatique par le système).
+  // Contrat gelé Lot 2 : GET paginé ?statut=, enveloppe {data, meta} des listes admin voisines.
+  livreurMissions: (params) => api.get('/admin/livreur/missions', { params }),
+  // Override exceptionnel journalisé (mission proposee uniquement, 409 sinon).
+  assignerMission: (id, livreurId) => api.post(`/admin/livreur/missions/${id}/assigner`, { livreur_id: livreurId }),
+  // Candidats classés résidence > zone > aucune (panneau override).
+  livreurMissionCandidats: (params) => api.get('/admin/livreur/missions/candidats', { params }),
+  createLivreurMission: (payload) => api.post('/admin/livreur/missions', payload),
 };

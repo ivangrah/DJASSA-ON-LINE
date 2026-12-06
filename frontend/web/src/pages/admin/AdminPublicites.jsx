@@ -5,7 +5,7 @@ import {
   Plus, RefreshCw, Trash2, XCircle,
 } from 'lucide-react';
 import { adminApi } from '../../lib/adminApi';
-import { publicitesFromResponse } from '../../lib/publicites';
+import { publicitesFromResponse } from '../../lib/affichage';
 import { useToast } from '../../context/ToastContext';
 import { usePageReveal } from '../../hooks/usePageReveal';
 import { ConfirmModal, EmptyState, Modal } from '../../components/ui';

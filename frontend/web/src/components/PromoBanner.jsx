@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Megaphone } from 'lucide-react';
 import { api } from '../lib/api';
-import { isExternalUrl, publicitesFromResponse, sortPublicites } from '../lib/publicites';
+import { isExternalUrl, publicitesFromResponse, sortPublicites } from '../lib/affichage';
 
 /**
  * Bandeau promo administrable (type=promo), affiché au-dessus des offres.

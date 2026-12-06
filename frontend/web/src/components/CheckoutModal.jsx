@@ -113,7 +113,7 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
             <h4 className="mt-3 font-spacegrotesk text-base font-extrabold text-djassa-black">Session GeniusPay créée</h4>
             <p className="mt-1 text-xs text-djassa-black/70">Référence : <span className="font-mono font-semibold text-djassa-black">{session.geniuspay_ref}</span> · {formatFCFA(session.total)}</p>
 
-            {session.mock ? (
+            {session.mock && import.meta.env.DEV ? (
               <div className="mt-4 w-full rounded-[5px] bg-amber-50 p-3 text-left text-xs text-amber-900">
                 <p className="font-spacegrotesk font-bold">Mode démonstration (sans clés GeniusPay)</p>
                 <p className="mt-1">Sur un vrai appareil, vous seriez redirigé vers le widget Mobile Money. Ici, simulez la confirmation de paiement :</p>
@@ -125,7 +125,7 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
             )}
           </div>
 
-          {session.mock && (
+          {session.mock && import.meta.env.DEV && (
             <button className="btn-red mt-4 w-full" onClick={simulateWebhook} disabled={busy}>
               {busy ? <Spinner size={18} /> : <ShieldCheck size={18} />}
               Simuler le paiement réussi (dev)
@@ -141,9 +141,11 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
           </span>
           <h4 className="mt-4 font-spacegrotesk text-lg font-extrabold text-djassa-black">Fonds bloqués en séquestre</h4>
           <p className="mt-1 max-w-xs text-sm text-djassa-black/70">Votre code PIN à 4 chiffres vous a été envoyé par e-mail. Au moment de la remise physique, communiquez-le au vendeur — c'est lui qui le saisit pour libérer les fonds.</p>
-          <a href="http://127.0.0.1:8025" target="_blank" rel="noreferrer" className="btn-outline btn-sm mt-4">
-            Voir l'e-mail dans Mailpit (dev) <ExternalLink size={16} />
-          </a>
+          {import.meta.env.DEV && (
+            <a href="http://127.0.0.1:8025" target="_blank" rel="noreferrer" className="btn-outline btn-sm mt-4">
+              Voir l'e-mail dans Mailpit (dev) <ExternalLink size={16} />
+            </a>
+          )}
           <button className="btn-black mt-2 w-full" onClick={reset}>C'est compris <ArrowRight size={16} /></button>
         </div>
       )}

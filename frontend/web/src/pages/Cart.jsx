@@ -51,7 +51,7 @@ export default function Cart() {
           type: 'achat', article_id: item.id,
         });
 
-        if (session.mock) {
+        if (session.mock && import.meta.env.DEV) {
           await api.post('/webhooks/geniuspay', { reference: session.geniuspay_ref, status: 'success' });
           const { data: txData } = await api.get(`/transactions/${session.transaction_id}`);
           const status = txData?.data?.escrow_status ?? txData?.escrow_status;

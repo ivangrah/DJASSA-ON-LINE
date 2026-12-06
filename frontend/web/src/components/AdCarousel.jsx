@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ChevronLeft, ChevronRight, Megaphone, Pause, Play, Tag } from 'lucide-react';
 import { api } from '../lib/api';
-import { isExternalUrl, publicitesFromResponse, sortPublicites } from '../lib/publicites';
+import { isExternalUrl, publicitesFromResponse, sortPublicites } from '../lib/affichage';
 import { CONDITION_LABELS, formatFCFA } from '../lib/format';
 
 // Publicités de secours quand le catalogue n'a pas encore chargé assez d'annonces

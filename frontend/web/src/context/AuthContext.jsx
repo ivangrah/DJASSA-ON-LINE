@@ -52,16 +52,50 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('djassa_token');
   }, []);
 
+  // Réponse MFA (mfa_required / mfa_enrollment_required) : aucun jeton émis —
+  // ne JAMAIS persister de session dans ce cas (challenge en mémoire côté page login).
+  const isMfaGate = (data) => Boolean(data?.mfa_required || data?.mfa_enrollment_required);
+
   const login = useCallback(async (email, password) => {
     setLoading(true);
     try {
       const { data } = await api.post('/auth/login', { email, password });
+      if (isMfaGate(data)) return data;
       persist(data.user, data.token);
       return data.user;
     } finally {
       setLoading(false);
     }
   }, [persist]);
+
+  /** Achève une session déjà validée (ex. après acquittement des codes de récupération MFA). */
+  const completeSession = useCallback((nextUser, nextToken) => {
+    persist(nextUser, nextToken);
+  }, [persist]);
+
+  /** Vérification du facteur MFA : émet la session normale {token, user}. */
+  const mfaVerify = useCallback(async (payload) => {
+    setLoading(true);
+    try {
+      const { data } = await api.post('/auth/mfa/verify', payload);
+      persist(data.user, data.token);
+      return data.user;
+    } finally {
+      setLoading(false);
+    }
+  }, [persist]);
+
+  /** Confirmation d'enrôlement : retourne {token, user, recovery_codes} SANS persister —
+   *  la page login ne persiste qu'après l'écran d'acquittement des codes de récupération. */
+  const mfaEnrollConfirm = useCallback(async (payload) => {
+    setLoading(true);
+    try {
+      const { data } = await api.post('/auth/mfa/enroll/confirm', payload);
+      return data;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   const register = useCallback(async (payload) => {
     setLoading(true);
@@ -78,6 +112,7 @@ export function AuthProvider({ children }) {
     setLoading(true);
     try {
       const { data } = await api.post('/auth/google', { id_token: idToken });
+      if (isMfaGate(data)) return data;
       persist(data.user, data.token);
       return data;
     } finally {
@@ -168,13 +203,16 @@ export function AuthProvider({ children }) {
       dashboardPath,
       boutique: user?.boutique ?? null,
       login,
+      completeSession,
+      mfaVerify,
+      mfaEnrollConfirm,
       register,
       loginWithGoogle,
       selectPlan,
       logout,
       refreshMe,
     };
-  }, [user, token, loading, authResolved, login, register, loginWithGoogle, selectPlan, logout, refreshMe]);
+  }, [user, token, loading, authResolved, login, completeSession, mfaVerify, mfaEnrollConfirm, register, loginWithGoogle, selectPlan, logout, refreshMe]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

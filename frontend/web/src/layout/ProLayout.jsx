@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Activity, ArrowLeftRight, BadgeCheck, Bell, BellRing, LayoutDashboard,
-  LogOut, Megaphone, Menu, ReceiptText, Server, Settings, Settings2, ShieldCheck, ShoppingBag, Sparkles, Store, Users, X,
+  Activity, ArrowLeftRight, BadgeCheck, Bell, BellRing, IdCard, LayoutDashboard,
+  LogOut, Megaphone, Menu, ReceiptText, Server, Settings, Settings2, ShieldCheck, ShoppingBag, Sparkles, Store, Truck, Users, X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Avatar } from '../components/ui';
@@ -26,6 +26,8 @@ const ADMIN_NAV = [
   { to: '/admin?tab=offres', tab: 'offres', label: 'Offres & Plans', short: 'Offres', icon: ReceiptText },
   { to: '/admin?tab=notifications', tab: 'notifications', label: 'Notifications & Email', short: 'Notif', icon: BellRing },
   { to: '/admin/publicites', label: 'Publicités & Promos', short: 'Pubs', icon: Megaphone },
+  { to: '/admin/candidatures', label: 'Candidatures livreur', short: 'Candidats', icon: IdCard, desktopOnly: true },
+  { to: '/admin/missions-livreur', label: 'Missions livreur', short: 'Missions', icon: Truck, desktopOnly: true },
   { to: '/admin?tab=system', tab: 'system', label: 'Maintenance & Profil', short: 'Système', icon: Settings },
 ];
 

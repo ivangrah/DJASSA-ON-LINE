@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Component, lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useSearchParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { gsap } from 'gsap';
@@ -13,12 +13,30 @@ import ProductCardWide from '../components/ProductCardWide';
 import ProductGallery from '../components/ProductGallery';
 import MobileMenu from '../components/MobileMenu';
 const DjassaLogo3D = lazy(() => import('../components/DjassaLogo3D'));
+const AdCarousel = lazy(() => import('../components/AdCarousel'));
+const PromoBanner = lazy(() => import('../components/PromoBanner'));
 const MemoProductCardWide = memo(ProductCardWide);
 import { CONDITION_LABELS, formatFCFA } from '../lib/format';
 import { ProductCardSkeleton, EmptyState, Spinner } from '../components/ui';
-import AdCarousel from '../components/AdCarousel';
-import PromoBanner from '../components/PromoBanner';
 import { useFlyToCart } from '../hooks/useFlyToCart';
+
+/**
+ * Frontière locale pour les sections non essentielles chargées en lazy :
+ * l'échec de chargement d'un module (réseau navigateur, extension) masque
+ * la section au lieu de tuer tout l'accueil via la frontière globale.
+ */
+class SectionBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError() { return { error: true }; }
+
+  render() {
+    return this.state.error ? (this.props.fallback ?? null) : this.props.children;
+  }
+}
 
 export default function Feed() {
   const heroRef = useRef(null);
@@ -105,6 +123,7 @@ export default function Feed() {
     isLoading,
     isFetching,
     isError,
+    refetch,
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
@@ -398,13 +417,15 @@ export default function Feed() {
           {/* Nav intégrée — logo gauche · liens centre · Se connecter droite */}
           <div data-hero-nav className="relative flex items-center justify-between gap-4 py-3 md:py-4">
             <Link to="/" className="flex items-center gap-2.5" aria-label="Djassa Online — accueil">
-              <Suspense fallback={<img src="/images/logo-mark.svg" alt="" className="h-12 w-12 animate-pulse" />}>
-                <DjassaLogo3D
-                  svgUrl="/images/logo-mark.svg"
-                  tiltDeg={-16}
-                  className="h-12 w-12 shrink-0 md:h-14 md:w-14"
-                />
-              </Suspense>
+              <SectionBoundary fallback={<img src="/images/logo-mark.svg" alt="" className="h-12 w-12" />}>
+                <Suspense fallback={<img src="/images/logo-mark.svg" alt="" className="h-12 w-12 animate-pulse" />}>
+                  <DjassaLogo3D
+                    svgUrl="/images/logo-mark.svg"
+                    tiltDeg={-16}
+                    className="h-12 w-12 shrink-0 md:h-14 md:w-14"
+                  />
+                </Suspense>
+              </SectionBoundary>
               <span className="font-spacegrotesk text-[15px] font-extrabold uppercase leading-none tracking-tight text-white sm:text-[17px]">
                 Djassa<span className="text-djassa-gray">&nbsp;Online</span>
               </span>
@@ -515,10 +536,18 @@ export default function Feed() {
       </section>
 
       {/* ===== Section PUBLICITAIRE plein écran (après le hero) ===== */}
-      <AdCarousel products={articles} onBrowse={scrollToFeed} />
+      <SectionBoundary>
+        <Suspense fallback={<div className="skeleton min-h-[340px] w-full" aria-hidden="true" />}>
+          <AdCarousel products={articles} onBrowse={scrollToFeed} />
+        </Suspense>
+      </SectionBoundary>
 
       {/* Bandeau promo administrable (type=promo) — masqué si aucune promo active */}
-      <PromoBanner />
+      <SectionBoundary>
+        <Suspense fallback={null}>
+          <PromoBanner />
+        </Suspense>
+      </SectionBoundary>
 
       {/* ===== Section OFFRES — split 50/50 : promo (gauche) + vitrine (droite) ===== */}
       <section ref={promoRef} className="bg-djassa-cream py-8 sm:py-12" aria-label="Offres spéciales Djassa">
@@ -793,7 +822,7 @@ export default function Feed() {
               {Array.from({ length: 8 }).map((_, i) => <ProductCardSkeleton key={i} />)}
             </div>
           ) : isError ? (
-            <EmptyState title="Impossible de charger les annonces" hint="Vérifiez que l'API Djassa est démarrée (:8899)." />
+            <EmptyState title="Impossible de charger les annonces" hint="Vérifiez que l'API Djassa (gateway :8080) est démarrée." action={<button type="button" className="btn-red btn-sm" onClick={() => refetch()}>Réessayer</button>} />
           ) : articles.length === 0 ? (
             <EmptyState
               art="search"

@@ -3,7 +3,7 @@ import { usePageReveal } from '../../hooks/usePageReveal';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeftRight, ArrowRight, ArrowUpRight, BadgeCheck, Check, Clock3, Download,
+  AlertTriangle, ArrowLeftRight, ArrowRight, ArrowUpRight, BadgeCheck, Check, Clock3, Download,
   Eye, Heart, Inbox, LayoutList, LockKeyhole, Package, PlusCircle,
   ShoppingBag, Store, Trash2, X,
 } from 'lucide-react';
@@ -87,31 +87,31 @@ export default function DashboardParticulier() {
   const [articleFilter, setArticleFilter] = useState('tous');
   const [sens, setSens] = useState('recues');
 
-  const { data: productsData, isLoading: loadingProducts } = useQuery({
+  const { data: productsData, isLoading: loadingProducts, isError: isErrorProducts, refetch: refetchProducts } = useQuery({
     queryKey: ['my-products'],
     queryFn: async () => (await api.get('/products/mine')).data,
     staleTime: 30_000,
   });
 
-  const { data: receivedData } = useQuery({
+  const { data: receivedData, isError: isErrorReceived, refetch: refetchReceived } = useQuery({
     queryKey: ['barter-offers', 'recues'],
     queryFn: async () => (await api.get('/barter-offers', { params: { sens: 'recues' } })).data,
     staleTime: 30_000,
   });
 
-  const { data: sentData } = useQuery({
+  const { data: sentData, isError: isErrorSent, refetch: refetchSent } = useQuery({
     queryKey: ['barter-offers', 'envoyees'],
     queryFn: async () => (await api.get('/barter-offers', { params: { sens: 'envoyees' } })).data,
     staleTime: 30_000,
   });
 
-  const { data: txData, isLoading: loadingTx } = useQuery({
+  const { data: txData, isLoading: loadingTx, isError: isErrorTx, refetch: refetchTx } = useQuery({
     queryKey: ['transactions'],
     queryFn: async () => (await api.get('/transactions')).data,
     staleTime: 30_000,
   });
 
-  const { data: wishesData, isLoading: loadingWishes } = useQuery({
+  const { data: wishesData, isLoading: loadingWishes, isError: isErrorWishes, refetch: refetchWishes } = useQuery({
     queryKey: ['souhaits', 'mine'],
     queryFn: async () => (await api.get('/souhaits/mine')).data,
     staleTime: 30_000,
@@ -122,6 +122,11 @@ export default function DashboardParticulier() {
   const sent = sentData?.data ?? [];
   const transactions = txData?.data ?? [];
   const wishes = wishesData?.data ?? [];
+
+  const hasLoadError = isErrorProducts || isErrorReceived || isErrorSent || isErrorTx || isErrorWishes;
+  const retryLoad = () => {
+    refetchProducts(); refetchReceived(); refetchSent(); refetchTx(); refetchWishes();
+  };
 
   const trocProducts = useMemo(
     () => (articleFilter === 'troc' ? products.filter((p) => p.est_trocable || ['troc', 'mixte'].includes(p.mode_transaction)) : products),
@@ -157,6 +162,13 @@ export default function DashboardParticulier() {
 
   return (
     <div ref={scope} data-reveal className="space-y-5">
+      {hasLoadError && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card px-4 py-3">
+          <span className="flex h-8 w-8 items-center justify-center rounded-[5px] bg-djassa-red/10 text-djassa-red"><AlertTriangle size={16} /></span>
+          <p className="min-w-0 flex-1 text-sm text-djassa-black">Certaines données n’ont pas pu être chargées (connexion au serveur impossible). Les compteurs ci-dessous peuvent être incomplets.</p>
+          <button type="button" className="btn-red btn-sm" onClick={retryLoad}>Réessayer</button>
+        </div>
+      )}
       {/* En-tête */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>

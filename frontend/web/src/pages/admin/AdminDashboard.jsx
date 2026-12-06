@@ -548,7 +548,7 @@ export default function AdminDashboard() {
           <Panel title="Créer une boutique" subtitle="CRUD admin catalogue">
             <form onSubmit={createBoutique} className="grid gap-3 sm:grid-cols-2">
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5">ID utilisateur vendeur (UUID)
-                <input required value={newBoutique.utilisateur_id} onChange={(e) => setNewBoutique({ ...newBoutique, utilisateur_id: e.target.value })} className="mt-1.5 w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] px-4 py-2.5 text-sm font-sans placeholder:font-mono placeholder:text-xs placeholder:text-[#bcb8b1]" placeholder="uuid vendeur_pro" />
+                <input required value={newBoutique.utilisateur_id} onChange={(e) => setNewBoutique({ ...newBoutique, utilisateur_id: e.target.value })} className="mt-1.5 w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] px-4 py-2.5 text-sm font-sans placeholder:font-mono placeholder:text-xs placeholder:text-[#595959]" placeholder="uuid vendeur_pro" />
               </label>
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5">Nom boutique
                 <input required value={newBoutique.nom_boutique} onChange={(e) => setNewBoutique({ ...newBoutique, nom_boutique: e.target.value })} className="mt-1.5 w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] px-4 py-2.5 text-sm font-sans" />

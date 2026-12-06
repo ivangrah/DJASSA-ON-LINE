@@ -49,7 +49,7 @@ export default function Souhaits() {
   const [form, setForm] = useState({ titre: '', description: '', budget_max: '', categorie: 'High-Tech', accepte_troc: true });
   const [respondArticleId, setRespondArticleId] = useState('');
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['souhaits', tab, q],
     queryFn: async () => {
       const endpoint = tab === 'miens' ? '/souhaits/mine' : '/souhaits';
@@ -66,7 +66,7 @@ export default function Souhaits() {
     overscan: 5,
   });
 
-  const { data: mine } = useQuery({
+  const { data: mine, isError: isErrorMine, refetch: refetchMine } = useQuery({
     queryKey: ['products', 'mine'],
     queryFn: async () => (await api.get('/products/mine')).data,
     enabled: Boolean(respondFor && isAuthenticated),
@@ -148,6 +148,12 @@ export default function Souhaits() {
       <div className="mt-4 space-y-2.5">
         {isLoading ? (
           Array.from({ length: 4 }).map((_, i) => <div key={i} className="skeleton h-24 w-full" />)
+        ) : isError ? (
+          <EmptyState
+            title="Impossible de charger les souhaits"
+            hint="Le serveur est injoignable ou la requête a échoué. Réessayez dans un instant."
+            action={<button type="button" className="btn-red btn-sm" onClick={() => refetch()}>Réessayer</button>}
+          />
         ) : souhaits.length === 0 ? (
           <EmptyState
             art="wishlist"
@@ -208,7 +214,11 @@ export default function Souhaits() {
         footer={<button className="btn-red w-full" disabled={!respondArticleId || respond.isPending} onClick={() => respond.mutate()}>{respond.isPending ? <Spinner size={18} /> : null} Envoyer ma proposition</button>}>
         <p className="text-xs text-djassa-black/70">Choisissez un de vos articles publiés à proposer pour « <span className="font-semibold text-djassa-black">{respondFor?.titre}</span> » :</p>
         <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">
-          {myArticles.length === 0 && <p className="rounded-[5px] bg-djassa-cloud border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] p-3 text-center text-xs text-djassa-black/70">Aucune annonce publiée — <Link to="/publier" className="font-bold text-djassa-red underline">publiez un article</Link> d'abord.</p>}
+          {isErrorMine ? (
+            <p role="alert" className="rounded-[5px] bg-djassa-cloud border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] p-3 text-center text-xs text-djassa-black/70">
+              Impossible de charger vos annonces. <button type="button" className="font-bold text-djassa-red underline" onClick={() => refetchMine()}>Réessayer</button>
+            </p>
+          ) : myArticles.length === 0 && <p className="rounded-[5px] bg-djassa-cloud border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] p-3 text-center text-xs text-djassa-black/70">Aucune annonce publiée — <Link to="/publier" className="font-bold text-djassa-red underline">publiez un article</Link> d'abord.</p>}
           {myArticles.map((a) => (
             <label key={a.id} className={`flex cursor-pointer items-center gap-3 rounded-[5px]  p-2 transition ${respondArticleId === a.id ? ' bg-djassa-red/5 shadow-card' : ''}`}>
               <input type="radio" name="respond-article" className="accent-[#780000]" checked={respondArticleId === a.id} onChange={() => setRespondArticleId(a.id)} />

@@ -125,33 +125,76 @@ function compressImage(file) {
   });
 }
 
+/** Identifiant article homogène : `article_id` plat (API) ou `article.id` (ancien format). */
+function conversationArticleId(conv) {
+  return conv?.article_id ?? conv?.article?.id ?? null;
+}
+
+/**
+ * Normalise une conversation renvoyée par l'API : garantit `with`
+ * (repli sur l'autre participant quand le profil est null) et un accès
+ * homogène à l'article (`article_id` plat + `article.id`).
+ */
+function normalizeConversation(conv, currentUserId) {
+  if (!conv || typeof conv !== 'object') return conv;
+  const articleIdValue = conversationArticleId(conv);
+  const otherId = currentUserId
+    ? (conv.participant_1 === currentUserId ? conv.participant_2 : conv.participant_1)
+    : null;
+  const partner = conv.with?.id
+    ? conv.with
+    : otherId
+      ? { ...(conv.with ?? {}), id: otherId }
+      : (conv.with ?? null);
+  return {
+    ...conv,
+    article_id: articleIdValue,
+    with: partner,
+  };
+}
+
 export default function Messages() {
+  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const partnerId = searchParams.get('to');
   const articleId = searchParams.get('article');
   const [summaryOpen, setSummaryOpen] = useState(false);
 
-  const { data } = useQuery({
+  const { data, isError: conversationsError, refetch: refetchConversations } = useQuery({
     queryKey: ['messages', 'conversations'],
     queryFn: async () => (await api.get('/messages/conversations')).data,
     refetchInterval: 8000,
   });
-  const conversations = data?.conversations ?? [];
+  const conversations = useMemo(() => {
+    const raw = data?.data ?? data?.conversations ?? [];
+    if (!Array.isArray(raw)) return [];
+    return raw.map((c) => normalizeConversation(c, user?.id));
+  }, [data, user?.id]);
+
+  // Rangée auxiliaire de l'état vide central : échec silencieux (jamais d'erreur de page).
+  const { data: recentData, isLoading: recentLoading, isError: recentError } = useQuery({
+    queryKey: ['products', 'recent', 'messages-empty'],
+    queryFn: async () => (await api.get('/products', { params: { per_page: 3 } })).data,
+    enabled: !partnerId,
+    retry: false,
+    staleTime: 60_000,
+  });
+  const recentArticles = (Array.isArray(recentData?.data) ? recentData.data : []).slice(0, 3);
 
   const open = (to, article) => { setSearchParams({ to, article: article ?? '' }); setSummaryOpen(false); };
   const back = () => { setSearchParams({}); setSummaryOpen(false); };
 
   const active = conversations.find((c) => (
-    c.with?.id === partnerId && (c.article?.id ?? '') === (articleId ?? '')
+    c.with?.id === partnerId && (conversationArticleId(c) ?? '') === (articleId ?? '')
   ));
   const status = active ? conversationStatus(active) : 'En cours';
 
   return (
     <div className="mx-auto max-w-[1500px] md:my-4 md:h-[calc(100vh-7.5rem)] md:px-4" style={{ fontFamily: FONT_BODY }}>
-      <div className="grid h-full overflow-hidden bg-white shadow-card md:rounded-[5px] md:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_296px]">
+      <div className={`grid h-full overflow-hidden bg-white shadow-card md:rounded-[5px] md:grid-cols-[300px_minmax(0,1fr)]${active ? ' xl:grid-cols-[300px_minmax(0,1fr)_296px]' : ''}`}>
         {/* Colonne gauche — liste des discussions */}
         <div className={`${partnerId ? 'hidden md:flex' : 'flex'} h-full min-h-0 min-w-0`}>
-          <Inbox conversations={conversations} isLoading={!data} partnerId={partnerId} articleId={articleId} onSelect={open} />
+          <Inbox conversations={conversations} isLoading={!data && !conversationsError} isError={conversationsError} onRetry={() => refetchConversations()} partnerId={partnerId} articleId={articleId} onSelect={open} />
         </div>
 
         {/* Zone centrale — fil de discussion */}
@@ -166,21 +209,60 @@ export default function Messages() {
               onToggleSummary={() => setSummaryOpen(true)}
             />
           ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
-              <span className="flex h-16 w-16 items-center justify-center rounded-[5px] bg-[#780000] text-white shadow-pop">
-                <MessageCircle size={30} strokeWidth={1.7} />
-              </span>
-              <div>
-                <h2 className="text-[17px] font-extrabold tracking-tight text-[#121212]" style={{ fontFamily: FONT_TITLE }}>
-                  Vos négociations Djassa
-                </h2>
-                <p className="mx-auto mt-1 max-w-xs text-[12px] leading-relaxed text-[#121212]/55">
-                  Sélectionnez une conversation pour reprendre l’échange, ou ouvrez une fiche article pour proposer un troc.
-                </p>
+            <div className="flex h-full min-h-0 w-full justify-center overflow-y-auto px-4 py-8 sm:px-6">
+              <div className="m-auto flex w-full max-w-[560px] flex-col items-center gap-4 text-center">
+                <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#EFEFEF] text-[#780000] shadow-card">
+                  <MessageCircle size={30} strokeWidth={1.7} />
+                </span>
+                <div>
+                  <h2 className="text-[17px] font-extrabold tracking-tight text-[#121212]" style={{ fontFamily: FONT_TITLE }}>
+                    Vos négociations Djassa
+                  </h2>
+                  <p className="mx-auto mt-1 max-w-xs text-[12px] leading-relaxed text-[#121212]/55">
+                    Sélectionnez une conversation pour reprendre l’échange, ou ouvrez une fiche article pour proposer un troc.
+                  </p>
+                </div>
+                <Link to="/" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] bg-[#780000] px-4 py-2 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-[#121212]">
+                  Explorer le marché <ExternalLink size={16} />
+                </Link>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Link to="/publier" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] bg-white px-4 py-2 text-xs font-extrabold text-[#121212] shadow-card transition hover:bg-[#EFEFEF] motion-safe:active:scale-95">
+                    <Plus size={16} aria-hidden="true" /> Publier une annonce
+                  </Link>
+                  <Link to="/souhaits" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] bg-white px-4 py-2 text-xs font-extrabold text-[#121212] shadow-card transition hover:bg-[#EFEFEF] motion-safe:active:scale-95">
+                    <Tag size={16} aria-hidden="true" /> Mes souhaits
+                  </Link>
+                </div>
+                {recentLoading ? (
+                  <div className="grid w-full grid-cols-3 gap-2" aria-busy="true">
+                    <span className="sr-only">Chargement des articles récents…</span>
+                    {[0, 1, 2].map((i) => <div key={i} className="skeleton h-24 w-full" aria-hidden="true" />)}
+                  </div>
+                ) : !recentError && recentArticles.length > 0 && (
+                  <div className="w-full text-left">
+                    <h3 className="text-xs font-extrabold text-[#121212]" style={{ fontFamily: FONT_TITLE }}>Articles récents</h3>
+                    <ul className="mt-2 grid grid-cols-3 gap-2">
+                      {recentArticles.map((a) => {
+                        const img = a.image_principale || a.images?.[0]?.url || (typeof a.images?.[0] === 'string' ? a.images[0] : null);
+                        return (
+                          <li key={a.id} className="min-w-0">
+                            <Link
+                              to={`/article/${a.id}`}
+                              title={a.titre ?? undefined}
+                              aria-label={`${a.titre ?? 'Article'} — ${formatFCFA(a.prix_actuel ?? a.prix)}`}
+                              className="block min-h-[44px] rounded-[5px] bg-white p-2 shadow-card transition hover:bg-[#EFEFEF] motion-safe:hover:-translate-y-0.5 motion-safe:hover:shadow-pop"
+                            >
+                              <ArticleThumb article={{ ...a, image_principale: img }} className="h-16 w-full" />
+                              <span className="mt-1.5 block truncate text-xs font-semibold text-[#121212]">{a.titre}</span>
+                              <span className="block text-xs font-extrabold text-[#780000]">{formatFCFA(a.prix_actuel ?? a.prix)}</span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
               </div>
-              <Link to="/" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] bg-[#780000] px-4 py-2 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-[#121212]">
-                Explorer le marché <ExternalLink size={16} />
-              </Link>
             </div>
           )}
         </div>
@@ -205,7 +287,7 @@ export default function Messages() {
    Inbox — liste des discussions
    ================================================================ */
 
-function Inbox({ conversations, isLoading, partnerId, articleId, onSelect }) {
+function Inbox({ conversations, isLoading, isError, onRetry, partnerId, articleId, onSelect }) {
   const listRef = useRef(null);
   const [query, setQuery] = useState('');
   const [onlyUnread, setOnlyUnread] = useState(false);
@@ -223,41 +305,41 @@ function Inbox({ conversations, isLoading, partnerId, articleId, onSelect }) {
 
   return (
     <div ref={listRef} className="flex h-full w-full flex-col">
-      <div className="shrink-0 bg-[#780000] px-4 pb-3 pt-4 text-white">
+      <div className="shrink-0 bg-[#F6F6F6] px-4 pb-3 pt-4 text-[#121212]">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <h1 className="text-[17px] font-extrabold tracking-tight text-white" style={{ fontFamily: FONT_TITLE }}>
-              Messages <span className="text-white/80">& Négociations</span>
+            <h1 className="text-[17px] font-extrabold tracking-tight text-[#121212]" style={{ fontFamily: FONT_TITLE }}>
+              Messages <span className="text-[#121212]/60">& Négociations</span>
             </h1>
-            <p className="mt-0.5 text-xs text-white/80">
+            <p className="mt-0.5 text-xs text-[#121212]/60">
               {conversations.length} conversation{conversations.length > 1 ? 's' : ''}
               {totalUnread > 0 && <> · {totalUnread} non lue{totalUnread > 1 ? 's' : ''}</>}
             </p>
           </div>
           {totalUnread > 0 && (
-            <span className="mt-0.5 flex h-6 min-w-6 items-center justify-center rounded-[5px] bg-white px-1.5 text-xs font-extrabold text-[#780000] shadow-sm">
+            <span className="mt-0.5 flex h-6 min-w-6 items-center justify-center rounded-[5px] bg-[#780000] px-1.5 text-xs font-extrabold text-white shadow-sm">
               {totalUnread}
             </span>
           )}
         </div>
 
-        <div className="mt-3 flex h-11 min-h-[44px] items-center gap-2 rounded-[5px] bg-white/15 px-3 transition focus-within:bg-white focus-within:ring-2 focus-within:ring-white">
-          <Search size={16} className="shrink-0 text-white/75" />
+        <div className="mt-3 flex h-11 min-h-[44px] items-center gap-2 rounded-[5px] bg-white px-3 shadow-card transition focus-within:ring-2 focus-within:ring-[#780000]/30">
+          <Search size={16} className="shrink-0 text-[#121212]/50" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Rechercher une conversation…"
             aria-label="Rechercher une conversation"
-            className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-white/75 focus:text-[#121212] focus:placeholder:text-[#121212]/40"
+            className="min-w-0 flex-1 bg-transparent text-xs text-[#121212] outline-none placeholder:text-[#121212]/45"
           />
           {query && (
-            <button type="button" onClick={() => setQuery('')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] text-white/75 transition hover:bg-white/15 hover:text-white" aria-label="Effacer la recherche">
+            <button type="button" onClick={() => setQuery('')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] text-[#121212]/60 transition hover:bg-[#EFEFEF] hover:text-[#780000]" aria-label="Effacer la recherche">
               <X size={16} />
             </button>
           )}
         </div>
 
-        <div className="mt-2.5 flex gap-1 rounded-[5px] bg-white/10 p-1" role="tablist" aria-label="Filtrer les conversations">
+        <div className="mt-2.5 flex gap-1 rounded-[5px] bg-[#EFEFEF] p-1" role="tablist" aria-label="Filtrer les conversations">
           {[
             [false, 'Toutes'],
             [true, `Non lues${totalUnread ? ` (${totalUnread})` : ''}`],
@@ -269,7 +351,7 @@ function Inbox({ conversations, isLoading, partnerId, articleId, onSelect }) {
               aria-selected={onlyUnread === value}
               onClick={() => { setOnlyUnread(value); playButtonClick(); }}
               className={`flex-1 min-h-[44px] rounded-[5px] py-1.5 text-xs font-extrabold transition ${
-                onlyUnread === value ? 'bg-white text-[#780000] shadow-sm' : 'text-white/80 hover:text-white'
+                onlyUnread === value ? 'bg-white text-[#780000] shadow-sm' : 'text-[#121212]/65 hover:text-[#121212]'
               }`}
             >
               {label}
@@ -291,9 +373,18 @@ function Inbox({ conversations, isLoading, partnerId, articleId, onSelect }) {
               </div>
             ))}
           </div>
+        ) : isError ? (
+          <div className="px-4 py-10">
+            <EmptyState
+              art="message"
+              title="Impossible de charger les conversations"
+              hint="Le serveur est injoignable ou la requête a échoué. Vos discussions ne sont pas perdues : réessayez dans un instant."
+              action={<button type="button" className="btn-red btn-sm" onClick={onRetry}>Réessayer</button>}
+            />
+          </div>
         ) : visible.length === 0 ? (
           <div className="px-4 py-10">
-            <img src="/images/illustrations/chat-bubbles.webp" alt="" aria-hidden="true" className="art-warm pointer-events-none mx-auto mb-2 h-32 w-auto select-none object-contain opacity-80" loading="lazy" decoding="async" />
+            <img src="/images/illustrations/chat-bubbles.webp" alt="" aria-hidden="true" className="art-warm pointer-events-none mx-auto mb-2 h-24 w-auto shrink-0 select-none object-contain opacity-80 sm:h-28" loading="lazy" decoding="async" />
             <EmptyState
               art={query ? 'search' : 'message'}
               title={query ? 'Aucun résultat' : onlyUnread ? 'Tout est lu' : 'Aucune conversation'}
@@ -302,20 +393,21 @@ function Inbox({ conversations, isLoading, partnerId, articleId, onSelect }) {
           </div>
         ) : (
           visible.map((conv) => {
-            const activeRow = conv.with?.id === partnerId && (conv.article?.id ?? '') === (articleId ?? '');
+            const convArticleId = conversationArticleId(conv);
+            const activeRow = conv.with?.id === partnerId && (convArticleId ?? '') === (articleId ?? '');
             const unread = conv.non_lus ?? 0;
             const Icon = PREVIEW_ICONS[conv.dernier_message?.type] ?? MessageCircle;
             const status = conversationStatus(conv);
             const meta = STATUS_META[status];
             return (
               <button
-                key={`${conv.with?.id}-${conv.article?.id ?? 'global'}`}
+                key={`${conv.with?.id}-${convArticleId ?? 'global'}`}
                 type="button"
                 data-reveal-item
-                onClick={() => onSelect(conv.with?.id, conv.article?.id)}
+                onClick={() => onSelect(conv.with?.id, convArticleId ?? undefined)}
                 aria-current={activeRow ? 'true' : undefined}
                 className={`flex w-full items-start gap-3 px-4 py-3 text-left transition ${
-                  activeRow ? 'bg-[#F7F7F7] shadow-card' : 'hover:bg-[#F7F7F7]'
+                  activeRow ? 'bg-[#EFEFEF] shadow-[inset_3px_0_0_#780000]' : 'hover:bg-[#F6F6F6]'
                 }`}
               >
                 <div className="relative shrink-0">
@@ -331,7 +423,7 @@ function Inbox({ conversations, isLoading, partnerId, articleId, onSelect }) {
                     <p className={`truncate text-[12px] font-extrabold ${activeRow ? 'text-[#780000]' : 'text-[#121212]'}`} style={{ fontFamily: FONT_TITLE }}>
                       {conv.with?.nom ?? 'Partenaire'}
                     </p>
-                    <time className="shrink-0 text-xs text-[#121212]/45">
+                    <time className="shrink-0 text-xs text-[#121212]/60">
                       {timeAgo(conv.dernier_message?.created_at)}
                     </time>
                   </div>
@@ -347,7 +439,7 @@ function Inbox({ conversations, isLoading, partnerId, articleId, onSelect }) {
                   </div>
                   <div className="mt-1.5 flex items-center gap-1.5">
                     <Icon size={16} className={unread ? 'shrink-0 text-[#780000]' : 'shrink-0 text-[#121212]/35'} />
-                    <p className={`truncate text-xs ${unread ? 'font-semibold text-[#121212]' : 'text-[#121212]/55'}`}>
+                    <p className={`truncate text-xs ${unread ? 'font-semibold text-[#121212]' : 'text-[#121212]/70'}`}>
                       {preview(conv)}
                     </p>
                   </div>
@@ -384,7 +476,7 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
   const [dealMontant, setDealMontant] = useState('');
   const [dealLieu, setDealLieu] = useState('');
 
-  const { data: thread, isLoading } = useQuery({
+  const { data: thread, isLoading, isError: threadError, refetch: refetchThread } = useQuery({
     queryKey: ['messages', 'thread', conversation?.id],
     queryFn: async () => (await api.get('/messages/thread', { params: { conversation_id: conversation.id } })).data,
     enabled: Boolean(conversation?.id),
@@ -451,13 +543,36 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
     }
   }, [messages, user?.id]);
 
+  /** Garantit un `conversation_id` : crée la conversation si le fil n'existe pas encore (premier message ou deal via `?to=…&article=…`). */
+  const ensureConversationId = async () => {
+    let conversationId = conversation?.id;
+    if (!conversationId) {
+      const created = (await api.post('/conversations', {
+        participant_2: partnerId,
+        article_id: articleId || undefined,
+      })).data;
+      conversationId = created?.id ?? created?.data?.id;
+    }
+    if (!conversationId) throw new Error('Conversation introuvable.');
+    return conversationId;
+  };
+
   const send = useMutation({
-    mutationFn: async (payload) => (await api.post('/messages', payload)).data,
+    mutationFn: async ({ type, contenu, payload }) => {
+      const conversationId = await ensureConversationId();
+      return (await api.post('/messages', {
+        conversation_id: conversationId,
+        type,
+        contenu,
+        ...(payload !== undefined ? { payload } : {}),
+      })).data;
+    },
     onSuccess: () => {
       playMessageSent();
       pulseIcon(sendIconRef.current);
       setText(''); setOfferAmount(''); setOfferMode(false); setAttachedPhoto(null);
       queryClient.invalidateQueries({ queryKey: ['messages'] });
+      queryClient.invalidateQueries({ queryKey: ['messages', 'conversations'] });
     },
     onError: (error) => toast.error(error.response?.data?.message ?? 'Message non envoyé.'),
   });
@@ -489,17 +604,21 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
   });
 
   const proposeDeal = useMutation({
-    mutationFn: async ({ montant, lieu }) => (await api.post('/deals', {
-      conversation_id: conversation.id,
-      article_id: articleId || undefined,
-      montant_fcfa: Number(montant),
-      lieu_remise: lieu,
-    })).data,
+    mutationFn: async ({ montant, lieu }) => {
+      const conversationId = await ensureConversationId();
+      return (await api.post('/deals', {
+        conversation_id: conversationId,
+        article_id: articleId || undefined,
+        montant_fcfa: Number(montant),
+        lieu_remise: lieu,
+      })).data;
+    },
     onSuccess: () => {
       toast.success('Deal proposé — en attente de l\'autre partie.');
       setDealOpen(false); setDealMontant(''); setDealLieu('');
       queryClient.invalidateQueries({ queryKey: ['deals'] });
       queryClient.invalidateQueries({ queryKey: ['messages'] });
+      queryClient.invalidateQueries({ queryKey: ['messages', 'conversations'] });
     },
     onError: (e) => toast.error(e.response?.data?.message ?? 'Proposition impossible.'),
   });
@@ -522,8 +641,6 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
     const value = text.trim();
     if (!value && !attachedPhoto) return;
     send.mutate({
-      destinataire_id: partnerId,
-      article_id: articleId || undefined,
       type: 'texte',
       contenu: value || 'Photo jointe',
       ...(attachedPhoto ? { payload: { photo: attachedPhoto.dataUrl, photo_nom: attachedPhoto.name } } : {}),
@@ -534,8 +651,6 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
     const amount = Number(offerAmount);
     if (!amount || amount <= 0) return;
     send.mutate({
-      destinataire_id: partnerId,
-      article_id: articleId || undefined,
       type: 'offre_prix',
       contenu: `Offre de prix : ${formatFCFA(amount)}`,
       payload: { montant_fcfa: amount },
@@ -616,6 +731,13 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
                 <div className="skeleton mx-auto h-4 w-32 rounded-[5px]" />
                 <div className="skeleton h-12 w-2/3 rounded-[5px]" />
                 <div className="skeleton ml-auto h-16 w-3/5 rounded-[5px]" />
+              </div>
+            ) : threadError ? (
+              <div className="flex h-full flex-col items-center justify-center gap-2 text-center" role="alert">
+                <MessageCircle size={30} className="text-[#121212]/15" />
+                <p className="text-[12px] font-extrabold text-[#121212]" style={{ fontFamily: FONT_TITLE }}>Impossible de charger ce fil</p>
+                <p className="max-w-[260px] text-xs text-[#121212]/50">Le serveur est injoignable ou la requête a échoué. Réessayez dans un instant.</p>
+                <button type="button" className="btn-red btn-sm mt-1" onClick={() => refetchThread()}>Réessayer</button>
               </div>
             ) : messages.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
@@ -738,7 +860,7 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
                 onKeyDown={(e) => e.key === 'Enter' && submit()}
                 placeholder="Écrire un message…"
                 aria-label="Votre message"
-                className="h-11 min-h-[44px] min-w-0 flex-1 rounded-[5px] bg-[#F7F7F7] px-4 text-[12.5px] text-[#121212] outline-none transition placeholder:text-[#121212]/40 focus:bg-white focus:ring-2 focus:ring-[#780000]/25"
+                className="h-11 min-h-[44px] min-w-0 flex-1 rounded-[5px] bg-[#F7F7F7] px-4 text-[12.5px] text-[#121212] outline-none transition placeholder:text-[#121212]/55 focus:bg-white focus:ring-2 focus:ring-[#780000]/25"
               />
               <button
                 type="button"
@@ -750,7 +872,7 @@ function Thread({ partnerId, articleId, conversation, status, onBack, onToggleSu
                 {send.isPending ? <Spinner size={16} /> : <span ref={sendIconRef} className="inline-flex"><SendHorizonal size={18} /></span>}
               </button>
             </div>
-            <p className="mt-1.5 pl-12 text-xs text-[#121212]/35">Entrée pour envoyer · Les échanges restent dans votre fil Djassa.</p>
+            <p className="mt-1.5 pl-12 text-xs text-[#121212]/60">Entrée pour envoyer · Les échanges restent dans votre fil Djassa.</p>
           </div>
         </div>
       </div>
@@ -978,7 +1100,7 @@ function Summary({ conversation, status, onClose, embedded = false }) {
       <div className="mt-auto px-4 pb-4">
         <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>Actions rapides</p>
         <div className="mt-2 grid gap-1.5">
-          <Link to={conversation?.article ? `/article/${conversation.article.id}` : '/'} onClick={() => playButtonClick()} className="flex items-center gap-2 rounded-[5px] bg-white px-3 py-2 min-h-[44px] text-xs font-bold text-[#121212]/75 transition hover:bg-[#EFEFEF]">
+          <Link to={conversationArticleId(conversation) ? `/article/${conversationArticleId(conversation)}` : '/'} onClick={() => playButtonClick()} className="flex items-center gap-2 rounded-[5px] bg-white px-3 py-2 min-h-[44px] text-xs font-bold text-[#121212]/75 transition hover:bg-[#EFEFEF]">
             <ShoppingBag size={16} className="text-[#780000]" /> Voir l’annonce
           </Link>
           <Link to="/dashboard?onglet=achats" onClick={() => playButtonClick()} className="flex items-center gap-2 rounded-[5px] bg-white px-3 py-2 min-h-[44px] text-xs font-bold text-[#121212]/75 transition hover:bg-[#EFEFEF]">
@@ -1111,9 +1233,9 @@ function TextBubble({ message, mine, partnerName, onRead }) {
     <>
       {photo && <img src={photo} alt={message.payload?.photo_nom ?? 'Photo jointe'} className="mb-2 max-h-48 w-full rounded-[5px] object-cover" loading="lazy" decoding="async" />}
       <p className="whitespace-pre-wrap break-words">{message.contenu}</p>
-      <span className={`mt-1.5 flex items-center justify-end gap-1 text-xs ${mine ? 'text-white/50' : 'text-[#121212]/40'}`}>
+      <span className={`mt-1.5 flex items-center justify-end gap-1 text-xs ${mine ? 'text-white/75' : 'text-[#121212]/55'}`}>
         {timeAgo(message.created_at)}
-        {mine && message.lu_at && <CheckCheck size={16} className="text-[#780000]" />}
+        {mine && message.lu_at && <CheckCheck size={16} className="text-white/70" />}
       </span>
     </>
   );
@@ -1126,15 +1248,15 @@ function TextBubble({ message, mine, partnerName, onRead }) {
           onClick={onRead}
           title="Marquer comme lu"
           aria-label={`Marquer le message de ${partnerName ?? ' votre interlocuteur'} comme lu`}
-          className={`max-w-[78%] rounded-[5px] min-h-[44px] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-left shadow-card transition hover:shadow-pop ${
-            mine ? 'bg-[#121212] text-white' : 'bg-white text-[#121212]'
+          className={`max-w-[78%] min-h-[44px] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-left shadow-card transition hover:shadow-pop ${
+            mine ? 'bg-[#780000] text-white rounded-[18px] rounded-br-[5px]' : 'bg-white text-[#121212] rounded-[18px] rounded-bl-[5px]'
           }`}
         >
           {inner}
         </button>
       ) : (
-        <div className={`max-w-[78%] rounded-[5px] px-3.5 py-2.5 text-[12.5px] leading-relaxed shadow-card ${
-          mine ? 'bg-[#121212] text-white' : 'bg-white text-[#121212]'
+        <div className={`max-w-[78%] px-3.5 py-2.5 text-[12.5px] leading-relaxed shadow-card ${
+          mine ? 'bg-[#780000] text-white rounded-[18px] rounded-br-[5px]' : 'bg-white text-[#121212] rounded-[18px] rounded-bl-[5px]'
         }`}>
           {inner}
         </div>
