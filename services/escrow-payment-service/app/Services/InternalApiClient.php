@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -17,14 +18,17 @@ class InternalApiClient
     ) {
     }
 
-    private function request(string $method, string $path, array $payload = []): array
+    private function request(string $method, string $path, array $payload = [], ?string $signedPath = null): array
     {
         if (empty($this->signingKey)) {
             throw new RuntimeException('DJASSA_INTERNAL_SIGNING_KEY manquante.');
         }
 
         $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $signature = hash_hmac("sha256", strtoupper($method)."\n/internal".$path."\n".$body, $this->signingKey);
+        // Canonical de vérification côté destinataire : METHOD \n pathInfo
+        // (sans query string) \n corps. $signedPath permet de signer le path
+        // seul quand l'URL réelle porte une query (tarifs par commune).
+        $signature = hash_hmac("sha256", strtoupper($method)."\n/internal".($signedPath ?? $path)."\n".$body, $this->signingKey);
 
         $response = Http::withHeaders([
             'Content-Type' => 'application/json',
@@ -62,6 +66,31 @@ class InternalApiClient
     public function getArticle(string $articleId): array
     {
         return $this->request('get', '/catalog/articles/'.$articleId);
+    }
+
+    /**
+     * Auth : tarif forfaitaire actif d'un livreur pour une commune
+     * (GET /internal/auth/livreur-tarifs/{id}?commune=…, signature interne
+     * existante sur le path seul, timeouts stricts du client).
+     *
+     * @return array{livreur_id?: string, commune?: string, montant_fcfa?: mixed}|null
+     *         null si 404 tarif_introuvable ; toute autre erreur (timeout,
+     *         5xx, signature) lève RuntimeException — jamais de tarif inventé.
+     */
+    public function getLivreurTarif(string $livreurId, string $commune): ?array
+    {
+        $path = '/auth/livreur-tarifs/'.rawurlencode($livreurId);
+
+        try {
+            return $this->request('get', $path.'?'.http_build_query(['commune' => $commune]), [], $path);
+        } catch (RuntimeException $e) {
+            if ($e->getCode() === 404) {
+                return null;
+            }
+            throw $e;
+        } catch (ConnectionException $e) {
+            throw new RuntimeException('Service auth injoignable pour le tarif livreur.', 502, $e);
+        }
     }
 
     /** Catalogue : statut d'un article après libération du séquestre. */
@@ -113,5 +142,57 @@ class InternalApiClient
     public function completeOffre(string $offreId): array
     {
         return $this->request('post', '/troc/offres/'.$offreId.'/complete');
+    }
+
+    /**
+     * Auth : création système d'une mission livreur pour une transaction
+     * escrow (POST /internal/livreur/missions, contrat figé Lot 3).
+     * Best-effort côté appelant : toute erreur lève RuntimeException
+     * (code HTTP conservé) ou RuntimeException 502 sur timeout.
+     *
+     * @return array<string, mixed> mission déballée ({id, statut, livreur_id, mode_attribution})
+     */
+    public function creerMissionLivraison(string $transactionRef, ?string $communeEnlevement, ?string $communeDestination): array
+    {
+        $payload = array_filter([
+            'transaction_ref' => $transactionRef,
+            'commune_enlevement' => $communeEnlevement,
+            'commune_destination' => $communeDestination,
+        ], fn ($v) => $v !== null);
+
+        try {
+            return $this->demballer($this->request('post', '/livreur/missions', $payload));
+        } catch (ConnectionException $e) {
+            throw new RuntimeException('Service auth injoignable pour la création de mission.', 502, $e);
+        }
+    }
+
+    /**
+     * Auth : mission d'une transaction escrow
+     * (GET /internal/livreur/missions/par-transaction/{ref}, contrat figé Lot 3).
+     *
+     * @return array<string, mixed>|null mission déballée, null si 404 ;
+     *         toute autre erreur lève RuntimeException (502 sur timeout).
+     */
+    public function getMissionParTransaction(string $transactionRef): ?array
+    {
+        $path = '/livreur/missions/par-transaction/'.rawurlencode($transactionRef);
+
+        try {
+            return $this->demballer($this->request('get', $path));
+        } catch (RuntimeException $e) {
+            if ($e->getCode() === 404) {
+                return null;
+            }
+            throw $e;
+        } catch (ConnectionException $e) {
+            throw new RuntimeException('Service auth injoignable pour la mission livreur.', 502, $e);
+        }
+    }
+
+    /** Réponses internes auth : mission sous clé `data` ou à plat selon l'endpoint. */
+    private function demballer(array $reponse): array
+    {
+        return isset($reponse['data']) && is_array($reponse['data']) ? $reponse['data'] : $reponse;
     }
 }

@@ -13,10 +13,44 @@ class FakeInternalApiClient extends InternalApiClient
     public array $operations = [];
     public array $article = ['id' => '11111111-1111-4111-8111-111111111111', 'utilisateur_id' => '22222222-2222-4222-8222-222222222222', 'prix_actuel' => 12000, 'statut' => 'published'];
     public ?\Throwable $userException = null;
+    /** Tarif livreur simulé (null = 404 tarif_introuvable côté auth). */
+    public ?array $livreurTarif = null;
+    public ?\Throwable $livreurTarifException = null;
+    /** Mission livreur simulée par transaction (null = 404 par-transaction). */
+    public ?array $missionParTransaction = null;
+    public ?\Throwable $missionCreationException = null;
+    public ?\Throwable $missionParTransactionException = null;
 
     public function __construct() { parent::__construct('http://internal', 'test'); }
 
     public function getArticle(string $articleId): array { $this->calls[] = ['getArticle', $articleId]; return $this->article + ['id' => $articleId]; }
+    public function getLivreurTarif(string $livreurId, string $commune): ?array
+    {
+        $this->calls[] = ['getLivreurTarif', $livreurId, $commune];
+        if ($this->livreurTarifException !== null) {
+            throw $this->livreurTarifException;
+        }
+
+        return $this->livreurTarif;
+    }
+    public function creerMissionLivraison(string $transactionRef, ?string $communeEnlevement, ?string $communeDestination): array
+    {
+        $this->calls[] = ['creerMissionLivraison', $transactionRef, $communeEnlevement, $communeDestination];
+        if ($this->missionCreationException !== null) {
+            throw $this->missionCreationException;
+        }
+
+        return ['id' => 'mission-fake', 'statut' => 'en_attente', 'livreur_id' => null, 'mode_attribution' => 'systeme'];
+    }
+    public function getMissionParTransaction(string $transactionRef): ?array
+    {
+        $this->calls[] = ['getMissionParTransaction', $transactionRef];
+        if ($this->missionParTransactionException !== null) {
+            throw $this->missionParTransactionException;
+        }
+
+        return $this->missionParTransaction;
+    }
     public function getUser(string $userId): array
     {
         $this->calls[] = ['getUser', $userId];

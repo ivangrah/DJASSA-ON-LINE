@@ -83,14 +83,15 @@ class GeniusPayService
                 ->withToken(config('services.geniuspay.api_key'))
                 ->withHeaders(['X-Api-Secret' => config('services.geniuspay.api_secret')])
                 ->acceptJson()
-                ->timeout(15)
+                ->connectTimeout(3)
+                ->timeout(8)
                 ->post('/payments', [
                     // GeniusPay attend des centimes : 1 FCFA = 100 centimes.
                     'amount' => $this->fcfaVersCentimes($montant),
                     'currency' => 'XOF',
                     'reference' => $referenceLocale,
                     'description' => $meta['description'] ?? 'Paiement Djassa Online',
-                    'callback_url' => rtrim(config('app.url'), '/').'/api/v1/webhooks/geniuspay',
+                    'callback_url' => rtrim(config('app.url'), '/').'/api/v1/escrow/webhooks/geniuspay',
                     'customer' => $meta['customer'] ?? [],
                     'metadata' => $meta,
                 ]);
@@ -194,7 +195,8 @@ class GeniusPayService
                 ->withToken(config('services.geniuspay.api_key'))
                 ->withHeaders(['X-Api-Secret' => config('services.geniuspay.api_secret')])
                 ->acceptJson()
-                ->timeout(15)
+                ->connectTimeout(3)
+                ->timeout(8)
                 ->post('/payments/'.urlencode($geniuspayRef).'/release');
 
             return $response->successful();

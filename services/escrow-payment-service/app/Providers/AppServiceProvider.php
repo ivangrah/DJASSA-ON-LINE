@@ -63,6 +63,7 @@ class AppServiceProvider extends ServiceProvider
         $secrets = [
             'GENIUSPAY_WEBHOOK_SECRET' => (string) config('services.geniuspay.webhook_secret'),
             'DJASSA_INTERNAL_SIGNING_KEY' => (string) config('services.internal.signing_key'),
+            'PIN_PEPPER' => (string) config('services.security.pin_pepper'),
         ];
 
         foreach ($secrets as $nom => $valeur) {

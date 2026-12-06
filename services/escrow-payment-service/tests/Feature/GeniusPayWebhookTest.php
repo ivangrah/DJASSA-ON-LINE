@@ -41,7 +41,16 @@ class GeniusPayWebhookTest extends TestCase
 
     public function test_webhook_rejoue_est_idempotent(): void
     {
-        $body = json_encode(['event_id' => 'evt-1', 'reference' => 'DJASSA-PRO-TEST', 'status' => 'success']);
+        // Lot 2 : l'activation abonnement exige désormais montant (centimes)
+        // et devise XOF égaux à la transaction ; payload aligné sur ce contrat.
+        $reference = 'DJASSA-PRO-TEST';
+        Transaction::create([
+            'acheteur_id' => (string) Str::uuid(), 'vendeur_id' => (string) Str::uuid(),
+            'article_id' => (string) Str::uuid(), 'montant' => 9900,
+            'geniuspay_ref' => $reference, 'idempotency_key' => $reference,
+            'escrow_status' => Transaction::ESCROW_INITIATED,
+        ]);
+        $body = json_encode(['event_id' => 'evt-1', 'reference' => $reference, 'status' => 'success', 'amount' => 990000, 'currency' => 'XOF']);
 
         $this->callWebhook($body)->assertStatus(200)->assertJsonPath('abonnement', 'active');
         $this->callWebhook($body)->assertStatus(200)->assertJsonPath('idempotent', true);

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CodController;
 use App\Http\Controllers\InternalController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\TransactionController;
@@ -15,10 +16,20 @@ Route::prefix('api/v1/escrow')->group(function () {
     Route::get('/transactions/{transaction}/receipt', [TransactionController::class, 'receipt']);
     Route::post('/webhooks/geniuspay', [WebhookController::class, 'geniuspay']);
 
+    // COD direct vendeur (Lot 2) : acteur = X-User-Id validé par la gateway.
+    Route::get('/transactions/{transaction}/cod', [CodController::class, 'show']);
+    Route::post('/transactions/{transaction}/cod/presenter', [CodController::class, 'presenter']);
+    Route::post('/transactions/{transaction}/cod/confirmer-reception', [CodController::class, 'confirmerReception']);
+    Route::post('/transactions/{transaction}/cod/confirmer-paiement', [CodController::class, 'confirmerPaiement']);
+    Route::post('/transactions/{transaction}/cod/refuser-porte', [CodController::class, 'refuserPorte']);
+    // Lot 3 : conversion plateforme->COD après attribution du livreur (acheteur).
+    Route::post('/transactions/{transaction}/cod/convertir', [CodController::class, 'convertir']);
+
     // Mouvements d'argent réservés à l'administration (X-User-Role injecté par le gateway).
     Route::prefix('admin')->group(function () {
         Route::post('/transactions/{transaction}/refund', [TransactionController::class, 'refund']);
         Route::post('/transactions/{transaction}/payout', [TransactionController::class, 'payout']);
+        Route::get('/webhooks', [TransactionController::class, 'webhooks']);
     });
 });
 
@@ -44,4 +55,5 @@ Route::prefix('internal/escrow')->group(function () {
     Route::post('/transactions/{id}/refund', [InternalController::class, 'refund']);
     Route::post('/transactions/{id}/payout', [InternalController::class, 'payout']);
     Route::post('/webhooks/log', [InternalController::class, 'logWebhook']);
+    Route::post('/souhait-match-email', [InternalController::class, 'souhaitMatchEmail']);
 });

@@ -13,6 +13,7 @@ class TransactionResource extends JsonResource
         return [
             'id' => $this->id,
             'type' => $this->type,
+            'mode_paiement' => $this->mode_paiement ?? 'plateforme',
             'montant_fcfa' => (string) $this->montant,
             'statut' => $this->escrow_status,
             'escrow_status' => $this->escrow_status,

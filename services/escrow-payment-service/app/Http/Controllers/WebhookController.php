@@ -103,24 +103,20 @@ class WebhookController extends Controller
         $type = $this->typeEvenement($payload);
         $status = strtolower(trim((string) ($payload['status'] ?? data_get($payload, 'data.status', ''))));
 
-        // Abonnement Pro : l'activation est déléguée à auth-subscription via événement.
-        if (str_starts_with($reference, 'DJASSA-PRO-')) {
-            if ($this->estSuccesPaiement($type, $status)) {
-                // Identifiants cibles pour notification-chat (aucun PIN dans l'événement).
-                $abonnementTx = Transaction::where('geniuspay_ref', $reference)->first();
-                $this->events->publish('payment.succeeded', [
-                    'reference' => $reference, 'type' => 'abonnement',
-                    'user_id' => $abonnementTx?->acheteur_id,
-                    'acheteur_id' => $abonnementTx?->acheteur_id,
-                    'vendeur_id' => $abonnementTx?->vendeur_id,
-                    'payload' => $payload,
-                ]);
+        // COD direct vendeur : aucun encaissement COD ne transite par la
+        // plateforme en v1 — webhook ignoré et loggé (trace WebhookLog
+        // déjà insérée en amont + warning ci-dessous).
+        if (str_starts_with($reference, 'DJASSA-COD-')) {
+            Log::warning('[Webhook] Référence DJASSA-COD- ignorée (COD hors plateforme)', ['reference' => $reference]);
 
-                return response()->json(['received' => true, 'abonnement' => 'active']);
-            }
-            $this->events->publish('payment.failed', ['reference' => $reference, 'type' => 'abonnement', 'user_id' => $payload['user_id'] ?? null]);
+            return response()->json(['received' => true, 'ignored' => true, 'motif' => 'cod_hors_plateforme']);
+        }
 
-            return response()->json(['received' => true, 'abonnement' => 'failed']);
+        // Abonnements Pro et livreur : l'activation est déléguée à
+        // auth-subscription via événement, APRÈS contrôle obligatoire du
+        // montant (centimes) et de la devise du webhook (SB-05/SM-15).
+        if (str_starts_with($reference, 'DJASSA-PRO-') || str_starts_with($reference, 'DJASSA-LIV-')) {
+            return $this->traiterAbonnement($reference, $candidats, $payload, $type, $status);
         }
 
         // Remboursement confirmé : jamais recompté, jamais requalifié.
@@ -184,6 +180,108 @@ class WebhookController extends Controller
         }
 
         return response()->json(['received' => true, 'ignored' => true]);
+    }
+
+    /**
+     * Activation abonnement (Pro : flux historique ; livreur : contrat figé
+     * Lot 2 — payment.succeeded type=abonnement, formule=livreur, montant,
+     * devise). Avant TOUTE publication d'activation : montant ET devise du
+     * webhook obligatoires et égaux à l'attendu (montant de la transaction
+     * abonnement converti en centimes, convention existante ; devise XOF).
+     * Absent ou divergent = rejet 422 sans publication, loggé. L'idempotence
+     * amont (WebhookLog) reste en place : un rejeu déjà traité est acquitté
+     * sans republier.
+     *
+     * @param array<int, string> $candidats
+     */
+    private function traiterAbonnement(string $reference, array $candidats, array $payload, string $type, string $status): JsonResponse
+    {
+        $formule = str_starts_with($reference, 'DJASSA-LIV-') ? 'livreur' : 'pro';
+
+        if (! $this->estSuccesPaiement($type, $status)) {
+            $evenement = ['reference' => $reference, 'type' => 'abonnement', 'user_id' => $payload['user_id'] ?? null];
+            if ($formule === 'livreur') {
+                $evenement['formule'] = 'livreur';
+            }
+            $this->events->publish('payment.failed', $evenement);
+
+            return response()->json(['received' => true, 'abonnement' => 'failed']);
+        }
+
+        $abonnementTx = $this->trouverTransactionAbonnement($candidats);
+        if (! $this->montantDeviseAbonnementCoherents($abonnementTx, $payload)) {
+            Log::warning('[Webhook] Activation abonnement rejetée : montant/devise incohérents ou absents', [
+                'reference' => $reference,
+                'formule' => $formule,
+            ]);
+
+            return response()->json(['message' => 'Montant ou devise du webhook incohérent.'], 422);
+        }
+
+        // Identifiants cibles pour notification-chat (aucun PIN dans l'événement).
+        $evenement = [
+            'reference' => $reference, 'type' => 'abonnement',
+            'user_id' => $abonnementTx?->acheteur_id,
+            'acheteur_id' => $abonnementTx?->acheteur_id,
+            'vendeur_id' => $abonnementTx?->vendeur_id,
+            'payload' => $payload,
+        ];
+        if ($formule === 'livreur') {
+            $montantFcfa = (float) ($abonnementTx->montant_total ?? $abonnementTx->montant);
+            $evenement['formule'] = 'livreur';
+            $evenement['montant'] = number_format($montantFcfa, 2, '.', '');
+            $evenement['montant_centimes'] = $this->geniusPay->fcfaVersCentimes($montantFcfa);
+            $evenement['devise'] = 'XOF';
+        }
+        $this->events->publish('payment.succeeded', $evenement);
+
+        return response()->json(['received' => true, 'abonnement' => 'active']);
+    }
+
+    /**
+     * Transaction abonnement par référence GeniusPay ou clé d'idempotence
+     * déterministe du checkout interne (DJASSA-PRO-/DJASSA-LIV-…).
+     *
+     * @param array<int, string> $candidats
+     */
+    private function trouverTransactionAbonnement(array $candidats): ?Transaction
+    {
+        return Transaction::query()
+            ->whereIn('geniuspay_ref', $candidats)
+            ->orWhereIn('idempotency_key', $candidats)
+            ->first();
+    }
+
+    /**
+     * Contrôle obligatoire avant activation abonnement : montant webhook
+     * (centimes, convention existante montantCoherent) égal au montant de la
+     * transaction abonnement converti en centimes, devise XOF. Tout absent
+     * ou divergent = false (fail-closed, aussi si la transaction est introuvable).
+     */
+    private function montantDeviseAbonnementCoherents(?Transaction $transaction, array $payload): bool
+    {
+        if ($transaction === null) {
+            return false;
+        }
+
+        $montantBrut = $payload['amount'] ?? data_get($payload, 'data.amount')
+            ?? $payload['amount_centimes'] ?? data_get($payload, 'data.amount_centimes');
+        $deviseBrute = $payload['currency'] ?? data_get($payload, 'data.currency')
+            ?? $payload['devise'] ?? data_get($payload, 'data.devise');
+
+        if ($montantBrut === null || ! is_numeric($montantBrut) || ! is_string($deviseBrute) || trim($deviseBrute) === '') {
+            return false;
+        }
+
+        $montantAttendu = $transaction->montant_total ?? $transaction->montant;
+        if ($montantAttendu === null) {
+            return false;
+        }
+
+        $attenduCentimes = $this->geniusPay->fcfaVersCentimes((float) $montantAttendu);
+
+        return strtoupper(trim($deviseBrute)) === 'XOF'
+            && (int) $montantBrut === $attenduCentimes;
     }
 
     /** @param array<int, string> $candidats */

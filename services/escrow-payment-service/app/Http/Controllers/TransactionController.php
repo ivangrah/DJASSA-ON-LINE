@@ -9,6 +9,7 @@ use App\Http\Requests\EscrowRefundRequest;
 use App\Http\Requests\VerifyPinRequest;
 use App\Http\Resources\TransactionResource;
 use App\Models\Transaction;
+use App\Models\WebhookLog;
 use App\Services\EscrowService;
 use App\Services\ReceiptService;
 use App\Services\TransactionConsultationService;
@@ -122,6 +123,28 @@ class TransactionController extends Controller
         return $this->receipts->download($transaction);
     }
 
+    /**
+     * Journal des webhooks GeniusPay (admin uniquement) : projection minimale
+     * du journal d'idempotence, aucun payload brut ni secret exposé.
+     */
+    public function webhooks(Request $request): JsonResponse
+    {
+        abort_unless($this->isAdmin($request), 403, 'Accès réservé aux administrateurs.');
+
+        $q = WebhookLog::query()->select(['id', 'fournisseur', 'reference', 'event_id', 'payload_hash', 'traite_le', 'created_at']);
+        if ($v = $request->string('fournisseur')->toString()) {
+            $q->where('fournisseur', $v);
+        }
+        if ($v = $request->string('reference')->toString()) {
+            $q->where('reference', $v);
+        }
+        $page = $q->latest()->paginate(20);
+
+        return response()->json(['data' => $page->items(), 'meta' => [
+            'current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total(),
+        ]]);
+    }
+
     /** Remboursement total/partiel déclenché par un administrateur. */
     public function refund(EscrowRefundRequest $request, Transaction $transaction): JsonResponse
     {
@@ -158,11 +181,16 @@ class TransactionController extends Controller
         return response()->json($resultat, $this->statutHttp($resultat['statut']));
     }
 
+    /**
+     * Acteur du mouvement : le header X-User-Id validé par la gateway prime
+     * toujours ; acteur_id du corps n'est qu'un repli documenté (accès
+     * direct sans gateway), jamais l'inverse (anti-usurpation).
+     */
     private function acteur(Request $request): ?string
     {
-        $id = (string) ($request->validated('acteur_id') ?? '');
+        $id = (string) $request->header('X-User-Id', '');
         if ($id === '') {
-            $id = (string) $request->header('X-User-Id', '');
+            $id = (string) ($request->validated('acteur_id') ?? '');
         }
 
         return $id !== '' ? $id : null;

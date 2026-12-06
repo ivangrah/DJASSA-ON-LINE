@@ -72,6 +72,7 @@ class StartupSecretCheckTest extends TestCase
         config()->set('services.geniuspay.api_secret', 'secret-geniuspay');
         config()->set('services.geniuspay.webhook_secret', str_repeat('a', 32));
         config()->set('services.internal.signing_key', str_repeat('b', 32));
+        config()->set('services.security.pin_pepper', str_repeat('c', 32));
 
         $this->expectNotToPerformAssertions();
 

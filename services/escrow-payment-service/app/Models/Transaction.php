@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /** Modèle du domaine escrow — aucune relation Eloquent vers un autre domaine (D2). */
 class Transaction extends Model
@@ -18,7 +19,7 @@ class Transaction extends Model
         'idempotency_key', 'prix_produit', 'montant_total', 'frais_operateur',
         'operateur', 'commission', 'vendeur_pro', 'part_livraison_acheteur',
         'part_livraison_vendeur', 'part_vendeur', 'part_livreur', 'livreur_id',
-        'commission_encaissee', 'rembourse', 'statut_remboursement',
+        'commission_encaissee', 'rembourse', 'statut_remboursement', 'mode_paiement',
         'remise_requise', 'remise_confirmee_at', 'disputed_at', 'motif_litige',
     ];
 
@@ -42,6 +43,10 @@ class Transaction extends Model
 
     public const TYPE_ACHAT = 'achat';
     public const TYPE_TROC_MIXTE = 'troc_mixte';
+    /** Séquestre plateforme classique (défaut migration). */
+    public const MODE_PLATEFORME = 'plateforme';
+    /** COD direct vendeur : reste `initiated`, preuve dans EncaissementCod. */
+    public const MODE_LIVRAISON = 'livraison';
     public const ESCROW_INITIATED = 'initiated';
     public const ESCROW_HELD = 'held';
     public const ESCROW_RELEASED = 'released';
@@ -82,5 +87,11 @@ class Transaction extends Model
     public function reversements(): HasMany
     {
         return $this->hasMany(Reversement::class);
+    }
+
+    /** Encaissement COD 1:1 (mode_paiement=livraison uniquement). */
+    public function encaissementCod(): HasOne
+    {
+        return $this->hasOne(EncaissementCod::class);
     }
 }

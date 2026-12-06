@@ -6,7 +6,9 @@ use App\Http\Controllers\Concerns\MouvementsEscrow;
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Rules\MobileMoneyIvoirien;
+use App\Services\BrevoNotificationService;
 use App\Services\GeniusPayService;
+use App\Services\InternalApiClient;
 use App\Models\WebhookLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -72,6 +74,42 @@ class InternalController extends Controller
         $this->verifyInternalSignature($request);
 
         return response()->json(Transaction::findOrFail($id)->toArray());
+    }
+
+    /**
+     * E-mail de matching d'un souhait (FR-22/FR-29), appelé par le catalogue
+     * après publication d'un article correspondant. Le destinataire est
+     * résolu via le service auth (jamais depuis le payload appelant).
+     */
+    public function souhaitMatchEmail(Request $request, BrevoNotificationService $notifications, InternalApiClient $internal): JsonResponse
+    {
+        $this->verifyInternalSignature($request);
+
+        $data = $request->validate([
+            'user_id' => ['required', 'uuid'],
+            'souhait_titre' => ['required', 'string', 'max:255'],
+            'article_titre' => ['required', 'string', 'max:255'],
+            'article_url' => ['required', 'string', 'max:500'],
+        ]);
+
+        try {
+            $utilisateur = $internal->getUser($data['user_id']);
+        } catch (RuntimeException) {
+            return response()->json(['message' => 'Destinataire introuvable.'], 422);
+        }
+
+        if (empty($utilisateur['email'])) {
+            return response()->json(['message' => 'Destinataire sans e-mail.'], 422);
+        }
+
+        $sent = $notifications->souhaitMatchEmail(
+            (object) $utilisateur,
+            $data['souhait_titre'],
+            $data['article_titre'],
+            $data['article_url'],
+        );
+
+        return response()->json(['sent' => $sent], $sent ? 200 : 502);
     }
 
     /** Agrégation financière pour le Super Dashboard (appel interne signé). */
@@ -190,7 +228,7 @@ class InternalController extends Controller
                 (float) $data['montant'],
                 $data['motif'],
                 $key,
-                $data['acteur_id'] ?? null,
+                $this->acteurPrioritaire($request, $data['acteur_id'] ?? null),
                 $data['imputabilite'] ?? null,
             );
         } catch (RuntimeException $e) {
@@ -222,12 +260,24 @@ class InternalController extends Controller
                 Transaction::findOrFail($id),
                 $this->recipients($data['beneficiaires']),
                 $key,
-                $data['acteur_id'] ?? null,
+                $this->acteurPrioritaire($request, $data['acteur_id'] ?? null),
             );
         } catch (RuntimeException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
         return response()->json($resultat, $this->statutHttp($resultat['statut']));
+    }
+
+    /**
+     * Acteur prioritaire : header X-User-Id quand présent (validé en amont
+     * par la gateway), sinon repli documenté sur acteur_id du corps
+     * (appel interne signé direct). Aucun changement de contrat visible.
+     */
+    private function acteurPrioritaire(Request $request, ?string $acteurCorps): ?string
+    {
+        $header = (string) $request->header('X-User-Id', '');
+
+        return $header !== '' ? $header : $acteurCorps;
     }
 }

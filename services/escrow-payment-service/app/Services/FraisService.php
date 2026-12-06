@@ -78,6 +78,21 @@ class FraisService
     }
 
     /**
+     * Répartition du montant de livraison L (FCFA entiers) : intégralement à
+     * la charge de l'acheteur (La), rien au vendeur (Lv = 0). La part du
+     * livreur est recalculée à la libération depuis La + Lv — elle n'est
+     * figée ici que pour les anciennes lignes.
+     *
+     * @return array{acheteur: int, vendeur: int}
+     */
+    public function repartitionLivraison(int $montantLivraison): array
+    {
+        $montant = max(0, $montantLivraison);
+
+        return ['acheteur' => $montant, 'vendeur' => 0];
+    }
+
+    /**
      * Invariant des fonds bloqués à la libération :
      * N = versé vendeur + versé livreur + commission + remboursé.
      */

@@ -45,7 +45,8 @@ class BrevoNotificationService
             $response = Http::baseUrl('https://api.brevo.com/v3')
                 ->withHeaders(['api-key' => config('services.brevo.api_key')])
                 ->acceptJson()
-                ->timeout(15)
+                ->connectTimeout(3)
+                ->timeout(8)
                 ->post('/smtp/email', [
                     'sender' => [
                         'name' => config('services.brevo.sender_name'),
@@ -86,7 +87,8 @@ class BrevoNotificationService
             $response = Http::baseUrl('https://api.brevo.com/v3')
                 ->withHeaders(['api-key' => config('services.brevo.api_key')])
                 ->acceptJson()
-                ->timeout(15)
+                ->connectTimeout(3)
+                ->timeout(8)
                 ->post('/transactionalSMS/sms', [
                     'sender' => config('services.brevo.sms_sender', 'DJASSA'),
                     'recipient' => $phone,

@@ -299,6 +299,34 @@ class RemboursementReversementTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_acteur_gateway_prioritaire_sur_l_acteur_id_du_corps(): void
+    {
+        // Lot 2 (point 5) : sur refund/payout admin, l'acteur lu dans le
+        // header X-User-Id validé par la gateway prime sur acteur_id du
+        // corps (usurpable en accès direct) ; repli corps si header absent.
+        $this->fakeGeniusPay();
+        $tx = $this->transaction();
+        $acteurGateway = (string) Str::uuid();
+        $acteurCorps = (string) Str::uuid();
+
+        $this->rembourser($tx, ['acteur_id' => $acteurCorps, 'montant' => 1000], 'refund-acteur-header', ['X-User-Id' => $acteurGateway])
+            ->assertOk();
+        $this->assertSame($acteurGateway, Remboursement::where('idempotency_key', 'refund-acteur-header')->firstOrFail()->acteur_id);
+    }
+
+    public function test_acteur_corps_en_repli_sans_header_gateway(): void
+    {
+        $this->fakeGeniusPay();
+        $tx = $this->transaction();
+        $acteurCorps = (string) Str::uuid();
+
+        $this->withHeaders(['X-User-Role' => 'admin', 'Idempotency-Key' => 'refund-acteur-corps'])
+            ->postJson('/api/v1/escrow/admin/transactions/'.$tx->id.'/refund', [
+                'montant' => 1000, 'motif' => 'Test', 'acteur_id' => $acteurCorps,
+            ])->assertOk();
+        $this->assertSame($acteurCorps, Remboursement::where('idempotency_key', 'refund-acteur-corps')->firstOrFail()->acteur_id);
+    }
+
     public function test_route_interne_refund_exige_la_signature(): void
     {
         $tx = $this->transaction();
