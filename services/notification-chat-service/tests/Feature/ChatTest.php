@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -80,6 +81,77 @@ class ChatTest extends TestCase
             'conversation_id' => $conversation->id,
             'contenu' => str_repeat('x', 4001),
         ])->assertStatus(422);
+    }
+
+    public function test_creation_conversation_dans_les_deux_sens_retourne_le_meme_id(): void
+    {
+        $article = '33333333-3333-4333-8333-333333333333';
+
+        $premier = $this->withHeader('X-User-Id', self::USER)->postJson('/api/v1/conversations', [
+            'participant_2' => self::OTHER,
+            'article_id' => $article,
+        ])->assertStatus(201);
+
+        $second = $this->withHeader('X-User-Id', self::OTHER)->postJson('/api/v1/conversations', [
+            'participant_2' => self::USER,
+            'article_id' => $article,
+        ])->assertStatus(201);
+
+        $this->assertSame($premier->json('id'), $second->json('id'));
+        $this->assertSame(1, Conversation::count());
+
+        $sansArticle = $this->withHeader('X-User-Id', self::USER)->postJson('/api/v1/conversations', [
+            'participant_2' => self::OTHER,
+        ])->assertStatus(201);
+
+        $sansArticleInverse = $this->withHeader('X-User-Id', self::OTHER)->postJson('/api/v1/conversations', [
+            'participant_2' => self::USER,
+        ])->assertStatus(201);
+
+        $this->assertSame($sansArticle->json('id'), $sansArticleInverse->json('id'));
+        $this->assertNotSame($premier->json('id'), $sansArticle->json('id'));
+        $this->assertSame(2, Conversation::count());
+    }
+
+    public function test_creation_conversation_retrouve_une_ligne_existante_en_ordre_inverse(): void
+    {
+        // Ligne historique en ordre inverse du tri lexicographique (222... avant 111...).
+        $existante = Conversation::create([
+            'participant_1' => self::OTHER,
+            'participant_2' => self::USER,
+            'article_id' => null,
+            'dernier_message_at' => now(),
+        ]);
+
+        $response = $this->withHeader('X-User-Id', self::USER)->postJson('/api/v1/conversations', [
+            'participant_2' => self::OTHER,
+        ])->assertStatus(201);
+
+        $responseInverse = $this->withHeader('X-User-Id', self::OTHER)->postJson('/api/v1/conversations', [
+            'participant_2' => self::USER,
+        ])->assertStatus(201);
+
+        $this->assertSame($existante->id, $response->json('id'));
+        $this->assertSame($existante->id, $responseInverse->json('id'));
+        $this->assertSame(1, Conversation::count());
+    }
+
+    public function test_creation_conversation_avec_soi_meme_est_refusee(): void
+    {
+        $this->withHeader('X-User-Id', self::USER)->postJson('/api/v1/conversations', [
+            'participant_2' => self::USER,
+        ])->assertStatus(422);
+
+        $this->assertSame(0, Conversation::count());
+    }
+
+    public function test_creation_conversation_sans_identite_est_refusee(): void
+    {
+        $this->postJson('/api/v1/conversations', [
+            'participant_2' => self::OTHER,
+        ])->assertStatus(401);
+
+        $this->assertSame(0, Conversation::count());
     }
 
     public function test_notifications_paginees(): void

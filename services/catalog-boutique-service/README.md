@@ -12,12 +12,41 @@ Propriétaire exclusif : **`djassa_catalog_db`**. Aucun accès SQL direct à une
 
 ## Endpoints
 
-- `GET    /api/v1/catalog/articles — filtres marche, categorie, sort, per_page`
-- `GET    /api/v1/catalog/articles/{id} — détail + galerie`
-- `POST   /api/v1/catalog/articles — création (neuf réservé à X-User-Role=vendeur_pro)`
-- `GET    /api/v1/catalog/boutiques/{slug} — vitrine publique`
-- `POST   /api/v1/catalog/boutiques — création réservée vendeur_pro`
-- `GET/POST /api/v1/catalog/souhaits — mur des souhaits`
+Paths exacts du service (`routes/api.php`, préfixe public `/api/v1` servi par la gateway) :
+
+Lecture publique :
+
+- `GET    /api/v1/products — liste des articles`
+- `GET    /api/v1/products/flash — variante flash de la liste`
+- `GET    /api/v1/products/mine — articles de l'utilisateur connecté (X-User-Id)`
+- `GET    /api/v1/products/{product} — détail article`
+- `GET    /api/v1/boutiques — liste des boutiques`
+- `GET    /api/v1/boutiques/{boutique:slug} — vitrine publique`
+- `GET    /api/v1/souhaits — mur des souhaits`
+- `GET    /api/v1/souhaits/mine — souhaits de l'utilisateur connecté`
+- `GET    /api/v1/souhaits/{souhait} — détail d'un souhait`
+- `GET    /api/v1/publicites — publicités actives (carrousel d'accueil)`
+
+Écritures authentifiées (JWT validé par la gateway, `X-User-Id`/`X-User-Role` injectés) :
+
+- `POST   /api/v1/products — création (neuf réservé à X-User-Role=vendeur_pro)`
+- `PUT/DELETE /api/v1/products/{product} — mise à jour / suppression`
+- `POST   /api/v1/boutiques — création réservée vendeur_pro`
+- `PUT    /api/v1/boutiques/{boutique} — mise à jour de sa boutique`
+- `GET    /api/v1/boutiques/me/dashboard — tableau de bord de sa boutique`
+- `POST   /api/v1/souhaits — création d'un souhait`
+- `DELETE /api/v1/souhaits/{souhait} — suppression d'un souhait`
+
+Administration (middleware `admin.catalog`) :
+
+- `GET/POST /api/v1/admin/catalog/boutiques — gestion des boutiques (admin)`
+- `GET    /api/v1/admin/catalog/boutiques/finances — finances des boutiques`
+- `GET/PUT/DELETE /api/v1/admin/catalog/boutiques/{id} — détail / mise à jour / suppression`
+- `GET/POST /api/v1/admin/publicites — gestion des publicités (admin)`
+- `GET/PUT/DELETE /api/v1/admin/publicites/{id} — détail / mise à jour / suppression`
+- `POST   /api/v1/admin/publicites/{id}/toggle — activation/désactivation`
+
+> Écart connu au 2026-12-05 : le JSON de déclaration gateway (`routes/api-gateway.routes.json`) ne couvre pas encore toutes les routes catalogue de base ci-dessus (il déclare notamment `mine`, `dashboard` et les publicités) ; les paths ci-dessus sont ceux réellement routés par le service.
 
 ## Événements
 

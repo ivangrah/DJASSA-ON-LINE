@@ -14,7 +14,11 @@ class ProductController extends Controller
         'specs','images','ville','quartier','statut','vente_flash','flash_fin_at','vues','favoris','created_at',
     ];
 
-    public function __construct(private readonly RedisCache $cache) {}
+    public function __construct(
+        private readonly RedisCache $cache,
+        private readonly \App\Services\RedisStreamPublisher $events,
+        private readonly \App\Services\MatchingSouhaitsService $matching,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -102,6 +106,20 @@ class ProductController extends Controller
             'statut' => Article::STATUT_PUBLISHED,
         ]);
         $this->cache->forget('feed:');
+        $this->events->publish('article.created', [
+            'article_id' => $article->id,
+            'user_id' => $article->utilisateur_id,
+            'titre' => $article->titre,
+            'categorie' => $article->categorie,
+            'prix' => (string) $article->prix_actuel,
+        ]);
+        // Matching Mur des souhaits (FR-22/FR-29) : best-effort, ne fait jamais
+        // échouer la création de l'article déjà persistée.
+        try {
+            $this->matching->notifierCorrespondances($article);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('[MatchingSouhaits] Correspondances non notifiées', ['article_id' => $article->id, 'error' => $e->getMessage()]);
+        }
         return ProductResource::make($article)->response()->setStatusCode(201);
     }
 

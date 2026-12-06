@@ -1,5 +1,14 @@
 <?php
 
+// Isolation de la base de test : les variables d'environnement du conteneur
+// (DB_DATABASE=djassa_troc_db) ne doivent jamais faire tourner PHPUnit sur la
+// base de développement (RefreshDatabase la recréerait à chaque exécution).
+foreach (['DB_DATABASE' => 'djassa_troc_test'] as $name => $value) {
+    putenv($name.'='.$value);
+    $_ENV[$name] = $value;
+    $_SERVER[$name] = $value;
+}
+
 $_ENV['APP_BASE_PATH'] = dirname(__DIR__);
 
 require __DIR__.'/../vendor/autoload.php';
