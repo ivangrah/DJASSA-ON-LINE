@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "User",
+  "description": "Projection utilisateur renvoyée par UserResource du service auth. Aucun secret (password, remember_token) n'est exposé.",
   "type": "object",
   "required": [
     "id",
@@ -18,6 +19,18 @@
     "email": {
       "type": "string",
       "format": "email"
+    },
+    "telephone": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "avatar": {
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "role": {
       "enum": [
@@ -45,19 +58,81 @@
       ],
       "format": "date-time"
     },
-    "needs_plan": {
+    "is_pro": {
       "type": "boolean"
     },
-    "has_active_pro_plan": {
+    "is_particulier": {
       "type": "boolean"
     },
     "is_livreur": {
       "type": "boolean"
     },
     "statut_livreur": {
-      "type": ["string", "null"],
-      "enum": ["pending", "approved", "rejected", "suspended", null]
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "pending",
+        "approved",
+        "rejected",
+        "suspended",
+        null
+      ]
+    },
+    "has_active_pro_plan": {
+      "type": "boolean"
+    },
+    "needs_plan": {
+      "type": "boolean"
+    },
+    "abonnement": {
+      "type": [
+        "object",
+        "array",
+        "null"
+      ],
+      "description": "Présent seulement si la relation abonnements est chargée (UserResource::whenLoaded) ; forme renvoyée par AbonnementResource."
+    },
+    "kyc_status": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ville": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "quartier": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "initiales": {
+      "type": "string"
+    },
+    "solde_portefeuille": {
+      "type": "string",
+      "description": "Solde wallet sérialisé en chaîne par UserResource (cast decimal:2 côté modèle)."
+    },
+    "boutique": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Payload boutique du service catalogue, présent seulement si le catalogue a répondu (UserResource::when)."
+    },
+    "created_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
     }
   },
-  "additionalProperties": true
+  "additionalProperties": false
 }

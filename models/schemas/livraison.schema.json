@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Livraison",
+  "description": "Mission de livraison (table livraisons du service auth). Projection minimale renvoyée par les contrôleurs admin et livreur : id, transaction_ref, livreur_id, statut, motif_annulation, motif_refus, created_at, updated_at. Aucun montant, PIN ni coordonnée privée n'est exposé ; le compteur interne tentatives (plafonné à 3) n'est pas sérialisé dans cette projection.",
+  "type": "object",
+  "required": [
+    "id",
+    "transaction_ref",
+    "livreur_id",
+    "statut"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "transaction_ref": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Référence logique (UUID) de la transaction escrow, sans clé étrangère interservices."
+    },
+    "livreur_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "statut": {
+      "type": "string",
+      "enum": [
+        "proposee",
+        "acceptee",
+        "en_cours",
+        "livree",
+        "annulee",
+        "refusee",
+        "echec"
+      ]
+    },
+    "motif_annulation": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "motif_refus": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "created_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": false
+}

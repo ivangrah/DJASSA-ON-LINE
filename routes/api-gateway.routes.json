@@ -37,6 +37,38 @@
       "note": "Choix initial uniquement ; n'accorde pas d'entitlement Pro"
     },
     {
+      "path": "/abonnements/formules",
+      "method": "GET",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "throttle": "60/min",
+      "note": "Catalogue des formules (gratuit, pro) ; protegee cote service (auth:sanctum) malgre des donnees non sensibles"
+    },
+    {
+      "path": "/abonnements/me",
+      "method": "GET",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "throttle": "60/min",
+      "note": "Abonnement et plan de l'utilisateur connecte ; livreur exempt du choix de plan (needs_plan) cote service"
+    },
+    {
+      "path": "/abonnements/upgrade",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "throttle": "60/min",
+      "note": "Cree l'intention Pro (reference DJASSA-PRO-*) et delegue le paiement au service escrow via le port interne signe ; aucun endpoint livreur payant distinct a ce jour (route:list)"
+    },
+    {
+      "path": "/abonnements/cancel",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "throttle": "60/min",
+      "note": "Resilie la formule Pro active ; ne degrade jamais un admin ni un livreur cote service"
+    },
+    {
       "path": "/auth/email/verify/send",
       "method": "POST",
       "service": "auth-subscription-service",
@@ -79,6 +111,13 @@
       "note": "Detail d'une mission livreur ; middleware livreur cote service"
     },
     {
+      "path": "/livreur/missions/par-transaction/{transaction_ref}",
+      "method": "GET",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "note": "Resolution mission par reference transaction ; parties uniquement (livreur assigne, acheteur ou vendeur), tiers 404 cote service"
+    },
+    {
       "path": "/livreur/missions/{id}/accept",
       "method": "POST",
       "service": "auth-subscription-service",
@@ -118,49 +157,56 @@
       "method": "GET",
       "service": "auth-subscription-service",
       "auth": true,
-      "role": "admin"
+      "role": "admin",
+      "throttle": "60/min"
     },
     {
       "path": "/admin/livreur/candidatures/{id}",
       "method": "GET",
       "service": "auth-subscription-service",
       "auth": true,
-      "role": "admin"
+      "role": "admin",
+      "throttle": "60/min"
     },
     {
       "path": "/admin/livreur/candidatures/{id}/approve",
       "method": "POST",
       "service": "auth-subscription-service",
       "auth": true,
-      "role": "admin"
+      "role": "admin",
+      "throttle": "60/min"
     },
     {
       "path": "/admin/livreur/candidatures/{id}/reject",
       "method": "POST",
       "service": "auth-subscription-service",
       "auth": true,
-      "role": "admin"
+      "role": "admin",
+      "throttle": "60/min"
     },
     {
       "path": "/admin/livreur/candidatures/{id}/suspend",
       "method": "POST",
       "service": "auth-subscription-service",
       "auth": true,
-      "role": "admin"
+      "role": "admin",
+      "throttle": "60/min"
     },
     {
       "path": "/admin/livreur/candidatures/{id}/reactivate",
       "method": "POST",
       "service": "auth-subscription-service",
       "auth": true,
-      "role": "admin"
+      "role": "admin",
+      "throttle": "60/min"
     },
     {
       "path": "/admin/livreur/candidatures/{id}/historique",
       "method": "GET",
       "service": "auth-subscription-service",
       "auth": true,
-      "role": "admin"
+      "role": "admin",
+      "throttle": "60/min"
     },
     {
       "path": "/admin/livreur/missions",
@@ -168,7 +214,8 @@
       "service": "auth-subscription-service",
       "auth": true,
       "role": "admin",
-      "note": "Creation/attribution de mission apres verification escrow signee cote service"
+      "note": "Creation/attribution de mission apres verification escrow signee cote service",
+      "throttle": "60/min"
     },
     {
       "path": "/products/mine",
@@ -193,11 +240,59 @@
       "note": "Boutique de l'utilisateur connecte ; filtre sur X-User-Id injecte par le gateway (auth_request requis)"
     },
     {
-      "path": "/troc/offres",
+      "path": "/barter-offers",
+      "method": "GET",
+      "service": "troc-engine-service",
+      "auth": true,
+      "note": "Liste des offres de troc (utilise par web/mobile)"
+    },
+    {
+      "path": "/barter-offers",
       "method": "POST",
       "service": "troc-engine-service",
       "auth": true,
-      "note": "Exige un plan choisi"
+      "note": "Creation d'offre de troc (utilise par web/mobile) ; exige un plan choisi"
+    },
+    {
+      "path": "/barter-offers/{offre}",
+      "method": "GET",
+      "service": "troc-engine-service",
+      "auth": true
+    },
+    {
+      "path": "/barter-offers/{offre}/respond",
+      "method": "PATCH",
+      "service": "troc-engine-service",
+      "auth": true,
+      "note": "Reponse a une offre recue (utilise par web/mobile)"
+    },
+    {
+      "path": "/trocs",
+      "method": "GET",
+      "service": "troc-engine-service",
+      "auth": true,
+      "note": "Alias de /barter-offers expose par le service troc"
+    },
+    {
+      "path": "/trocs",
+      "method": "POST",
+      "service": "troc-engine-service",
+      "auth": true,
+      "note": "Alias de creation d'offre de troc expose par le service troc"
+    },
+    {
+      "path": "/trocs/{offre}",
+      "method": "GET",
+      "service": "troc-engine-service",
+      "auth": true,
+      "note": "Alias de detail d'offre de troc expose par le service troc"
+    },
+    {
+      "path": "/trocs/{offre}/respond",
+      "method": "PATCH",
+      "service": "troc-engine-service",
+      "auth": true,
+      "note": "Alias de reponse a une offre expose par le service troc"
     },
     {
       "path": "/escrow/checkout",
@@ -229,6 +324,48 @@
       "service": "escrow-payment-service",
       "auth": true,
       "note": "Validation PIN remise (acheteur) ; tentatives limitees cote service, X-User-Id injecte par le gateway"
+    },
+    {
+      "path": "/escrow/transactions/{transaction}/cod",
+      "method": "GET",
+      "service": "escrow-payment-service",
+      "auth": true,
+      "note": "COD Lot 2 (paiement a la livraison) ; acteur = X-User-Id valide par le gateway (auth_request sur /api/v1/escrow/)"
+    },
+    {
+      "path": "/escrow/transactions/{transaction}/cod/presenter",
+      "method": "POST",
+      "service": "escrow-payment-service",
+      "auth": true,
+      "note": "COD Lot 2 ; vendeur presente l'article au livreur, acteur = X-User-Id valide par le gateway"
+    },
+    {
+      "path": "/escrow/transactions/{transaction}/cod/confirmer-reception",
+      "method": "POST",
+      "service": "escrow-payment-service",
+      "auth": true,
+      "note": "COD Lot 2 ; confirmation reception cote acheteur, acteur = X-User-Id valide par le gateway"
+    },
+    {
+      "path": "/escrow/transactions/{transaction}/cod/confirmer-paiement",
+      "method": "POST",
+      "service": "escrow-payment-service",
+      "auth": true,
+      "note": "COD Lot 2 ; confirmation paiement espece au livreur, acteur = X-User-Id valide par le gateway"
+    },
+    {
+      "path": "/escrow/transactions/{transaction}/cod/refuser-porte",
+      "method": "POST",
+      "service": "escrow-payment-service",
+      "auth": true,
+      "note": "COD Lot 2 ; refus de paiement a la porte, acteur = X-User-Id valide par le gateway"
+    },
+    {
+      "path": "/escrow/transactions/{transaction}/cod/convertir",
+      "method": "POST",
+      "service": "escrow-payment-service",
+      "auth": true,
+      "note": "COD Lot 3 ; conversion en paiement a la livraison (body commune_destination), acteur = acheteur via X-User-Id valide par le gateway"
     },
     {
       "path": "/escrow/webhooks/geniuspay",
@@ -279,7 +416,8 @@
       "service": "escrow-payment-service",
       "auth": true,
       "role": "admin",
-      "note": "Remboursement total/partiel ; Idempotency-Key obligatoire"
+      "note": "Remboursement total/partiel ; Idempotency-Key obligatoire",
+      "throttle": "10/min"
     },
     {
       "path": "/escrow/admin/transactions/{transaction}/payout",
@@ -287,7 +425,8 @@
       "service": "escrow-payment-service",
       "auth": true,
       "role": "admin",
-      "note": "Reversement Mobile Money vendeur/livreur ; Idempotency-Key obligatoire"
+      "note": "Reversement Mobile Money vendeur/livreur ; Idempotency-Key obligatoire",
+      "throttle": "10/min"
     },
     {
       "path": "/internal/escrow/transactions/{id}/refund",
@@ -357,42 +496,249 @@
       "method": "GET",
       "service": "catalog-boutique-service",
       "auth": true,
-      "role": "admin"
+      "role": "admin",
+      "throttle": "60/min"
     },
     {
       "path": "/admin/publicites",
       "method": "POST",
       "service": "catalog-boutique-service",
       "auth": true,
-      "role": "admin"
+      "role": "admin",
+      "throttle": "60/min"
     },
     {
       "path": "/admin/publicites/{id}",
       "method": "GET",
       "service": "catalog-boutique-service",
       "auth": true,
-      "role": "admin"
+      "role": "admin",
+      "throttle": "60/min"
     },
     {
       "path": "/admin/publicites/{id}",
       "method": "PUT",
       "service": "catalog-boutique-service",
       "auth": true,
-      "role": "admin"
+      "role": "admin",
+      "throttle": "60/min"
     },
     {
       "path": "/admin/publicites/{id}",
       "method": "DELETE",
       "service": "catalog-boutique-service",
       "auth": true,
-      "role": "admin"
+      "role": "admin",
+      "throttle": "60/min"
     },
     {
       "path": "/admin/publicites/{id}/toggle",
       "method": "POST",
       "service": "catalog-boutique-service",
       "auth": true,
-      "role": "admin"
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/users",
+      "method": "GET",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/users",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/users/{id}",
+      "method": "GET",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/users/{id}",
+      "method": "PUT",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/users/{id}",
+      "method": "DELETE",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/users/{id}/reset-password",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/profile",
+      "method": "GET",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/profile",
+      "method": "PATCH",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/audit",
+      "method": "GET",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/maintenance",
+      "method": "GET",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/maintenance",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/offres",
+      "method": "GET",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/offres",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/offres/{id}",
+      "method": "PUT",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/offres/{id}",
+      "method": "DELETE",
+      "service": "auth-subscription-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/catalog/boutiques",
+      "method": "GET",
+      "service": "catalog-boutique-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/catalog/boutiques",
+      "method": "POST",
+      "service": "catalog-boutique-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/catalog/boutiques/finances",
+      "method": "GET",
+      "service": "catalog-boutique-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/catalog/boutiques/{id}",
+      "method": "GET",
+      "service": "catalog-boutique-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/catalog/boutiques/{id}",
+      "method": "PUT",
+      "service": "catalog-boutique-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/catalog/boutiques/{id}",
+      "method": "DELETE",
+      "service": "catalog-boutique-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/campaigns",
+      "method": "GET",
+      "service": "notification-chat-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/campaigns",
+      "method": "POST",
+      "service": "notification-chat-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/admin/campaigns/estimate",
+      "method": "POST",
+      "service": "notification-chat-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min"
+    },
+    {
+      "path": "/escrow/admin/webhooks",
+      "method": "GET",
+      "service": "escrow-payment-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "10/min",
+      "note": "Page admin Securite (AdminSecurite.jsx) ; zone escrow stricte 10/min burst 5"
     }
   ]
 }
