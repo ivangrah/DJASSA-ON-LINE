@@ -8,7 +8,10 @@ import { ArrowLeftRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, Store } fr
 import Svg, { Path } from 'react-native-svg';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { Couleurs, Polices, Ombres } from '../theme';
+import { Couleurs, Polices } from '../theme';
+
+/** Branche démo (préremplissage, Google dev, encadré) : dev uniquement, jamais rendue en production. */
+const SHOW_DEMO_DEV = typeof __DEV__ !== 'undefined' && __DEV__;
 
 function GoogleGlyph() {
   return (
@@ -25,8 +28,8 @@ export default function LoginScreen() {
   const navigation = useNavigation();
   const { login, loginWithGoogle } = useAuth();
   const toast = useToast();
-  const [email, setEmail] = useState('koffi@djassaonline.ci');
-  const [password, setPassword] = useState('password');
+  const [email, setEmail] = useState(SHOW_DEMO_DEV ? 'koffi@djassaonline.ci' : '');
+  const [password, setPassword] = useState(SHOW_DEMO_DEV ? 'password' : '');
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -43,6 +46,7 @@ export default function LoginScreen() {
   };
 
   const googleDev = async () => {
+    if (!SHOW_DEMO_DEV) return;
     setLoading(true);
     try {
       await loginWithGoogle('dev.testeur-mobile');
@@ -59,7 +63,7 @@ export default function LoginScreen() {
       {/* Panneau de marque */}
       <View style={styles.brandPanel}>
         <Text style={styles.brandLogo}>Djassa <Text style={styles.brandLogoRed}>Online</Text></Text>
-        <ArrowLeftRight size={34} color={Couleurs.red} style={{ marginTop: 18 }} />
+        <ArrowLeftRight size={28} color={Couleurs.white} style={{ marginTop: 18 }} />
         <Text style={styles.brandTitle}>Le marché d'Abidjan{'\n'}dans ta <Text style={styles.brandTitleRed}>poche.</Text></Text>
         <View style={styles.brandPoints}>
           {[
@@ -68,7 +72,7 @@ export default function LoginScreen() {
             { Icon: Store, text: 'Boutiques Pro neuf, factures PDF' },
           ].map(({ Icon, text }, i) => (
             <View key={i} style={styles.brandPoint}>
-              <Icon size={13} color={Couleurs.red} />
+              <Icon size={16} color={Couleurs.white} />
               <Text style={styles.brandPointText}>{text}</Text>
             </View>
           ))}
@@ -81,18 +85,22 @@ export default function LoginScreen() {
           <Text style={styles.title}>Connexion</Text>
           <Text style={styles.subtitle}>Retrouvez vos annonces, trocs et ventes flash.</Text>
 
-          <TouchableOpacity style={styles.googleButton} onPress={googleDev} disabled={loading} accessibilityRole="button">
-            <GoogleGlyph />
-            <Text style={styles.googleButtonText}>Continuer avec Google <Text style={styles.googleDevTag}>(dev)</Text></Text>
-          </TouchableOpacity>
+          {SHOW_DEMO_DEV && (
+            <>
+              <TouchableOpacity style={styles.googleButton} onPress={googleDev} disabled={loading} accessibilityRole="button">
+                <GoogleGlyph />
+                <Text style={styles.googleButtonText}>Continuer avec Google <Text style={styles.googleDevTag}>(dev)</Text></Text>
+              </TouchableOpacity>
 
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} /><Text style={styles.dividerText}>ou e-mail</Text><View style={styles.dividerLine} />
-          </View>
+              <View style={styles.divider}>
+                <View style={styles.dividerLine} /><Text style={styles.dividerText}>ou e-mail</Text><View style={styles.dividerLine} />
+              </View>
+            </>
+          )}
 
           <Text style={styles.label}>E-mail</Text>
           <View style={styles.inputRow}>
-            <Mail size={16} color={Couleurs.slate} />
+            <Mail size={20} color={Couleurs.slate} />
             <TextInput
               style={styles.input}
               value={email}
@@ -107,7 +115,7 @@ export default function LoginScreen() {
 
           <Text style={styles.label}>Mot de passe</Text>
           <View style={styles.inputRow}>
-            <LockKeyhole size={16} color={Couleurs.slate} />
+            <LockKeyhole size={20} color={Couleurs.slate} />
             <TextInput
               style={styles.input}
               value={password}
@@ -117,22 +125,24 @@ export default function LoginScreen() {
               placeholder="••••••••"
               placeholderTextColor={Couleurs.slate}
             />
-            <TouchableOpacity onPress={() => setShowPwd((v) => !v)} accessibilityLabel={showPwd ? 'Masquer' : 'Afficher'} hitSlop={8}>
-              {showPwd ? <EyeOff size={17} color={Couleurs.slate} /> : <Eye size={17} color={Couleurs.slate} />}
+            <TouchableOpacity onPress={() => setShowPwd((v) => !v)} style={styles.pwdEye} accessibilityLabel={showPwd ? 'Masquer' : 'Afficher'} accessibilityRole="button">
+              {showPwd ? <EyeOff size={20} color={Couleurs.slate} /> : <Eye size={20} color={Couleurs.slate} />}
             </TouchableOpacity>
           </View>
 
           <TouchableOpacity style={[styles.submitButton, loading && styles.submitButtonDisabled]} onPress={submit} disabled={loading} accessibilityRole="button">
-            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitButtonText}>Se connecter</Text>}
+            {loading ? <ActivityIndicator color={Couleurs.white} /> : <Text style={styles.submitButtonText}>Se connecter</Text>}
           </TouchableOpacity>
 
           <TouchableOpacity onPress={() => navigation.navigate('Register')} style={styles.switchRow} accessibilityRole="button">
             <Text style={styles.switchText}>Pas encore de compte ? <Text style={styles.switchLink}>Créer mon compte</Text></Text>
           </TouchableOpacity>
 
-          <View style={styles.demoBox}>
-            <Text style={styles.demoText}>Démo — koffi@djassaonline.ci / password (particulier){'\n'}bakayoko@djassaonline.ci / password (Quincaillerie Moderne)</Text>
-          </View>
+          {SHOW_DEMO_DEV && (
+            <View style={styles.demoBox}>
+              <Text style={styles.demoText}>Démo — koffi@djassaonline.ci / password (particulier){'\n'}bakayoko@djassaonline.ci / password (Quincaillerie Moderne)</Text>
+            </View>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -140,41 +150,42 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Couleurs.black },
+  safe: { flex: 1, backgroundColor: Couleurs.red },
   brandPanel: { paddingHorizontal: 22, paddingTop: 14, paddingBottom: 18 },
-  brandLogo: { fontFamily: Polices.jakarta, fontSize: 17, color: '#fff' },
-  brandLogoRed: { color: Couleurs.red },
-  brandTitle: { fontFamily: Polices.jakarta, fontSize: 24, lineHeight: 31, color: '#fff', marginTop: 10 },
-  brandTitleRed: { color: Couleurs.red },
+  brandLogo: { fontFamily: Polices.jakarta, fontSize: 20, color: Couleurs.white },
+  brandLogoRed: { color: Couleurs.white },
+  brandTitle: { fontFamily: Polices.jakarta, fontSize: 24, lineHeight: 31, color: Couleurs.white, marginTop: 10 },
+  brandTitleRed: { color: Couleurs.white },
   brandPoints: { gap: 6, marginTop: 12 },
   brandPoint: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  brandPointText: { fontFamily: Polices.inter, fontSize: 11, color: 'rgba(255,255,255,0.75)' },
+  brandPointText: { fontFamily: Polices.inter, fontSize: 12, color: Couleurs.white },
 
-  formWrap: { flex: 1, backgroundColor: Couleurs.cloud, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
-  formScroll: { padding: 22, gap: 2 },
-  title: { fontFamily: Polices.jakarta, fontSize: 22, color: Couleurs.black },
-  subtitle: { fontFamily: Polices.inter, fontSize: 11, color: Couleurs.slate, marginTop: 2 },
+  formWrap: { flex: 1, backgroundColor: Couleurs.white, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  formScroll: { padding: 22, gap: 2, paddingBottom: 32 },
+  title: { fontFamily: Polices.jakarta, fontSize: 24, color: Couleurs.black },
+  subtitle: { fontFamily: Polices.inter, fontSize: 13, lineHeight: 18, color: Couleurs.slate, marginTop: 4 },
 
-  googleButton: { flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.black, borderRadius: 999, height: 50, marginTop: 14 },
-  googleButtonText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 12 },
-  googleDevTag: { fontSize: 9, color: 'rgba(255,255,255,0.55)', fontFamily: Polices.inter },
+  googleButton: { flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.surface1, borderRadius: 16, height: 52, marginTop: 14 },
+  googleButtonText: { color: Couleurs.black, fontFamily: Polices.jakartaBold, fontSize: 13 },
+  googleDevTag: { fontSize: 12, color: Couleurs.slate, fontFamily: Polices.inter },
 
   divider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 12 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: 'rgba(18,18,18,0.1)' },
-  dividerText: { fontSize: 9, color: Couleurs.slate, letterSpacing: 1.2, fontFamily: Polices.interSemi, textTransform: 'uppercase' },
+  dividerLine: { flex: 1, height: 1, backgroundColor: Couleurs.surface2 },
+  dividerText: { fontSize: 12, color: Couleurs.slate, letterSpacing: 0.8, fontFamily: Polices.interSemi, textTransform: 'uppercase' },
 
-  label: { fontFamily: Polices.jakartaBold, fontSize: 9.5, color: Couleurs.slate, letterSpacing: 1, textTransform: 'uppercase', marginTop: 8, marginBottom: 5 },
-  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#fff', borderWidth: 1.5, borderColor: 'rgba(18,18,18,0.12)', borderRadius: 14, paddingHorizontal: 14, height: 50 },
-  input: { flex: 1, fontFamily: Polices.inter, fontSize: 13, color: Couleurs.black },
+  label: { fontFamily: Polices.jakartaBold, fontSize: 13, color: Couleurs.ink, marginTop: 10, marginBottom: 6 },
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: Couleurs.surface1, borderRadius: 14, paddingHorizontal: 14, height: 52 },
+  input: { flex: 1, fontFamily: Polices.inter, fontSize: 14, color: Couleurs.black },
+  pwdEye: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 
-  submitButton: { alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.red, borderRadius: 16, height: 52, marginTop: 16, ...Ombres.pop },
+  submitButton: { alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.red, borderRadius: 16, height: 52, marginTop: 16 },
   submitButtonDisabled: { opacity: 0.6 },
-  submitButtonText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 13.5 },
+  submitButtonText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 14 },
 
-  switchRow: { alignItems: 'center', marginTop: 12 },
-  switchText: { fontFamily: Polices.inter, fontSize: 12, color: Couleurs.slate },
+  switchRow: { alignItems: 'center', justifyContent: 'center', marginTop: 12, minHeight: 44 },
+  switchText: { fontFamily: Polices.inter, fontSize: 13, color: Couleurs.slate },
   switchLink: { color: Couleurs.red, fontFamily: Polices.interSemi },
 
-  demoBox: { backgroundColor: Couleurs.cloud, borderRadius: 12, padding: 10, marginTop: 14 },
-  demoText: { fontFamily: Polices.inter, fontSize: 9, color: Couleurs.slate, lineHeight: 14, textAlign: 'center' },
+  demoBox: { backgroundColor: Couleurs.surface1, borderRadius: 12, padding: 10, marginTop: 14 },
+  demoText: { fontFamily: Polices.inter, fontSize: 12, color: Couleurs.slate, lineHeight: 17, textAlign: 'center' },
 });

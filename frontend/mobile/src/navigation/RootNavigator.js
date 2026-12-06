@@ -22,6 +22,15 @@ import MonDjassaScreen from '../screens/MonDjassaScreen';
 import ProDashboardScreen from '../screens/ProDashboardScreen';
 import LoginScreen from '../screens/LoginScreen';
 import RegisterScreen from '../screens/RegisterScreen';
+import ErrorBoundary from '../components/ErrorBoundary';
+import NotFoundScreen from '../screens/errors/NotFoundScreen';
+import OfflineScreen from '../screens/errors/OfflineScreen';
+import ServerErrorScreen from '../screens/errors/ServerErrorScreen';
+import ForbiddenScreen from '../screens/errors/ForbiddenScreen';
+import SessionExpiredScreen from '../screens/errors/SessionExpiredScreen';
+import CandidatureLivreurScreen from '../screens/livreur/CandidatureLivreurScreen';
+import LivreurEspaceScreen from '../screens/livreur/LivreurEspaceScreen';
+import AbonnementScreen from '../screens/livreur/AbonnementScreen';
 
 const Stack = createNativeStackNavigator();
 const AuthStack = createNativeStackNavigator();
@@ -61,7 +70,7 @@ function MessagesTabIcon({ focused, color }) {
 }
 
 /** Bouton central `+` rouge (Publier) — cercle surélevé */
-function PublishTabButton({ children, onPress, accessibilityState }) {
+function PublishTabButton({ onPress, accessibilityState }) {
   return (
     <TouchableOpacity
       onPress={onPress}
@@ -86,7 +95,7 @@ function MainTabs() {
         headerShown: false,
         tabBarActiveTintColor: Couleurs.red,
         tabBarInactiveTintColor: Couleurs.slate,
-        tabBarLabelStyle: { fontFamily: Polices.interSemi, fontSize: 9, marginBottom: 2 },
+        tabBarLabelStyle: { fontFamily: Polices.interSemi, fontSize: 12, marginBottom: 2 },
         tabBarStyle: {
           height: Platform.OS === 'ios' ? 84 : 64,
           paddingTop: 6,
@@ -142,7 +151,7 @@ function RootNavigator() {
       <View style={styles.splash}>
         <Image source={require('../../assets/splash-icon.png')} style={styles.splashArt} resizeMode="contain" accessibilityLabel="Djassa Online" />
         <Text style={styles.splashWordmark}>DJASSA<Text style={styles.splashWordmarkLight}> ONLINE</Text></Text>
-        <ActivityIndicator color="#000000" style={{ marginTop: 22 }} />
+        <ActivityIndicator color="#FFFFFF" style={{ marginTop: 22 }} />
       </View>
     );
   }
@@ -155,6 +164,15 @@ function RootNavigator() {
           <Stack.Screen name="Article" component={ProductDetailScreen} options={{ presentation: 'modal' }} />
           <Stack.Screen name="Thread" component={ThreadScreen} />
           <Stack.Screen name="ProDashboard" component={ProDashboardScreen} />
+          {/* Écrans d'erreur — repli route inconnue (wildcard linking) non activé : navigation explicite uniquement */}
+          <Stack.Screen name="NotFound" component={NotFoundScreen} />
+          <Stack.Screen name="Offline" component={OfflineScreen} />
+          <Stack.Screen name="ServerError" component={ServerErrorScreen} />
+          <Stack.Screen name="Forbidden" component={ForbiddenScreen} />
+          <Stack.Screen name="SessionExpired" component={SessionExpiredScreen} />
+          <Stack.Screen name="CandidatureLivreur" component={CandidatureLivreurScreen} />
+          <Stack.Screen name="LivreurEspace" component={LivreurEspaceScreen} />
+          <Stack.Screen name="Abonnement" component={AbonnementScreen} />
         </>
       ) : (
         <Stack.Screen name="Auth" component={AuthFlow} />
@@ -200,7 +218,9 @@ export default function Root() {
       <AuthProvider>
         <ToastProvider>
           <NavigationContainer linking={linking} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: Couleurs.cloud } }}>
-            <RootNavigator />
+            <ErrorBoundary>
+              <RootNavigator />
+            </ErrorBoundary>
           </NavigationContainer>
         </ToastProvider>
       </AuthProvider>
@@ -209,20 +229,20 @@ export default function Root() {
 }
 
 const styles = StyleSheet.create({
-  splash: { flex: 1, backgroundColor: '#ED0F02', alignItems: 'center', justifyContent: 'center' },
+  splash: { flex: 1, backgroundColor: '#780000', alignItems: 'center', justifyContent: 'center' },
   splashArt: { width: 168, height: 168 },
-  splashWordmark: { marginTop: 26, fontFamily: Polices.jakarta, fontSize: 21, letterSpacing: 2, color: '#000000' },
-  splashWordmarkLight: { color: 'rgba(0,0,0,0.55)', fontFamily: Polices.jakartaSemi },
+  splashWordmark: { marginTop: 26, fontFamily: Polices.jakarta, fontSize: 21, letterSpacing: 2, color: '#FFFFFF' },
+  splashWordmarkLight: { color: 'rgba(255,255,255,0.75)', fontFamily: Polices.jakartaSemi },
   badge: {
-    position: 'absolute', top: -4, right: -6, minWidth: 15, height: 15, borderRadius: 8,
+    position: 'absolute', top: -4, right: -6, minWidth: 20, height: 20, borderRadius: 10,
     backgroundColor: Couleurs.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3,
   },
-  badgeText: { color: '#fff', fontSize: 8, fontWeight: '800' },
+  badgeText: { color: '#fff', fontSize: 12, fontWeight: '800' },
   publishButtonWrap: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: Platform.OS === 'ios' ? 18 : 8 },
   publishButton: {
     width: 56, height: 56, borderRadius: 28, backgroundColor: Couleurs.red, marginTop: -28,
     alignItems: 'center', justifyContent: 'center',
     shadowColor: Couleurs.red, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.45, shadowRadius: 12, elevation: 10,
   },
-  publishLabel: { color: Couleurs.red, fontFamily: Polices.interSemi, fontSize: 9, marginTop: 2 },
+  publishLabel: { color: Couleurs.red, fontFamily: Polices.interSemi, fontSize: 12, marginTop: 2 },
 });

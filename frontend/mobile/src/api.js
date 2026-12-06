@@ -9,7 +9,7 @@ import * as SecureStore from 'expo-secure-store';
  */
 export const API_BASE =
   process.env.EXPO_PUBLIC_API_URL ??
-  (Platform.OS === 'android' ? 'http://10.0.2.2:8899/api/v1' : 'http://127.0.0.1:8899/api/v1');
+  (Platform.OS === 'android' ? 'http://10.0.2.2:8080/api/v1' : 'http://127.0.0.1:8080/api/v1');
 
 const TOKEN_KEY = 'djassa_token';
 

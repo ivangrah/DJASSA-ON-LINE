@@ -5,6 +5,15 @@ const AuthContext = createContext(null);
 
 const USER_KEY = 'djassa_user';
 
+/** Normalise le rôle (miroir du web) : ancien schéma pro_seller/user → vendeur_pro/particulier. */
+function normalizeUser(raw) {
+  if (!raw) return null;
+  const role = raw.role === 'user' ? 'particulier'
+    : raw.role === 'pro_seller' ? 'vendeur_pro'
+      : raw.role;
+  return { ...raw, role };
+}
+
 async function readUser() {
   try {
     const raw = globalThis.localStorage?.getItem(USER_KEY);
@@ -31,10 +40,11 @@ export function AuthProvider({ children }) {
   const [booted, setBooted] = useState(false);
 
   const persist = useCallback(async (nextUser, nextToken) => {
-    setUser(nextUser);
+    const normalized = normalizeUser(nextUser);
+    setUser(normalized);
     setTokenState(nextToken);
     await setToken(nextToken);
-    await writeUser(nextUser);
+    await writeUser(normalized);
   }, []);
 
   useEffect(() => {
@@ -45,10 +55,13 @@ export function AuthProvider({ children }) {
       ]);
       if (tok) {
         setTokenState(tok);
-        if (usr) setUser(usr);
+        if (usr) setUser(normalizeUser(usr));
         // Revalidation en tâche de fond
         api.get('/auth/me')
-          .then(({ data }) => writeUser(data.user).then(() => setUser(data.user)))
+          .then(({ data }) => {
+            const fresh = normalizeUser(data.user);
+            return writeUser(fresh).then(() => setUser(fresh));
+          })
           .catch(() => persist(null, null));
       }
       setBooted(true);
@@ -98,7 +111,7 @@ export function AuthProvider({ children }) {
     token,
     booted,
     isAuthenticated: Boolean(token),
-    isPro: user?.role === 'pro_seller',
+    isPro: user?.role === 'vendeur_pro',
     boutique: user?.boutique ?? null,
     login,
     register,

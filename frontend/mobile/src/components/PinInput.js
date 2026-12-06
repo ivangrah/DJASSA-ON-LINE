@@ -26,7 +26,7 @@ export default function PinInput({ onComplete }) {
         <TextInput
           key={i}
           ref={refs[i]}
-          style={styles.box}
+          style={[styles.box, d !== '' && styles.boxFilled]}
           value={d}
           onChangeText={(v) => handle(i, v)}
           onKeyPress={({ nativeEvent }) => handleKey(i, nativeEvent.key)}
@@ -42,9 +42,10 @@ export default function PinInput({ onComplete }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', justifyContent: 'center', gap: 12 },
+  row: { flexDirection: 'row', justifyContent: 'center', gap: 16 },
   box: {
-    width: 58, height: 66, borderRadius: 16, borderWidth: 2, borderColor: 'rgba(18,18,18,0.14)',
-    backgroundColor: Couleurs.mist, fontFamily: Polices.jakarta, fontSize: 26, color: Couleurs.black,
+    width: 64, height: 64, borderRadius: 32, borderWidth: 2, borderColor: Couleurs.slate,
+    backgroundColor: Couleurs.white, fontFamily: Polices.jakarta, fontSize: 26, color: Couleurs.black,
   },
+  boxFilled: { backgroundColor: Couleurs.red, borderColor: Couleurs.red, color: Couleurs.red },
 });

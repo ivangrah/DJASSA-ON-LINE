@@ -1,16 +1,19 @@
 /** Djassa Online — design tokens (mobile) */
 export const Couleurs = {
   red: '#780000',
+  // redStrong / redDark : réserve d'état « pressed » du rouge, jamais en fond courant.
   redStrong: '#5C0000',
   redDark: '#4A0000',
   redSoft: '#F6F6F6',
   black: '#121212',
-  ink: '#0F172A',
+  ink: '#121212',
   white: '#FFFFFF',
-  cloud: '#F5F5F5',
-  mist: '#F8FAFC',
-  slate: '#64748B',
-  flashGradient: ['#780000', '#5C0000', '#900000'],
+  cloud: '#F6F6F6',
+  mist: '#F6F6F6',
+  slate: '#757575',
+  surface1: '#F6F6F6',
+  surface2: '#EFEFEF',
+  success: '#1B7F46',
 };
 
 export const Polices = {

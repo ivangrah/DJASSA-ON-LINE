@@ -4,11 +4,14 @@ import {
   StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { ArrowLeftRight, Eye, EyeOff, LockKeyhole, Mail, Store, UserRound } from 'lucide-react-native';
+import { ArrowLeftRight, Check, Eye, EyeOff, LockKeyhole, Store, UserRound } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { Couleurs, Polices, Ombres } from '../theme';
+import { Couleurs, Polices } from '../theme';
+
+/** Branche démo (Google dev) : dev uniquement, jamais rendue en production. */
+const SHOW_DEMO_DEV = typeof __DEV__ !== 'undefined' && __DEV__;
 
 function GoogleGlyph() {
   return (
@@ -51,9 +54,10 @@ export default function RegisterScreen() {
   };
 
   const googleDev = async () => {
+    if (!SHOW_DEMO_DEV) return;
     setLoading(true);
     try {
-      await loginWithGoogle('dev.testeur-mobile-inscription', asBoutique ? 'pro_seller' : 'user');
+      await loginWithGoogle('dev.testeur-mobile-inscription', asBoutique ? 'vendeur_pro' : 'particulier');
       toast.success('Compte créé.');
     } catch (e) {
       toast.error(e.response?.data?.message ?? 'Inscription Google impossible.');
@@ -64,39 +68,45 @@ export default function RegisterScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <View style={styles.banner}>
+        <ArrowLeftRight size={24} color={Couleurs.white} />
+        <Text style={styles.bannerWordmark}>Djassa <Text style={styles.bannerWordmarkLight}>Online</Text></Text>
+      </View>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <View style={styles.brandRow}>
-            <ArrowLeftRight size={26} color={Couleurs.red} />
-            <Text style={styles.brand}>Djassa <Text style={styles.brandRed}>Online</Text></Text>
-          </View>
           <Text style={styles.title}>Créer mon compte</Text>
           <Text style={styles.subtitle}>Rejoignez la marketplace de revente & troc de Côte d'Ivoire.</Text>
 
-          {/* Bascule Particulier / Boutique Pro */}
+          {/* Cartes de rôle Particulier / Boutique Pro */}
           <View style={styles.segment}>
-            <TouchableOpacity style={[styles.segmentButton, !asBoutique && styles.segmentButtonActive]} onPress={() => setAsBoutique(false)} accessibilityRole="tab" accessibilityState={{ selected: !asBoutique }}>
-              <UserRound size={14} color={!asBoutique ? Couleurs.black : Couleurs.slate} />
-              <View>
-                <Text style={[styles.segmentLabel, !asBoutique && styles.segmentLabelActive]}>Particulier</Text>
-                <Text style={styles.segmentHint}>Vendre · troquer</Text>
-              </View>
+            <TouchableOpacity style={[styles.roleCard, !asBoutique && styles.roleCardSelected]} onPress={() => setAsBoutique(false)} accessibilityRole="tab" accessibilityState={{ selected: !asBoutique }}>
+              {!asBoutique && (
+                <View style={styles.roleCheck}><Check size={16} color={Couleurs.white} strokeWidth={3} /></View>
+              )}
+              <UserRound size={26} color={!asBoutique ? Couleurs.red : Couleurs.ink} />
+              <Text style={styles.roleLabel}>Particulier</Text>
+              <Text style={styles.roleHint}>Vendre · troquer</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.segmentButton, styles.segmentButtonDark, asBoutique && styles.segmentButtonDarkActive]} onPress={() => setAsBoutique(true)} accessibilityRole="tab" accessibilityState={{ selected: asBoutique }}>
-              <Store size={14} color={asBoutique ? '#fff' : Couleurs.slate} />
-              <View>
-                <Text style={[styles.segmentLabel, asBoutique && styles.segmentLabelOnDark]}>Boutique Pro</Text>
-                <Text style={[styles.segmentHint, asBoutique && styles.segmentHintOnDark]}>Neufs · factures PDF</Text>
-              </View>
+            <TouchableOpacity style={[styles.roleCard, asBoutique && styles.roleCardSelected]} onPress={() => setAsBoutique(true)} accessibilityRole="tab" accessibilityState={{ selected: asBoutique }}>
+              {asBoutique && (
+                <View style={styles.roleCheck}><Check size={16} color={Couleurs.white} strokeWidth={3} /></View>
+              )}
+              <Store size={26} color={asBoutique ? Couleurs.red : Couleurs.ink} />
+              <Text style={styles.roleLabel}>Boutique Pro</Text>
+              <Text style={styles.roleHint}>Neufs · factures PDF</Text>
             </TouchableOpacity>
           </View>
 
-          <TouchableOpacity style={styles.googleButton} onPress={googleDev} disabled={loading} accessibilityRole="button">
-            <GoogleGlyph />
-            <Text style={styles.googleButtonText}>S'inscrire avec Google <Text style={styles.googleDevTag}>(dev)</Text></Text>
-          </TouchableOpacity>
+          {SHOW_DEMO_DEV && (
+            <>
+              <TouchableOpacity style={styles.googleButton} onPress={googleDev} disabled={loading} accessibilityRole="button">
+                <GoogleGlyph />
+                <Text style={styles.googleButtonText}>S'inscrire avec Google <Text style={styles.googleDevTag}>(dev)</Text></Text>
+              </TouchableOpacity>
 
-          <View style={styles.divider}><View style={styles.dividerLine} /><Text style={styles.dividerText}>ou e-mail</Text><View style={styles.dividerLine} /></View>
+              <View style={styles.divider}><View style={styles.dividerLine} /><Text style={styles.dividerText}>ou e-mail</Text><View style={styles.dividerLine} /></View>
+            </>
+          )}
 
           <Text style={styles.label}>Nom complet *</Text>
           <TextInput style={styles.input} value={form.nom} onChangeText={set('nom')} placeholder="Koffi N'Guessan" placeholderTextColor={Couleurs.slate} autoComplete="name" />
@@ -110,17 +120,17 @@ export default function RegisterScreen() {
           <Text style={styles.label}>Mot de passe *</Text>
           <View style={styles.pwdRow}>
             <View style={styles.inputRow}>
-              <LockKeyhole size={15} color={Couleurs.slate} />
+              <LockKeyhole size={16} color={Couleurs.slate} />
               <TextInput style={styles.inputInline} value={form.password} onChangeText={set('password')} placeholder="8 caractères min." placeholderTextColor={Couleurs.slate} secureTextEntry={!showPwd} autoComplete="new-password" />
             </View>
-            <TouchableOpacity onPress={() => setShowPwd((v) => !v)} hitSlop={8} accessibilityLabel={showPwd ? 'Masquer' : 'Afficher'}>
+            <TouchableOpacity onPress={() => setShowPwd((v) => !v)} style={styles.pwdEye} accessibilityLabel={showPwd ? 'Masquer' : 'Afficher'} accessibilityRole="button">
               {showPwd ? <EyeOff size={16} color={Couleurs.slate} /> : <Eye size={16} color={Couleurs.slate} />}
             </TouchableOpacity>
           </View>
           <TextInput style={[styles.input, { marginTop: 8 }]} value={form.password_confirmation} onChangeText={set('password_confirmation')} placeholder="Confirmez le mot de passe" placeholderTextColor={Couleurs.slate} secureTextEntry={!showPwd} autoComplete="new-password" />
 
           <TouchableOpacity style={[styles.submitButton, loading && styles.submitButtonDisabled]} onPress={submit} disabled={loading} accessibilityRole="button">
-            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitButtonText}>{asBoutique ? 'Créer mon compte Pro' : 'Créer mon compte'}</Text>}
+            {loading ? <ActivityIndicator color={Couleurs.white} /> : <Text style={styles.submitButtonText}>{asBoutique ? 'Créer mon compte Pro' : 'Créer mon compte'}</Text>}
           </TouchableOpacity>
 
           <TouchableOpacity onPress={() => navigation.navigate('Login')} style={styles.switchRow} accessibilityRole="button">
@@ -135,43 +145,40 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Couleurs.cloud },
   flex: { flex: 1 },
-  scroll: { padding: 22, gap: 2 },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  brand: { fontFamily: Polices.jakarta, fontSize: 16, color: Couleurs.black },
-  brandRed: { color: Couleurs.red },
-  title: { fontFamily: Polices.jakarta, fontSize: 23, color: Couleurs.black, marginTop: 8 },
-  subtitle: { fontFamily: Polices.inter, fontSize: 11, color: Couleurs.slate, marginTop: 1 },
+  scroll: { padding: 22, gap: 2, paddingBottom: 32 },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: Couleurs.red, paddingHorizontal: 22, paddingTop: 14, paddingBottom: 16 },
+  bannerWordmark: { fontFamily: Polices.jakarta, fontSize: 20, color: Couleurs.white },
+  bannerWordmarkLight: { color: Couleurs.white },
+  title: { fontFamily: Polices.jakarta, fontSize: 24, color: Couleurs.black, marginTop: 4 },
+  subtitle: { fontFamily: Polices.inter, fontSize: 13, lineHeight: 18, color: Couleurs.slate, marginTop: 4 },
 
-  segment: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  segmentButton: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', borderWidth: 1.5, borderColor: 'rgba(18,18,18,0.12)', borderRadius: 16, padding: 12, backgroundColor: '#fff' },
-  segmentButtonActive: { borderColor: Couleurs.red, backgroundColor: 'rgba(225,29,72,0.05)' },
-  segmentButtonDark: { borderColor: 'rgba(18,18,18,0.08)', backgroundColor: Couleurs.black },
-  segmentButtonDarkActive: { borderColor: Couleurs.red },
-  segmentLabel: { fontFamily: Polices.jakartaBold, fontSize: 10.5, color: Couleurs.black },
-  segmentLabelActive: { color: Couleurs.red },
-  segmentLabelOnDark: { color: '#fff' },
-  segmentHint: { fontFamily: Polices.inter, fontSize: 8, color: Couleurs.slate },
-  segmentHintOnDark: { color: 'rgba(255,255,255,0.6)' },
+  segment: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  roleCard: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: Couleurs.white, borderRadius: 18, paddingVertical: 18, paddingHorizontal: 8, minHeight: 112 },
+  roleCardSelected: { borderWidth: 2, borderColor: Couleurs.red },
+  roleCheck: { position: 'absolute', top: 8, right: 8, width: 24, height: 24, borderRadius: 12, backgroundColor: Couleurs.red, alignItems: 'center', justifyContent: 'center' },
+  roleLabel: { fontFamily: Polices.jakartaBold, fontSize: 14, color: Couleurs.black, marginTop: 4, textAlign: 'center' },
+  roleHint: { fontFamily: Polices.inter, fontSize: 12, color: Couleurs.slate, textAlign: 'center' },
 
-  googleButton: { flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.black, borderRadius: 999, height: 50, marginTop: 12 },
-  googleButtonText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 12 },
-  googleDevTag: { fontSize: 9, color: 'rgba(255,255,255,0.55)', fontFamily: Polices.inter },
+  googleButton: { flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.white, borderRadius: 16, height: 52, marginTop: 14 },
+  googleButtonText: { color: Couleurs.black, fontFamily: Polices.jakartaBold, fontSize: 13 },
+  googleDevTag: { fontSize: 12, color: Couleurs.slate, fontFamily: Polices.inter },
 
   divider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 12 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: 'rgba(18,18,18,0.1)' },
-  dividerText: { fontSize: 9, color: Couleurs.slate, letterSpacing: 1.2, fontFamily: Polices.interSemi, textTransform: 'uppercase' },
+  dividerLine: { flex: 1, height: 1, backgroundColor: Couleurs.surface2 },
+  dividerText: { fontSize: 12, color: Couleurs.slate, letterSpacing: 0.8, fontFamily: Polices.interSemi, textTransform: 'uppercase' },
 
-  label: { fontFamily: Polices.jakartaBold, fontSize: 9.5, color: Couleurs.slate, letterSpacing: 1, textTransform: 'uppercase', marginTop: 10, marginBottom: 5 },
-  input: { backgroundColor: '#fff', borderWidth: 1.5, borderColor: 'rgba(18,18,18,0.12)', borderRadius: 14, paddingHorizontal: 14, height: 50, fontFamily: Polices.inter, fontSize: 13, color: Couleurs.black },
-  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, backgroundColor: '#fff', borderWidth: 1.5, borderColor: 'rgba(18,18,18,0.12)', borderRadius: 14, paddingHorizontal: 14, height: 50 },
-  inputInline: { flex: 1, fontFamily: Polices.inter, fontSize: 13, color: Couleurs.black },
-  pwdRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  label: { fontFamily: Polices.jakartaBold, fontSize: 13, color: Couleurs.ink, marginTop: 12, marginBottom: 6 },
+  input: { backgroundColor: Couleurs.white, borderRadius: 14, paddingHorizontal: 14, height: 52, fontFamily: Polices.inter, fontSize: 14, color: Couleurs.black },
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, backgroundColor: Couleurs.white, borderRadius: 14, paddingHorizontal: 14, height: 52 },
+  inputInline: { flex: 1, fontFamily: Polices.inter, fontSize: 14, color: Couleurs.black },
+  pwdRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pwdEye: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 
-  submitButton: { alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.red, borderRadius: 16, height: 52, marginTop: 16, ...Ombres.pop },
+  submitButton: { alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.red, borderRadius: 16, height: 52, marginTop: 16 },
   submitButtonDisabled: { opacity: 0.6 },
-  submitButtonText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 13.5 },
+  submitButtonText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 14 },
 
-  switchRow: { alignItems: 'center', marginTop: 12 },
-  switchText: { fontFamily: Polices.inter, fontSize: 12, color: Couleurs.slate },
+  switchRow: { alignItems: 'center', justifyContent: 'center', marginTop: 12, minHeight: 44 },
+  switchText: { fontFamily: Polices.inter, fontSize: 13, color: Couleurs.slate },
   switchLink: { color: Couleurs.red, fontFamily: Polices.interSemi },
 });

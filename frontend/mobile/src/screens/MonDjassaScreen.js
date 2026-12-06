@@ -4,7 +4,7 @@ import {
   TouchableOpacity, View,
 } from 'react-native';
 import {
-  BadgeCheck, LayoutDashboard, LogOut, ShieldCheck, Trash2, Wallet,
+  Check, ChevronRight, LayoutDashboard, Lock, LogOut, Shield, ShieldCheck, Trash2, Truck, Wallet,
 } from 'lucide-react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
@@ -13,9 +13,11 @@ import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { ARTICLE_STATUS, ESCROW_STATUS, formatFCFA, timeAgo } from '../lib/format';
-import { Couleurs, Polices, Ombres } from '../theme';
-import Avatar from '../components/Avatar';
+import { Couleurs, Polices } from '../theme';
 import PinInput from '../components/PinInput';
+import CodActions from '../components/CodActions';
+import MissionSuivi from '../components/MissionSuivi';
+import ConversionCod from '../components/ConversionCod';
 
 export default function MonDjassaScreen() {
   const navigation = useNavigation();
@@ -27,6 +29,7 @@ export default function MonDjassaScreen() {
   const [loading, setLoading] = useState(true);
   const [pinFor, setPinFor] = useState(null);
   const [pinSuccess, setPinSuccess] = useState(null);
+  const [livreurStatut, setLivreurStatut] = useState(null);
 
   const load = async () => {
     if (!isAuthenticated) return;
@@ -41,6 +44,12 @@ export default function MonDjassaScreen() {
       // silencieux
     } finally {
       setLoading(false);
+    }
+    try {
+      const { data } = await api.get('/livreur/candidature');
+      setLivreurStatut(data?.data?.statut ?? null);
+    } catch {
+      setLivreurStatut(null);
     }
   };
 
@@ -87,46 +96,66 @@ export default function MonDjassaScreen() {
         ListHeaderComponent={
           <>
             {/* En-tête profil */}
-            <View style={styles.profileCard}>
-              <View style={styles.profileRow}>
-                <Avatar name={user?.nom} size={66} tone="red" />
-                <View style={styles.profileBody}>
-                  <View style={styles.profileNameRow}>
-                    <Text style={styles.profileName} numberOfLines={1}>{user?.nom}</Text>
-                    {user?.kyc_status === 'verified' && <BadgeCheck size={16} color="#fff" fill={Couleurs.red} />}
-                  </View>
-                  <Text style={styles.profileContact} numberOfLines={1}>{user?.email ?? user?.telephone} · {user?.ville}</Text>
-                  <View style={styles.profileBadges}>
-                    <Text style={styles.roleBadge}>{isPro ? 'VENDEUR PRO' : 'PARTICULIER'}</Text>
-                    <View style={styles.scoreWrap}>
-                      <Text style={styles.scoreLabel}>Confiance</Text>
-                      <View style={styles.scoreTrack}><View style={[styles.scoreFill, { width: `${user?.score_confiance ?? 50}%` }]} /></View>
-                      <Text style={styles.scoreValue}>{user?.score_confiance ?? 50}</Text>
-                    </View>
-                  </View>
-                </View>
-                <TouchableOpacity style={styles.logoutButton} onPress={logout} accessibilityRole="button" accessibilityLabel="Se déconnecter">
-                  <LogOut size={18} color="rgba(255,255,255,0.6)" />
-                </TouchableOpacity>
+            <View style={styles.profileRow}>
+              <View style={styles.profileAvatar}>
+                <Text style={styles.profileInitials}>
+                  {(user?.nom ?? '?')
+                    .split(' ')
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((p) => p[0]?.toUpperCase())
+                    .join('')}
+                </Text>
               </View>
-
-              {/* Portefeuille */}
-              <View style={styles.walletRow}>
-                <View style={styles.walletLeft}>
-                  <Wallet size={19} color={Couleurs.red} />
-                  <View>
-                    <Text style={styles.walletLabel}>PORTEFEUILLE DJASSA</Text>
-                    <Text style={styles.walletValue}>{formatFCFA(user?.solde_portefeuille ?? 0)}</Text>
+              <View style={styles.profileBody}>
+                <Text style={styles.profileName} numberOfLines={1}>{user?.nom}</Text>
+                <Text style={styles.profileRole}>{isPro ? 'Vendeur Pro' : 'Particulier'}</Text>
+                {user?.kyc_status === 'verified' && (
+                  <View style={styles.verifiedRow}>
+                    <Check size={16} color={Couleurs.success} strokeWidth={3} />
+                    <Text style={styles.verifiedText}>Compte vérifié</Text>
                   </View>
-                </View>
-                {isPro && (
-                  <TouchableOpacity style={styles.dashButton} onPress={() => navigation.navigate('ProDashboard')} accessibilityRole="button">
-                    <LayoutDashboard size={14} color="#fff" />
-                    <Text style={styles.dashButtonText}>Dashboard{'\n'}Pro</Text>
-                  </TouchableOpacity>
                 )}
+                <Text style={styles.profileContact} numberOfLines={1}>{user?.email ?? user?.telephone} · {user?.ville}</Text>
+                <View style={styles.scoreWrap}>
+                  <Text style={styles.scoreLabel}>Confiance</Text>
+                  <View style={styles.scoreTrack}><View style={[styles.scoreFill, { width: `${user?.score_confiance ?? 50}%` }]} /></View>
+                  <Text style={styles.scoreValue}>{user?.score_confiance ?? 50}</Text>
+                </View>
               </View>
+              <TouchableOpacity style={styles.logoutButton} onPress={logout} accessibilityRole="button" accessibilityLabel="Se déconnecter">
+                <LogOut size={20} color={Couleurs.slate} />
+              </TouchableOpacity>
             </View>
+
+            {/* Portefeuille — solde réel ; aucun bouton Retrait/Recharger : aucun handler n'existe dans cet écran */}
+            <View style={styles.walletCard}>
+              <View style={styles.walletLeft}>
+                <Wallet size={20} color={Couleurs.red} />
+                <View>
+                  <Text style={styles.walletLabel}>Solde portefeuille</Text>
+                  <Text style={styles.walletValue}>{formatFCFA(user?.solde_portefeuille ?? 0)}</Text>
+                </View>
+              </View>
+              {isPro && (
+                <TouchableOpacity style={styles.dashButton} onPress={() => navigation.navigate('ProDashboard')} accessibilityRole="button">
+                  <LayoutDashboard size={16} color={Couleurs.white} />
+                  <Text style={styles.dashButtonText}>Dashboard Pro</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* Entrée livreur : espace si candidature approuvée, sinon candidature */}
+            <TouchableOpacity
+              style={styles.livreurEntry}
+              onPress={() => navigation.navigate(livreurStatut === 'approved' ? 'LivreurEspace' : 'CandidatureLivreur')}
+              accessibilityRole="button"
+              accessibilityLabel={livreurStatut === 'approved' ? 'Ouvrir mon espace livreur' : 'Devenir livreur'}
+            >
+              <Truck size={20} color={Couleurs.red} />
+              <Text style={styles.livreurEntryText}>{livreurStatut === 'approved' ? 'Espace livreur' : 'Devenir livreur'}</Text>
+              <ChevronRight size={20} color={Couleurs.slate} />
+            </TouchableOpacity>
 
             {/* Onglets */}
             <View style={styles.tabs}>
@@ -150,32 +179,41 @@ export default function MonDjassaScreen() {
               <View style={styles.articleBody}>
                 <Text style={styles.articleTitle} numberOfLines={2}>{item.titre}</Text>
                 <Text style={styles.articlePrice}>{formatFCFA(item.prix_actuel ?? item.prix)}</Text>
-                <View style={[styles.statusPill, { backgroundColor: ARTICLE_STATUS[item.statut]?.bg ?? '#F5F5F5' }]}>
-                  <Text style={[styles.statusPillText, { color: ARTICLE_STATUS[item.statut]?.text ?? '#64748B' }]}>{(ARTICLE_STATUS[item.statut]?.label ?? item.statut).toUpperCase()}</Text>
+                <View style={[styles.statusPill, { backgroundColor: ARTICLE_STATUS[item.statut]?.bg ?? Couleurs.surface1 }]}>
+                  <Text style={[styles.statusPillText, { color: ARTICLE_STATUS[item.statut]?.text ?? Couleurs.slate }]}>{(ARTICLE_STATUS[item.statut]?.label ?? item.statut).toUpperCase()}</Text>
                 </View>
               </View>
               <TouchableOpacity style={styles.archiveButton} onPress={() => archive(item.id)} accessibilityRole="button" accessibilityLabel="Archiver l'annonce">
-                <Trash2 size={16} color={Couleurs.slate} />
+                <Trash2 size={20} color={Couleurs.slate} />
               </TouchableOpacity>
             </View>
           ) : (
-            <View style={styles.txRow}>
-              <View style={styles.txBody}>
-                <Text style={styles.txTitle} numberOfLines={2}>{item.article?.titre ?? 'Article'}</Text>
-                <Text style={styles.txMeta}>{item.type === 'troc_mixte' ? 'Troc mixte' : 'Achat direct'} · {timeAgo(item.created_at)}</Text>
-                <View style={[styles.statusPill, { backgroundColor: ESCROW_STATUS[item.escrow_status]?.bg ?? '#F5F5F5', alignSelf: 'flex-start', marginTop: 5 }]}>
-                  <Text style={[styles.statusPillText, { color: ESCROW_STATUS[item.escrow_status]?.text ?? '#64748B' }]}>{(ESCROW_STATUS[item.escrow_status]?.label ?? item.escrow_status).toUpperCase()}</Text>
+            <View style={styles.txCard}>
+              <View style={styles.txRow}>
+                <View style={styles.txBody}>
+                  <Text style={styles.txTitle} numberOfLines={2}>{item.article?.titre ?? 'Article'}</Text>
+                  <Text style={styles.txMeta}>{item.type === 'troc_mixte' ? 'Troc mixte' : 'Achat direct'}{item.mode_paiement === 'livraison' ? ' · Paiement à la livraison' : ''} · {timeAgo(item.created_at)}</Text>
+                  <View style={[styles.statusPill, { backgroundColor: ESCROW_STATUS[item.escrow_status]?.bg ?? Couleurs.surface1, alignSelf: 'flex-start', marginTop: 5 }]}>
+                    <Text style={[styles.statusPillText, { color: ESCROW_STATUS[item.escrow_status]?.text ?? Couleurs.slate }]}>{(ESCROW_STATUS[item.escrow_status]?.label ?? item.escrow_status).toUpperCase()}</Text>
+                  </View>
+                </View>
+                <View style={styles.txRight}>
+                  <Text style={styles.txAmount}>{formatFCFA(item.montant)}</Text>
+                  {tab === 'ventes' && item.escrow_status === 'held' && (
+                    <TouchableOpacity style={styles.pinButton} onPress={() => setPinFor(item)} accessibilityRole="button">
+                      <ShieldCheck size={16} color={Couleurs.white} />
+                      <Text style={styles.pinButtonText}>Valider PIN</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
-              <View style={styles.txRight}>
-                <Text style={styles.txAmount}>{formatFCFA(item.montant)}</Text>
-                {tab === 'ventes' && item.escrow_status === 'held' && (
-                  <TouchableOpacity style={styles.pinButton} onPress={() => setPinFor(item)} accessibilityRole="button">
-                    <ShieldCheck size={13} color="#fff" />
-                    <Text style={styles.pinButtonText}>Valider PIN</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
+              {item.mode_paiement === 'livraison' && (
+                <CodActions transactionId={item.id} role={item.role_utilisateur} />
+              )}
+              {item.mode_paiement !== 'livraison' && item.escrow_status === 'initiated' && item.role_utilisateur === 'acheteur' && (
+                <ConversionCod transactionId={item.id} onConverted={load} />
+              )}
+              <MissionSuivi transactionId={item.id} />
             </View>
           )
         }
@@ -186,12 +224,17 @@ export default function MonDjassaScreen() {
         {pinFor && (
           <View style={styles.sheet}>
             <View style={styles.sheetHandle} />
-            <ShieldCheck size={40} color={Couleurs.red} style={{ alignSelf: 'center' }} />
+            <View style={styles.sheetShieldCircle}>
+              <Shield size={36} color={Couleurs.ink} />
+            </View>
             <Text style={styles.sheetTitle}>Valider la remise</Text>
             <Text style={styles.sheetSubtitle} numberOfLines={2}>{pinFor.article?.titre}</Text>
             <Text style={styles.sheetHint}>Demandez le code PIN à 4 chiffres à l'acheteur — saisissez-le pour libérer {formatFCFA(pinFor.montant)}.</Text>
             <PinInput onComplete={(pin) => verifyPin(pinFor.id, pin)} key={pinFor.id} />
-            <Text style={styles.sheetLimit}>5 tentatives maximum avant blocage du séquestre.</Text>
+            <View style={styles.pinLimitCard}>
+              <Lock size={20} color={Couleurs.ink} />
+              <Text style={styles.sheetLimit}>5 tentatives maximum avant blocage du séquestre.</Text>
+            </View>
             <TouchableOpacity style={styles.cancelButton} onPress={() => setPinFor(null)} accessibilityRole="button">
               <Text style={styles.cancelButtonText}>Annuler</Text>
             </TouchableOpacity>
@@ -222,8 +265,8 @@ function PinSuccessOverlay({ amount, onClose }) {
       <Animated.View style={[styles.overlayCard, { transform: [{ scale }], opacity }]}>
         <Animated.View style={scale}>
           <Svg viewBox="0 0 200 200" width={150} height={150}>
-            <Circle cx="100" cy="100" r="78" stroke="#121212" strokeWidth="12" fill="none" />
-            <Path d="M62 104 L92 134 L142 74" stroke="#780000" strokeWidth="13" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <Circle cx="100" cy="100" r="78" stroke={Couleurs.ink} strokeWidth="12" fill="none" />
+            <Path d="M62 104 L92 134 L142 74" stroke={Couleurs.red} strokeWidth="13" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
         </Animated.View>
         <Text style={styles.overlayTitle}>Fonds libérés !</Text>
@@ -238,71 +281,77 @@ function PinSuccessOverlay({ amount, onClose }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Couleurs.cloud },
-  list: { padding: 12, gap: 8, paddingBottom: 30 },
+  safe: { flex: 1, backgroundColor: Couleurs.white },
+  list: { padding: 12, gap: 8, paddingBottom: 24 },
 
-  profileCard: { backgroundColor: Couleurs.black, borderRadius: 22, overflow: 'hidden' },
-  profileRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 16 },
+  profileRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 4, paddingTop: 8, paddingBottom: 16 },
+  profileAvatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.surface2 },
+  profileInitials: { fontFamily: Polices.jakartaBold, fontSize: 19, color: Couleurs.ink },
   profileBody: { flex: 1, minWidth: 0 },
-  profileNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  profileName: { fontFamily: Polices.jakarta, fontSize: 17, color: '#fff', flexShrink: 1 },
-  profileContact: { fontSize: 10.5, color: 'rgba(255,255,255,0.6)', marginTop: 2, fontFamily: Polices.inter },
-  profileBadges: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
-  roleBadge: { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3.5, fontSize: 8, color: 'rgba(255,255,255,0.8)', fontFamily: Polices.jakartaBold, letterSpacing: 0.8 },
-  scoreWrap: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  scoreLabel: { fontSize: 8, color: 'rgba(255,255,255,0.55)', fontFamily: Polices.inter },
-  scoreTrack: { width: 72, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.15)', overflow: 'hidden' },
+  profileName: { fontFamily: Polices.jakarta, fontSize: 19, lineHeight: 24, color: Couleurs.ink },
+  profileRole: { fontFamily: Polices.inter, fontSize: 13, color: Couleurs.slate, marginTop: 1 },
+  verifiedRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
+  verifiedText: { fontFamily: Polices.interSemi, fontSize: 13, color: Couleurs.success },
+  profileContact: { fontSize: 12, color: Couleurs.slate, marginTop: 3, fontFamily: Polices.inter },
+  scoreWrap: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8 },
+  scoreLabel: { fontSize: 12, color: Couleurs.slate, fontFamily: Polices.inter },
+  scoreTrack: { width: 72, height: 5, borderRadius: 3, backgroundColor: Couleurs.surface2, overflow: 'hidden' },
   scoreFill: { height: '100%', backgroundColor: Couleurs.red, borderRadius: 3 },
-  scoreValue: { fontSize: 9, color: '#fff', fontFamily: Polices.interSemi },
-  logoutButton: { padding: 8 },
+  scoreValue: { fontSize: 12, color: Couleurs.ink, fontFamily: Polices.interSemi },
+  logoutButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 
-  walletRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.09)', backgroundColor: 'rgba(255,255,255,0.04)', paddingHorizontal: 16, paddingVertical: 12 },
-  walletLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  walletLabel: { fontSize: 8, color: 'rgba(255,255,255,0.5)', letterSpacing: 1.6, fontFamily: Polices.interSemi },
-  walletValue: { fontFamily: Polices.jakarta, fontSize: 19, color: '#fff' },
-  dashButton: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: Couleurs.red, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8 },
-  dashButtonText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 8.5, lineHeight: 11, textAlign: 'center' },
+  walletCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: Couleurs.surface1, borderRadius: 20, padding: 16 },
+  walletLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 },
+  walletLabel: { fontSize: 12, color: Couleurs.slate, fontFamily: Polices.interSemi },
+  walletValue: { fontFamily: Polices.jakarta, fontSize: 22, color: Couleurs.ink, marginTop: 2 },
+  dashButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: Couleurs.red, borderRadius: 999, paddingHorizontal: 14, minHeight: 48, flexShrink: 0 },
+  dashButtonText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 13 },
 
-  tabs: { flexDirection: 'row', gap: 6, marginTop: 12, marginBottom: 4 },
-  tab: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(18,18,18,0.14)', backgroundColor: '#fff', paddingHorizontal: 13, paddingVertical: 8 },
-  tabActive: { backgroundColor: Couleurs.black, borderColor: Couleurs.black },
-  tabText: { fontFamily: Polices.interSemi, fontSize: 10.5, color: Couleurs.slate },
-  tabTextActive: { color: '#fff' },
+  tabs: { flexDirection: 'row', gap: 4, marginTop: 14, marginBottom: 4, backgroundColor: Couleurs.surface2, borderRadius: 999, padding: 4 },
+  tab: { flex: 1, borderRadius: 999, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  tabActive: { backgroundColor: Couleurs.black },
+  tabText: { fontFamily: Polices.interSemi, fontSize: 13, color: Couleurs.slate },
+  tabTextActive: { color: Couleurs.white },
 
-  articleRow: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: '#fff', borderRadius: 16, padding: 10, borderWidth: 1, borderColor: 'rgba(18,18,18,0.06)' },
-  articleImage: { width: 64, height: 64, borderRadius: 12, backgroundColor: Couleurs.cloud },
+  articleRow: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: Couleurs.surface1, borderRadius: 16, padding: 10 },
+  articleImage: { width: 64, height: 64, borderRadius: 12, backgroundColor: Couleurs.surface2 },
   articleBody: { flex: 1, minWidth: 0 },
-  articleTitle: { fontFamily: Polices.jakartaBold, fontSize: 11, lineHeight: 14, color: Couleurs.black },
-  articlePrice: { fontFamily: Polices.jakarta, fontSize: 11.5, color: Couleurs.black, marginTop: 2 },
-  archiveButton: { padding: 9 },
+  articleTitle: { fontFamily: Polices.jakartaBold, fontSize: 13, lineHeight: 17, color: Couleurs.black },
+  articlePrice: { fontFamily: Polices.jakarta, fontSize: 13, color: Couleurs.black, marginTop: 2 },
+  archiveButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 
-  txRow: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: '#fff', borderRadius: 16, padding: 12, borderWidth: 1, borderColor: 'rgba(18,18,18,0.06)' },
+  livreurEntry: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: Couleurs.surface1, borderRadius: 16, paddingHorizontal: 14, minHeight: 52, marginTop: 10 },
+  livreurEntryText: { flex: 1, fontFamily: Polices.jakartaBold, fontSize: 14, color: Couleurs.ink },
+  txCard: { backgroundColor: Couleurs.surface1, borderRadius: 16, padding: 12 },
+  txRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   txBody: { flex: 1, minWidth: 0 },
-  txTitle: { fontFamily: Polices.jakartaBold, fontSize: 11, lineHeight: 14, color: Couleurs.black },
-  txMeta: { fontSize: 9, color: Couleurs.slate, marginTop: 2, fontFamily: Polices.inter },
+  txTitle: { fontFamily: Polices.jakartaBold, fontSize: 13, lineHeight: 17, color: Couleurs.black },
+  txMeta: { fontSize: 12, color: Couleurs.slate, marginTop: 2, fontFamily: Polices.inter },
   txRight: { alignItems: 'flex-end', gap: 6 },
-  txAmount: { fontFamily: Polices.jakarta, fontSize: 12.5, color: Couleurs.black },
+  txAmount: { fontFamily: Polices.jakarta, fontSize: 14, color: Couleurs.black },
 
   statusPill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
-  statusPillText: { fontSize: 7.5, fontFamily: Polices.jakartaBold, letterSpacing: 0.6 },
-  pinButton: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Couleurs.red, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 6 },
-  pinButtonText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 9 },
-  empty: { textAlign: 'center', color: Couleurs.slate, fontFamily: Polices.inter, fontSize: 12, marginTop: 36 },
+  statusPillText: { fontSize: 12, fontFamily: Polices.jakartaBold, letterSpacing: 0.6 },
+  pinButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: Couleurs.red, borderRadius: 999, paddingHorizontal: 12, minHeight: 44 },
+  pinButtonText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 13 },
+  empty: { textAlign: 'center', color: Couleurs.slate, fontFamily: Polices.inter, fontSize: 13, marginTop: 36 },
 
-  sheet: { flex: 1, backgroundColor: '#fff', paddingHorizontal: 22, paddingTop: 14, alignItems: 'center' },
-  sheetHandle: { alignSelf: 'center', width: 42, height: 4.5, borderRadius: 3, backgroundColor: 'rgba(18,18,18,0.15)', marginBottom: 18 },
-  sheetTitle: { fontFamily: Polices.jakarta, fontSize: 19, color: Couleurs.black, marginTop: 8 },
-  sheetSubtitle: { fontFamily: Polices.interSemi, fontSize: 12, color: Couleurs.black, textAlign: 'center', marginTop: 6 },
-  sheetHint: { fontFamily: Polices.inter, fontSize: 11.5, color: Couleurs.slate, textAlign: 'center', marginTop: 6, lineHeight: 17 },
-  sheetLimit: { fontSize: 9.5, color: Couleurs.slate, fontFamily: Polices.inter, marginTop: 16 },
-  cancelButton: { marginTop: 'auto', marginBottom: 26, paddingVertical: 12, paddingHorizontal: 26 },
+  sheet: { flex: 1, backgroundColor: Couleurs.white, paddingHorizontal: 22, paddingTop: 14, alignItems: 'center' },
+  sheetHandle: { alignSelf: 'center', width: 42, height: 4.5, borderRadius: 3, backgroundColor: Couleurs.surface2, marginBottom: 18 },
+  sheetShieldCircle: { width: 72, height: 72, borderRadius: 36, backgroundColor: Couleurs.surface1, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  sheetTitle: { fontFamily: Polices.jakarta, fontSize: 19, color: Couleurs.black, marginTop: 14 },
+  sheetSubtitle: { fontFamily: Polices.interSemi, fontSize: 13, color: Couleurs.black, textAlign: 'center', marginTop: 6 },
+  sheetHint: { fontFamily: Polices.inter, fontSize: 13, color: Couleurs.slate, textAlign: 'center', marginTop: 6, lineHeight: 19 },
+  pinLimitCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: Couleurs.surface1, borderRadius: 16, padding: 14, marginTop: 18, width: '100%' },
+  sheetLimit: { flex: 1, fontSize: 12, lineHeight: 17, color: Couleurs.slate, fontFamily: Polices.inter },
+  cancelButton: { marginTop: 'auto', marginBottom: 26, minHeight: 44, justifyContent: 'center', paddingHorizontal: 26 },
   cancelButtonText: { fontFamily: Polices.interSemi, fontSize: 13, color: Couleurs.slate },
 
   overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(18,18,18,0.6)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  overlayCard: { backgroundColor: '#fff', borderRadius: 26, padding: 26, alignItems: 'center', width: '100%', maxWidth: 320 },
+  overlayCard: { backgroundColor: Couleurs.white, borderRadius: 26, padding: 26, alignItems: 'center', width: '100%', maxWidth: 320 },
   overlayTitle: { fontFamily: Polices.jakarta, fontSize: 20, color: Couleurs.black, marginTop: 10 },
-  overlayHint: { fontFamily: Polices.inter, fontSize: 11, color: Couleurs.slate, textAlign: 'center', marginTop: 4, lineHeight: 16 },
+  overlayHint: { fontFamily: Polices.inter, fontSize: 13, color: Couleurs.slate, textAlign: 'center', marginTop: 4, lineHeight: 18 },
   overlayAmount: { fontFamily: Polices.jakarta, fontSize: 22, color: Couleurs.red, marginTop: 8 },
-  overlayButton: { backgroundColor: Couleurs.red, borderRadius: 16, height: 50, width: '100%', alignItems: 'center', justifyContent: 'center', marginTop: 16 },
-  overlayButtonText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 14 },
+  overlayButton: { backgroundColor: Couleurs.red, borderRadius: 16, height: 52, width: '100%', alignItems: 'center', justifyContent: 'center', marginTop: 16 },
+  overlayButtonText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 14 },
 });

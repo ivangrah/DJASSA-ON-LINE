@@ -1,18 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, SafeAreaView,
-  ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, FlatList, Image, KeyboardAvoidingView, Platform, SafeAreaView,
+  StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import {
-  ArrowLeft, ArrowLeftRight, BadgeCheck, Check, Send, Tag, X, Zap,
+  ArrowLeft, ArrowLeftRight, ArrowRight, Check, Shield, Tag, X, Zap,
 } from 'lucide-react-native';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { formatFCFA, timeAgo } from '../lib/format';
-import { Couleurs, Polices, Ombres } from '../theme';
-import Avatar from '../components/Avatar';
+import { Couleurs, Polices } from '../theme';
 
 export default function ThreadScreen() {
   const route = useRoute();
@@ -93,6 +92,18 @@ export default function ThreadScreen() {
   };
 
   const trocable = article && (article.est_trocable || ['troc', 'mixte'].includes(article.mode_transaction));
+  // Nom du partenaire seulement s'il est le propriétaire de l'article (donnée déjà chargée, aucun nouvel appel).
+  const partnerName = article?.proprietaire?.id === partnerId
+    ? (article.boutique?.nom_boutique ?? article.proprietaire?.nom)
+    : null;
+  const headerTitle = partnerName ?? 'Négociation';
+  const headerInitials = headerTitle
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('');
+  const pinnedImage = article ? (article.image_principale ?? article.images?.[0]) : null;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
@@ -100,24 +111,53 @@ export default function ThreadScreen() {
         {/* En-tête */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Retour">
-            <ArrowLeft size={20} color={Couleurs.black} />
+            <ArrowLeft size={24} color={Couleurs.black} />
           </TouchableOpacity>
+          <View style={styles.headerAvatar}>
+            <Text style={styles.headerInitials}>{headerInitials}</Text>
+          </View>
           <View style={styles.headerBody}>
-            <View style={styles.headerNameRow}>
-              <Avatar name={partnerId?.slice(0, 2).toUpperCase()} size={34} />
-              <View>
-                <Text style={styles.headerName}>Négociation</Text>
-                {article && <Text style={styles.headerArticle} numberOfLines={1}>{article.titre}</Text>}
-              </View>
-            </View>
+            <Text style={styles.headerName} numberOfLines={1}>{headerTitle}</Text>
+            {article && <Text style={styles.headerArticle} numberOfLines={1}>{article.titre}</Text>}
           </View>
           {article && trocable && (
             <TouchableOpacity style={styles.trocButton} onPress={() => navigation.navigate('Article', { id: article.id })} accessibilityRole="button" accessibilityLabel="Ouvrir l'article">
-              <ArrowLeftRight size={16} color="#fff" />
+              <ArrowLeftRight size={20} color={Couleurs.white} />
               <Text style={styles.trocButtonText}>Troc</Text>
             </TouchableOpacity>
           )}
         </View>
+
+        {/* Carte produit épinglée (données article déjà chargées) */}
+        {article && (
+          <TouchableOpacity
+            style={styles.pinned}
+            onPress={() => navigation.navigate('Article', { id: article.id })}
+            accessibilityRole="button"
+            accessibilityLabel="Ouvrir l'article"
+          >
+            {pinnedImage ? (
+              <Image source={{ uri: pinnedImage }} style={styles.pinnedImage} />
+            ) : (
+              <View style={[styles.pinnedImage, styles.pinnedPlaceholder]}><Text style={styles.pinnedPlaceholderText}>Djassa</Text></View>
+            )}
+            <View style={styles.pinnedBody}>
+              <Text style={styles.pinnedTitle} numberOfLines={1}>{article.titre}</Text>
+              <Text style={styles.pinnedPrice}>{formatFCFA(article.prix_actuel ?? article.prix)}</Text>
+            </View>
+          </TouchableOpacity>
+        )}
+
+        {/* Bannière séquestre */}
+        {article && (
+          <View style={styles.escrowBanner}>
+            <Shield size={24} color={Couleurs.ink} />
+            <Text style={styles.escrowText}>
+              <Text style={styles.escrowStrong}>Transaction sécurisée : </Text>
+              Utilisez le paiement sécurisé Djassa pour finaliser en toute sécurité.
+            </Text>
+          </View>
+        )}
 
         {/* Messages */}
         <FlatList
@@ -127,7 +167,11 @@ export default function ThreadScreen() {
           contentContainerStyle={styles.messagesList}
           onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: false })}
           renderItem={({ item }) => (
-            <MessageRow message={item} myId={user?.id} />
+            <MessageRow
+              message={item}
+              myId={user?.id}
+              articlePrice={article ? Number(article.prix_actuel ?? article.prix) : null}
+            />
           )}
           ListEmptyComponent={loading ? <ActivityIndicator color={Couleurs.red} style={{ marginTop: 40 }} /> : null}
         />
@@ -135,7 +179,7 @@ export default function ThreadScreen() {
         {/* Bandeau offre de prix */}
         {offerMode && (
           <View style={styles.offerBar}>
-            <Tag size={15} color="#92400E" />
+            <Tag size={20} color={Couleurs.ink} />
             <TextInput
               autoFocus
               style={styles.offerInput}
@@ -144,13 +188,13 @@ export default function ThreadScreen() {
               onSubmitEditing={submitOffer}
               keyboardType="number-pad"
               placeholder="Montant en FCFA"
-              placeholderTextColor="#92400E"
+              placeholderTextColor={Couleurs.slate}
             />
             <TouchableOpacity onPress={submitOffer} style={styles.offerSend} accessibilityRole="button" accessibilityLabel="Envoyer l'offre">
-              <Check size={16} color="#fff" strokeWidth={3} />
+              <Check size={20} color={Couleurs.white} strokeWidth={3} />
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => setOfferMode(false)} hitSlop={6} accessibilityLabel="Annuler">
-              <X size={17} color="#92400E" />
+            <TouchableOpacity onPress={() => setOfferMode(false)} style={styles.offerCancel} accessibilityLabel="Annuler" accessibilityRole="button">
+              <X size={20} color={Couleurs.ink} />
             </TouchableOpacity>
           </View>
         )}
@@ -158,7 +202,7 @@ export default function ThreadScreen() {
         {/* Composer */}
         <View style={styles.composer}>
           <TouchableOpacity onPress={() => setOfferMode((v) => !v)} style={styles.tagButton} accessibilityRole="button" accessibilityLabel="Faire une offre de prix">
-            <Tag size={19} color={Couleurs.slate} />
+            <Tag size={20} color={Couleurs.ink} />
           </TouchableOpacity>
           <TextInput
             style={styles.composerInput}
@@ -171,7 +215,7 @@ export default function ThreadScreen() {
             accessibilityLabel="Votre message"
           />
           <TouchableOpacity onPress={submitText} style={[styles.sendButton, !text.trim() && styles.sendButtonDisabled]} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Envoyer">
-            <Send size={17} color="#fff" />
+            <ArrowRight size={20} color={Couleurs.white} />
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -180,15 +224,15 @@ export default function ThreadScreen() {
 }
 
 const BARTER_STATUS_STYLES = {
-  pending: { label: 'En attente', bg: '#FFFBEB', text: '#92400E' },
-  accepted: { label: 'Acceptée', bg: '#ECFDF5', text: '#047857' },
-  countered: { label: 'Contre-offre', bg: '#F0F9FF', text: '#0369A1' },
-  rejected: { label: 'Refusée', bg: '#FEF2F2', text: '#B91C1C' },
-  completed: { label: 'Terminée', bg: '#121212', text: '#fff' },
-  cancelled: { label: 'Annulée', bg: '#F5F5F5', text: '#64748B' },
+  pending: { label: 'En attente', bg: Couleurs.surface2, text: Couleurs.ink },
+  accepted: { label: 'Acceptée', bg: Couleurs.surface1, text: Couleurs.success },
+  countered: { label: 'Contre-offre', bg: Couleurs.surface2, text: Couleurs.ink },
+  rejected: { label: 'Refusée', bg: Couleurs.surface1, text: Couleurs.red },
+  completed: { label: 'Terminée', bg: Couleurs.black, text: Couleurs.white },
+  cancelled: { label: 'Annulée', bg: Couleurs.surface1, text: Couleurs.slate },
 };
 
-function MessageRow({ message, myId }) {
+function MessageRow({ message, myId, articlePrice }) {
   const mine = message.expediteur_id === myId;
 
   if (message.type === 'systeme') {
@@ -204,10 +248,15 @@ function MessageRow({ message, myId }) {
   }
 
   if (message.type === 'offre_prix') {
+    const amount = Number(message.payload?.montant_fcfa ?? 0);
+    const showOldPrice = Boolean(articlePrice) && articlePrice !== amount;
     return (
       <View style={[styles.offerCard, mine ? styles.offerCardMine : styles.offerCardTheirs]}>
-        <Text style={styles.offerKicker}>OFFRE DE PRIX FORMELLE</Text>
-        <Text style={styles.offerAmount}>{formatFCFA(message.payload?.montant_fcfa ?? 0)}</Text>
+        <Text style={styles.offerKicker}>Offre de négociation</Text>
+        <View style={styles.offerAmountRow}>
+          <Text style={styles.offerAmount}>{formatFCFA(amount)}</Text>
+          {showOldPrice && <Text style={styles.offerOld}>{formatFCFA(articlePrice)}</Text>}
+        </View>
         <Text style={styles.offerHint}>{mine ? 'En attente de la réponse du vendeur.' : 'Le vendeur peut accepter ou décliner depuis sa fiche.'}</Text>
       </View>
     );
@@ -217,14 +266,14 @@ function MessageRow({ message, myId }) {
     <View style={[styles.bubbleRow, mine && styles.bubbleRowMine]}>
       <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
         <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{message.contenu}</Text>
-        <Text style={[styles.bubbleTime, mine && styles.bubbleTimeMine]}>{timeAgo(message.created_at)}</Text>
       </View>
+      <Text style={styles.bubbleTime}>{timeAgo(message.created_at)}</Text>
     </View>
   );
 }
 
 /** Carte de troc interactive dans le fil (accepter / refuser / contre-offre) */
-function TrocCard({ message, myId }) {
+function TrocCard({ message }) {
   const toast = useToast();
   const { user } = useAuth();
   const [offer, setOffer] = useState(null);
@@ -274,8 +323,8 @@ function TrocCard({ message, myId }) {
   return (
     <View style={styles.trocCard}>
       <View style={styles.trocHeader}>
-        <ArrowLeftRight size={13} color="#fff" />
-        <Text style={styles.trocKicker}>PROPOSITION DE TROC</Text>
+        <ArrowLeftRight size={16} color={Couleurs.red} />
+        <Text style={styles.trocKicker}>Proposition de troc</Text>
         <View style={[styles.statusPill, { backgroundColor: statusMeta.bg }]}>
           <Text style={[styles.statusPillText, { color: statusMeta.text }]}>{statusMeta.label.toUpperCase()}</Text>
         </View>
@@ -283,7 +332,7 @@ function TrocCard({ message, myId }) {
       <View style={styles.trocBody}>
         {(payload.articles_offerts ?? []).map((a, i) => (
           <View key={i} style={styles.trocItem}>
-            <Zap size={10} color={Couleurs.red} />
+            <Zap size={16} color={Couleurs.red} />
             <Text style={styles.trocItemText}>{a.titre ?? a}</Text>
           </View>
         ))}
@@ -297,13 +346,13 @@ function TrocCard({ message, myId }) {
         {canAct && (
           <>
             <View style={styles.trocActions}>
-              <TouchableOpacity style={styles.trocAccept} disabled={pending} onPress={() => respond('accept')} accessibilityRole="button">
-                <Check size={15} color="#fff" strokeWidth={3} />
-                <Text style={styles.trocAcceptText}>Accepter</Text>
-              </TouchableOpacity>
               <TouchableOpacity style={styles.trocReject} disabled={pending} onPress={() => respond('reject')} accessibilityRole="button">
-                <X size={15} color={Couleurs.red} strokeWidth={3} />
+                <X size={16} color={Couleurs.ink} strokeWidth={3} />
                 <Text style={styles.trocRejectText}>Refuser</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.trocAccept} disabled={pending} onPress={() => respond('accept')} accessibilityRole="button">
+                <Check size={16} color={Couleurs.white} strokeWidth={3} />
+                <Text style={styles.trocAcceptText}>Accepter</Text>
               </TouchableOpacity>
             </View>
             <View style={styles.counterRow}>
@@ -327,71 +376,86 @@ function TrocCard({ message, myId }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Couleurs.mist },
+  safe: { flex: 1, backgroundColor: Couleurs.white },
   flex: { flex: 1 },
   header: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: 'rgba(18,18,18,0.07)',
-    paddingHorizontal: 10, paddingVertical: 8,
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: Couleurs.white,
+    paddingHorizontal: 8, paddingVertical: 6,
   },
-  backButton: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.cloud },
+  backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  headerAvatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.surface2 },
+  headerInitials: { fontFamily: Polices.jakartaBold, fontSize: 14, color: Couleurs.ink },
   headerBody: { flex: 1, minWidth: 0 },
-  headerNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headerName: { fontFamily: Polices.jakartaBold, fontSize: 12, color: Couleurs.black },
-  headerArticle: { fontSize: 9, fontFamily: Polices.interSemi, color: Couleurs.red, marginTop: 1 },
-  trocButton: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: Couleurs.red, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 8 },
-  trocButtonText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 10 },
+  headerName: { fontFamily: Polices.jakartaBold, fontSize: 16, color: Couleurs.black },
+  headerArticle: { fontSize: 12, fontFamily: Polices.inter, color: Couleurs.slate, marginTop: 1 },
+  trocButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, backgroundColor: Couleurs.red, borderRadius: 999, paddingHorizontal: 14, minHeight: 44 },
+  trocButtonText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 13 },
 
-  messagesList: { padding: 12, gap: 8, paddingBottom: 20 },
+  pinned: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 12, marginTop: 8, padding: 10, borderRadius: 18, backgroundColor: Couleurs.surface1 },
+  pinnedImage: { width: 52, height: 52, borderRadius: 12, backgroundColor: Couleurs.surface2 },
+  pinnedPlaceholder: { alignItems: 'center', justifyContent: 'center' },
+  pinnedPlaceholderText: { fontFamily: Polices.interSemi, fontSize: 12, color: Couleurs.slate },
+  pinnedBody: { flex: 1, minWidth: 0 },
+  pinnedTitle: { fontFamily: Polices.jakartaBold, fontSize: 15, color: Couleurs.ink },
+  pinnedPrice: { fontFamily: Polices.jakarta, fontSize: 15, color: Couleurs.ink, marginTop: 2 },
+
+  escrowBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginHorizontal: 12, marginTop: 10, padding: 12, borderRadius: 16, backgroundColor: Couleurs.surface1 },
+  escrowText: { flex: 1, fontFamily: Polices.inter, fontSize: 13, lineHeight: 18, color: Couleurs.ink },
+  escrowStrong: { fontFamily: Polices.jakartaBold, fontSize: 13, color: Couleurs.ink },
+
+  messagesList: { padding: 16, gap: 10, paddingBottom: 20 },
 
   systemRow: { alignItems: 'center', marginVertical: 4 },
-  systemText: { backgroundColor: 'rgba(18,18,18,0.85)', color: 'rgba(255,255,255,0.9)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, fontSize: 9.5, fontFamily: Polices.interMedium, maxWidth: '88%', textAlign: 'center', overflow: 'hidden' },
+  systemText: { backgroundColor: Couleurs.surface2, color: Couleurs.ink, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, fontSize: 12, fontFamily: Polices.interMedium, maxWidth: '88%', textAlign: 'center', overflow: 'hidden' },
 
   bubbleRow: { alignItems: 'flex-start', marginVertical: 1 },
   bubbleRowMine: { alignItems: 'flex-end' },
-  bubble: { maxWidth: '78%', borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8 },
-  bubbleMine: { backgroundColor: Couleurs.black, borderBottomRightRadius: 6 },
-  bubbleTheirs: { backgroundColor: '#fff', borderBottomLeftRadius: 6, borderWidth: 1, borderColor: 'rgba(18,18,18,0.07)' },
-  bubbleText: { fontFamily: Polices.inter, fontSize: 12.5, lineHeight: 17, color: Couleurs.black },
-  bubbleTextMine: { color: '#fff' },
-  bubbleTime: { fontSize: 8, color: Couleurs.slate, marginTop: 3, fontFamily: Polices.inter },
-  bubbleTimeMine: { color: 'rgba(255,255,255,0.5)' },
+  bubble: { maxWidth: '78%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
+  bubbleMine: { backgroundColor: Couleurs.red, borderBottomRightRadius: 6 },
+  bubbleTheirs: { backgroundColor: Couleurs.surface2, borderBottomLeftRadius: 6 },
+  bubbleText: { fontFamily: Polices.inter, fontSize: 14, lineHeight: 20, color: Couleurs.ink },
+  bubbleTextMine: { color: Couleurs.white },
+  bubbleTime: { fontSize: 12, color: Couleurs.slate, marginTop: 4, fontFamily: Polices.inter },
 
-  offerCard: { maxWidth: '78%', borderRadius: 18, borderWidth: 2, paddingHorizontal: 14, paddingVertical: 10, marginVertical: 2 },
-  offerCardMine: { alignSelf: 'flex-end', borderColor: Couleurs.black, backgroundColor: Couleurs.black },
-  offerCardTheirs: { alignSelf: 'flex-start', borderColor: Couleurs.red, backgroundColor: '#fff' },
-  offerKicker: { fontSize: 8, fontFamily: Polices.jakartaBold, letterSpacing: 1.2, color: 'rgba(255,255,255,0.65)' },
-  offerAmount: { fontFamily: Polices.jakarta, fontSize: 19, color: '#fff', marginTop: 2 },
-  offerHint: { fontSize: 8, color: 'rgba(255,255,255,0.5)', marginTop: 3, fontFamily: Polices.inter },
+  offerCard: { maxWidth: '88%', borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14, marginVertical: 2, backgroundColor: Couleurs.surface1 },
+  offerCardMine: { alignSelf: 'flex-end' },
+  offerCardTheirs: { alignSelf: 'flex-start' },
+  offerKicker: { fontSize: 16, fontFamily: Polices.jakartaBold, color: Couleurs.ink },
+  offerAmountRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginTop: 6 },
+  offerAmount: { fontFamily: Polices.jakarta, fontSize: 22, color: Couleurs.red },
+  offerOld: { fontFamily: Polices.inter, fontSize: 14, color: Couleurs.slate, textDecorationLine: 'line-through' },
+  offerHint: { fontSize: 12, lineHeight: 17, color: Couleurs.slate, marginTop: 6, fontFamily: Polices.inter },
 
-  trocCard: { maxWidth: '92%', alignSelf: 'flex-start', borderRadius: 18, borderWidth: 2, borderColor: Couleurs.red, backgroundColor: '#fff', overflow: 'hidden', marginVertical: 2, ...Ombres.card },
-  trocHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Couleurs.red, paddingHorizontal: 12, paddingVertical: 6 },
-  trocKicker: { fontFamily: Polices.jakartaBold, fontSize: 9, letterSpacing: 1.3, color: '#fff' },
+  trocCard: { maxWidth: '92%', alignSelf: 'flex-start', borderRadius: 18, backgroundColor: Couleurs.surface1, overflow: 'hidden', marginVertical: 2 },
+  trocHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingTop: 12 },
+  trocKicker: { fontFamily: Polices.jakartaBold, fontSize: 15, color: Couleurs.ink },
   statusPill: { marginLeft: 'auto', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  statusPillText: { fontSize: 8, fontFamily: Polices.jakartaBold, letterSpacing: 0.8 },
-  trocBody: { padding: 10, gap: 4 },
-  trocItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  trocItemText: { fontFamily: Polices.interMedium, fontSize: 10.5, color: Couleurs.black },
-  soulteRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: Couleurs.cloud, borderRadius: 12, padding: 9, marginTop: 4 },
-  soulteLabel: { fontSize: 8, color: Couleurs.slate, letterSpacing: 0.6, fontFamily: Polices.interSemi },
-  soulteValue: { fontFamily: Polices.jakarta, fontSize: 15, color: Couleurs.black, marginTop: 1 },
-  trocActions: { flexDirection: 'row', gap: 8, marginTop: 6 },
-  trocAccept: { flex: 1, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.black, borderRadius: 12, height: 40 },
-  trocAcceptText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 11 },
-  trocReject: { flex: 1, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center', borderRadius: 12, height: 40, borderWidth: 1.5, borderColor: Couleurs.red },
-  trocRejectText: { color: Couleurs.red, fontFamily: Polices.jakartaBold, fontSize: 11 },
-  counterRow: { flexDirection: 'row', gap: 6, marginTop: 6 },
-  counterInput: { flex: 1, height: 40, borderWidth: 1.5, borderColor: 'rgba(18,18,18,0.14)', borderRadius: 12, paddingHorizontal: 10, fontFamily: Polices.inter, fontSize: 11, color: Couleurs.black },
-  counterButton: { justifyContent: 'center', backgroundColor: Couleurs.red, borderRadius: 12, paddingHorizontal: 12 },
-  counterButtonText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 10.5 },
+  statusPillText: { fontSize: 12, fontFamily: Polices.jakartaBold, letterSpacing: 0.8 },
+  trocBody: { padding: 14, gap: 6 },
+  trocItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  trocItemText: { fontFamily: Polices.interMedium, fontSize: 13, color: Couleurs.black, flexShrink: 1 },
+  soulteRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: Couleurs.white, borderRadius: 12, padding: 10, marginTop: 4 },
+  soulteLabel: { fontSize: 12, color: Couleurs.slate, letterSpacing: 0.6, fontFamily: Polices.interSemi },
+  soulteValue: { fontFamily: Polices.jakarta, fontSize: 16, color: Couleurs.black, marginTop: 1 },
+  trocActions: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  trocReject: { flex: 1, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.surface2, borderRadius: 999, height: 48 },
+  trocRejectText: { color: Couleurs.ink, fontFamily: Polices.jakartaBold, fontSize: 13 },
+  trocAccept: { flex: 1, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.red, borderRadius: 999, height: 48 },
+  trocAcceptText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 13 },
+  counterRow: { flexDirection: 'row', gap: 6, marginTop: 8 },
+  counterInput: { flex: 1, height: 48, backgroundColor: Couleurs.white, borderRadius: 12, paddingHorizontal: 12, fontFamily: Polices.inter, fontSize: 13, color: Couleurs.black },
+  counterButton: { justifyContent: 'center', backgroundColor: Couleurs.red, borderRadius: 12, paddingHorizontal: 14, minHeight: 48 },
+  counterButtonText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 13 },
 
-  offerBar: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFFBEB', borderTopWidth: 1, borderTopColor: '#FDE68A', paddingHorizontal: 12, paddingVertical: 8 },
-  offerInput: { flex: 1, height: 36, backgroundColor: '#fff', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 10, paddingHorizontal: 10, fontFamily: Polices.inter, fontSize: 12, color: '#92400E' },
-  offerSend: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#92400E', alignItems: 'center', justifyContent: 'center' },
+  offerBar: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: Couleurs.surface1, paddingHorizontal: 12, paddingVertical: 10 },
+  offerInput: { flex: 1, height: 48, backgroundColor: Couleurs.white, borderRadius: 12, paddingHorizontal: 12, fontFamily: Polices.inter, fontSize: 14, color: Couleurs.ink },
+  offerSend: { width: 44, height: 44, borderRadius: 22, backgroundColor: Couleurs.red, alignItems: 'center', justifyContent: 'center' },
+  offerCancel: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 
-  composer: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: 'rgba(18,18,18,0.08)', paddingHorizontal: 10, paddingVertical: 8 },
-  tagButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  composerInput: { flex: 1, height: 42, backgroundColor: Couleurs.cloud, borderRadius: 21, paddingHorizontal: 14, fontFamily: Polices.inter, fontSize: 12.5, color: Couleurs.black },
-  sendButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: Couleurs.red, alignItems: 'center', justifyContent: 'center' },
+  composer: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: Couleurs.white, paddingHorizontal: 10, paddingVertical: 8 },
+  tagButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  composerInput: { flex: 1, minHeight: 48, backgroundColor: Couleurs.surface2, borderRadius: 24, paddingHorizontal: 16, fontFamily: Polices.inter, fontSize: 14, color: Couleurs.black },
+  sendButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: Couleurs.red, alignItems: 'center', justifyContent: 'center' },
   sendButtonDisabled: { opacity: 0.35 },
 });

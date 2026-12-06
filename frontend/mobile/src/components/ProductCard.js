@@ -53,7 +53,7 @@ export default function ProductCard({ article, onPress }) {
           accessibilityLabel={faved ? 'Retirer des favoris' : 'Ajouter aux favoris'}
           hitSlop={8}
         >
-          <Heart size={15} strokeWidth={2.4} fill={faved ? Couleurs.red : 'transparent'} color={faved ? Couleurs.red : Couleurs.black} />
+          <Heart size={15} strokeWidth={faved ? 2.8 : 2.4} color={faved ? Couleurs.red : Couleurs.black} />
         </TouchableOpacity>
       </View>
 
@@ -97,26 +97,26 @@ const styles = StyleSheet.create({
   image: { width: '100%', height: '100%' },
   imagePlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: Couleurs.mist },
   placeholderLogo: { fontFamily: Polices.jakarta, fontSize: 22, fontWeight: '800', color: 'rgba(18,18,18,0.18)' },
-  placeholderCat: { fontSize: 9, color: Couleurs.slate, textTransform: 'uppercase', letterSpacing: 1.5 },
+  placeholderCat: { fontSize: 12, color: Couleurs.slate, textTransform: 'uppercase', letterSpacing: 1.5 },
   badges: { position: 'absolute', left: 6, top: 6, gap: 4, alignItems: 'flex-start' },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3.5 },
   badgeTroc: { backgroundColor: Couleurs.red },
-  badgeFlash: { backgroundColor: '#780000' },
+  badgeFlash: { backgroundColor: Couleurs.red },
   badgePro: { backgroundColor: Couleurs.black },
-  badgeText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 8, letterSpacing: 0.6 },
+  badgeText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 12, letterSpacing: 0.6 },
   heart: {
     position: 'absolute', top: 6, right: 6, borderRadius: 999, padding: 7,
     backgroundColor: 'rgba(255,255,255,0.92)',
   },
   body: { padding: 9, gap: 2 },
-  condition: { fontSize: 8, color: Couleurs.slate, textTransform: 'uppercase', letterSpacing: 0.8, fontFamily: Polices.interSemi },
-  titre: { fontFamily: Polices.jakartaBold, fontSize: 11.5, lineHeight: 15, color: Couleurs.black, minHeight: 30 },
+  condition: { fontSize: 12, color: Couleurs.slate, textTransform: 'uppercase', letterSpacing: 0.8, fontFamily: Polices.interSemi },
+  titre: { fontFamily: Polices.jakartaBold, fontSize: 12, lineHeight: 15, color: Couleurs.black, minHeight: 30 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 2 },
   price: { fontFamily: Polices.jakarta, fontSize: 14, color: Couleurs.black },
-  priceOld: { fontSize: 9.5, color: Couleurs.slate, textDecorationLine: 'line-through' },
+  priceOld: { fontSize: 12, color: Couleurs.slate, textDecorationLine: 'line-through' },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 3 },
   storeRow: { flexDirection: 'row', alignItems: 'center', gap: 3, flex: 1, minWidth: 0 },
-  storeName: { fontSize: 8.5, fontFamily: Polices.interSemi, color: Couleurs.black, flexShrink: 1 },
-  location: { fontSize: 8.5, color: Couleurs.slate, flexShrink: 1 },
-  nego: { fontSize: 7, fontFamily: Polices.interSemi, color: Couleurs.slate, letterSpacing: 0.6 },
+  storeName: { fontSize: 12, fontFamily: Polices.interSemi, color: Couleurs.black, flexShrink: 1 },
+  location: { fontSize: 12, color: Couleurs.slate, flexShrink: 1 },
+  nego: { fontSize: 12, fontFamily: Polices.interSemi, color: Couleurs.slate, letterSpacing: 0.6 },
 });

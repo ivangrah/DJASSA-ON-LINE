@@ -3,12 +3,12 @@ import {
   ActivityIndicator, FlatList, Modal, SafeAreaView, StyleSheet, Text, TextInput,
   TouchableOpacity, View,
 } from 'react-native';
-import { ArrowLeftRight, Eye, Plus, Tag, X } from 'lucide-react-native';
+import { ArrowLeftRight, Eye, Plus, X } from 'lucide-react-native';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { formatFCFA, timeAgo } from '../lib/format';
-import { Couleurs, Polices, Ombres } from '../theme';
+import { Couleurs, Polices } from '../theme';
 import Avatar from '../components/Avatar';
 
 const CATEGORIES = ['High-Tech', 'Outillage', 'Électroménager', 'Mode', 'Maison', 'Auto/Moto'];
@@ -80,9 +80,14 @@ export default function SouhaitsScreen() {
       <View style={styles.header}>
         <Text style={styles.kicker}>MUR DES SOUHAITS</Text>
         <View style={styles.headerRow}>
-          <Text style={styles.title}>Publiez ce que{'\n'}vous <Text style={styles.titleRed}>cherchez</Text></Text>
+          <View style={styles.headerTitleBlock}>
+            <Text style={styles.title}>Publiez ce que{'\n'}vous <Text style={styles.titleRed}>cherchez</Text></Text>
+            {(meta?.total ?? souhaitList.length) > 0 && (
+              <Text style={styles.count}>{meta?.total ?? souhaitList.length} souhait{(meta?.total ?? souhaitList.length) !== 1 ? 's' : ''}</Text>
+            )}
+          </View>
           <TouchableOpacity style={styles.publishButton} onPress={openCompose} accessibilityRole="button" accessibilityLabel="Publier un besoin">
-            <Plus size={17} color="#fff" strokeWidth={3} />
+            <Plus size={20} color={Couleurs.white} strokeWidth={3} />
             <Text style={styles.publishButtonText}>Publier un besoin</Text>
           </TouchableOpacity>
         </View>
@@ -100,19 +105,17 @@ export default function SouhaitsScreen() {
             <Avatar name={item.utilisateur?.nom} size={40} />
             <View style={styles.cardBody}>
               <Text style={styles.cardTitle} numberOfLines={2}>{item.titre}</Text>
+              {item.budget_max && <Text style={styles.cardBudget}>{formatFCFA(item.budget_max)}</Text>}
               <View style={styles.cardMeta}>
-                <Text style={styles.cardAuthor}>par {item.utilisateur?.nom}</Text>
-                {item.budget_max && (
-                  <View style={styles.metaItem}><Tag size={10} color={Couleurs.slate} /><Text style={styles.metaText}>{formatFCFA(item.budget_max)}</Text></View>
-                )}
-                <View style={styles.metaItem}><Eye size={10} color={Couleurs.slate} /><Text style={styles.metaText}>{item.vues}</Text></View>
+                <Text style={styles.cardAuthor} numberOfLines={1}>par {item.utilisateur?.nom}</Text>
+                <View style={styles.metaItem}><Eye size={16} color={Couleurs.slate} /><Text style={styles.metaText}>{item.vues}</Text></View>
               </View>
               <View style={styles.cardFooter}>
-                {item.categorie && <Text style={styles.categoryChip}>{item.categorie}</Text>}
+                {item.categorie && <Text style={styles.categoryChip} numberOfLines={1}>{item.categorie}</Text>}
                 {item.accepte_troc && (
                   <View style={styles.trocChip}>
-                    <ArrowLeftRight size={9} color="#fff" strokeWidth={3.5} />
-                    <Text style={styles.trocChipText}>TROC ACCEPTÉ</Text>
+                    <ArrowLeftRight size={16} color={Couleurs.ink} />
+                    <Text style={styles.trocChipText}>Troc possible</Text>
                   </View>
                 )}
                 <Text style={styles.cardTime}>{timeAgo(item.created_at)}</Text>
@@ -127,7 +130,7 @@ export default function SouhaitsScreen() {
         <View style={styles.sheet}>
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>Publier un besoin</Text>
-            <TouchableOpacity onPress={() => setComposeOpen(false)} accessibilityRole="button" accessibilityLabel="Fermer">
+            <TouchableOpacity onPress={() => setComposeOpen(false)} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Fermer">
               <X size={20} color={Couleurs.slate} />
             </TouchableOpacity>
           </View>
@@ -172,7 +175,7 @@ export default function SouhaitsScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity style={[styles.submitButton, (form.titre.trim().length < 8 || submitting) && styles.submitButtonDisabled]} disabled={form.titre.trim().length < 8 || submitting} onPress={publish} accessibilityRole="button">
-            {submitting ? <ActivityIndicator color="#fff" /> : <Plus size={18} color="#fff" strokeWidth={3} />}
+            {submitting ? <ActivityIndicator color={Couleurs.white} /> : <Plus size={20} color={Couleurs.white} strokeWidth={3} />}
             <Text style={styles.submitButtonText}>Publier le souhait</Text>
           </TouchableOpacity>
         </View>
@@ -184,45 +187,49 @@ export default function SouhaitsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Couleurs.cloud },
   header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 },
-  kicker: { fontSize: 9, fontFamily: Polices.jakartaBold, letterSpacing: 2, color: Couleurs.red },
-  headerRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginTop: 2 },
-  title: { fontFamily: Polices.jakarta, fontSize: 22, lineHeight: 28, color: Couleurs.black },
+  kicker: { fontSize: 12, fontFamily: Polices.interSemi, letterSpacing: 0.8, color: Couleurs.slate },
+  headerRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginTop: 4 },
+  headerTitleBlock: { flex: 1, minWidth: 0 },
+  title: { fontFamily: Polices.jakarta, fontSize: 24, lineHeight: 30, color: Couleurs.black },
   titleRed: { color: Couleurs.red },
-  publishButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Couleurs.red, borderRadius: 14, paddingHorizontal: 12, height: 44, ...Ombres.pop },
-  publishButtonText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 11 },
-  list: { padding: 12, gap: 10 },
-  empty: { textAlign: 'center', color: Couleurs.slate, marginTop: 40, fontFamily: Polices.inter },
-  card: { flexDirection: 'row', gap: 10, backgroundColor: '#fff', borderRadius: 18, padding: 12, borderWidth: 1, borderColor: 'rgba(18,18,18,0.06)', ...Ombres.card },
+  count: { fontFamily: Polices.inter, fontSize: 13, color: Couleurs.slate, marginTop: 4 },
+  publishButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: Couleurs.red, borderRadius: 14, paddingHorizontal: 14, height: 48, flexShrink: 0 },
+  publishButtonText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 13 },
+  list: { padding: 12, gap: 10, paddingBottom: 24 },
+  empty: { textAlign: 'center', color: Couleurs.slate, marginTop: 40, fontFamily: Polices.inter, fontSize: 13 },
+  card: { flexDirection: 'row', gap: 12, backgroundColor: Couleurs.white, borderRadius: 18, padding: 14 },
   cardBody: { flex: 1, minWidth: 0 },
-  cardTitle: { fontFamily: Polices.jakartaBold, fontSize: 12, lineHeight: 17, color: Couleurs.black },
-  cardMeta: { flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 3 },
-  cardAuthor: { fontSize: 10, fontFamily: Polices.interSemi, color: Couleurs.black },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  metaText: { fontSize: 10, color: Couleurs.slate, fontFamily: Polices.inter },
-  cardFooter: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
-  categoryChip: { backgroundColor: Couleurs.cloud, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3.5, fontSize: 8, color: Couleurs.slate, fontFamily: Polices.interSemi, letterSpacing: 0.5 },
-  trocChip: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: Couleurs.red, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3.5 },
-  trocChipText: { color: '#fff', fontSize: 7.5, fontFamily: Polices.jakartaBold, letterSpacing: 0.6 },
-  cardTime: { marginLeft: 'auto', fontSize: 9, color: Couleurs.slate, fontFamily: Polices.inter },
+  cardTitle: { fontFamily: Polices.jakartaBold, fontSize: 14, lineHeight: 19, color: Couleurs.black },
+  cardBudget: { fontFamily: Polices.jakarta, fontSize: 16, color: Couleurs.black, marginTop: 4 },
+  cardMeta: { flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' },
+  cardAuthor: { fontSize: 12, fontFamily: Polices.interSemi, color: Couleurs.black, flexShrink: 1 },
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metaText: { fontSize: 12, color: Couleurs.slate, fontFamily: Polices.inter },
+  cardFooter: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap' },
+  categoryChip: { backgroundColor: Couleurs.surface2, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, fontSize: 12, color: Couleurs.ink, fontFamily: Polices.interSemi, overflow: 'hidden' },
+  trocChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Couleurs.surface2, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  trocChipText: { color: Couleurs.ink, fontSize: 12, fontFamily: Polices.interSemi },
+  cardTime: { marginLeft: 'auto', fontSize: 12, color: Couleurs.slate, fontFamily: Polices.inter },
 
-  sheet: { flex: 1, backgroundColor: '#fff', paddingHorizontal: 18, paddingTop: 16 },
+  sheet: { flex: 1, backgroundColor: Couleurs.white, paddingHorizontal: 18, paddingTop: 16 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   sheetTitle: { fontFamily: Polices.jakarta, fontSize: 19, color: Couleurs.black },
-  inputLabel: { fontFamily: Polices.jakartaBold, fontSize: 10, color: Couleurs.slate, letterSpacing: 1, textTransform: 'uppercase', marginTop: 12 },
-  input: { borderWidth: 1.5, borderColor: 'rgba(18,18,18,0.14)', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontFamily: Polices.inter, fontSize: 13, color: Couleurs.black, marginTop: 6, minHeight: 46 },
-  inputHint: { fontSize: 9, color: Couleurs.slate, marginTop: 4, fontFamily: Polices.inter },
-  catRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-  catChip: { borderRadius: 999, borderWidth: 1, borderColor: 'rgba(18,18,18,0.15)', paddingHorizontal: 12, paddingVertical: 7 },
-  catChipActive: { backgroundColor: Couleurs.black, borderColor: Couleurs.black },
-  catChipText: { fontSize: 11, color: Couleurs.black, fontFamily: Polices.interMedium },
-  catChipTextActive: { color: '#fff' },
-  trocToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, backgroundColor: Couleurs.mist, borderRadius: 16, padding: 14 },
-  trocToggleText: { fontFamily: Polices.interSemi, fontSize: 12, color: Couleurs.black },
-  toggle: { width: 44, height: 26, borderRadius: 13, backgroundColor: 'rgba(18,18,18,0.15)', padding: 3, justifyContent: 'center' },
+  closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  inputLabel: { fontFamily: Polices.jakartaBold, fontSize: 13, color: Couleurs.ink, marginTop: 14 },
+  input: { backgroundColor: Couleurs.surface1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontFamily: Polices.inter, fontSize: 14, color: Couleurs.black, marginTop: 6, minHeight: 52 },
+  inputHint: { fontSize: 12, color: Couleurs.slate, marginTop: 4, fontFamily: Polices.inter },
+  catRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+  catChip: { borderRadius: 999, backgroundColor: Couleurs.surface2, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' },
+  catChipActive: { backgroundColor: Couleurs.black },
+  catChipText: { fontSize: 13, color: Couleurs.black, fontFamily: Polices.interMedium },
+  catChipTextActive: { color: Couleurs.white },
+  trocToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, backgroundColor: Couleurs.surface1, borderRadius: 16, padding: 14, minHeight: 52 },
+  trocToggleText: { fontFamily: Polices.interSemi, fontSize: 13, color: Couleurs.black },
+  toggle: { width: 44, height: 26, borderRadius: 13, backgroundColor: Couleurs.surface2, padding: 3, justifyContent: 'center' },
   toggleOn: { backgroundColor: Couleurs.red },
-  toggleKnob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff' },
+  toggleKnob: { width: 20, height: 20, borderRadius: 10, backgroundColor: Couleurs.white },
   toggleKnobOn: { alignSelf: 'flex-end' },
-  submitButton: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.red, borderRadius: 16, height: 52, marginTop: 20, ...Ombres.pop },
+  submitButton: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.red, borderRadius: 16, height: 52, marginTop: 20 },
   submitButtonDisabled: { opacity: 0.4 },
-  submitButtonText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 13 },
+  submitButtonText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 13 },
 });

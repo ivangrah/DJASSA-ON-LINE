@@ -1,28 +1,35 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Image, Modal, ScrollView, StyleSheet, Text,
+  ActivityIndicator, Image, Linking, Modal, ScrollView, StyleSheet, Text,
   TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import {
-  ArrowLeftRight, BadgeCheck, Check, ChevronLeft, Eye, MapPin, MessageCircle,
-  ShieldCheck, Store, Zap,
+  ArrowLeftRight, Check, ChevronLeft, Eye, MapPin, MessageCircle,
+  SearchX, ShieldCheck, Truck, Zap,
 } from 'lucide-react-native';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { CONDITION_LABELS, CONDITION_STYLES, formatFCFA, timeAgo } from '../lib/format';
-import { Couleurs, Polices, Ombres } from '../theme';
-import Avatar from '../components/Avatar';
+import { CONDITION_LABELS, formatFCFA, timeAgo } from '../lib/format';
+import { Couleurs, Polices } from '../theme';
 import FlashCountdown from '../components/FlashCountdown';
+
+/** Branche démo paiement : dev uniquement, jamais dans un build de production. */
+const SHOW_MOCK_DEV = typeof __DEV__ !== 'undefined' && __DEV__;
+
+const COMMUNES_LIVRAISON = [
+  'Plateau', 'Cocody', 'Yopougon', 'Abobo', 'Koumassi',
+  'Marcory', 'Treichville', 'Port-Bouët', 'Bingerville', 'Anyama',
+];
 
 export default function ProductDetailScreen() {
   const route = useRoute();
   const navigation = useNavigation();
   const { id } = route.params;
   const toast = useToast();
-  const { user, isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
 
   const [article, setArticle] = useState(null);
   const [error, setError] = useState(null);
@@ -52,10 +59,13 @@ export default function ProductDetailScreen() {
   if (error) {
     return (
       <View style={styles.centered}>
+        <View style={styles.errorIconCircle}>
+          <SearchX size={36} color={Couleurs.ink} />
+        </View>
         <Text style={styles.errorTitle}>Article introuvable</Text>
         <Text style={styles.errorHint}>{error}</Text>
-        <TouchableOpacity style={styles.blackButton} onPress={() => navigation.goBack()} accessibilityRole="button">
-          <Text style={styles.blackButtonText}>Retour</Text>
+        <TouchableOpacity style={styles.errorButton} onPress={() => navigation.goBack()} accessibilityRole="button">
+          <Text style={styles.errorButtonText}>Retour</Text>
         </TouchableOpacity>
       </View>
     );
@@ -70,17 +80,29 @@ export default function ProductDetailScreen() {
   const isFlash = Boolean(article.vente_flash && article.prix_flash);
   const prixActuel = Number(article.prix_actuel ?? article.prix);
   const isPro = Boolean(article.boutique);
-  const conditionStyle = CONDITION_STYLES[article.condition] ?? CONDITION_STYLES.bon_etat;
+  const isVerified = isPro && Boolean(article.boutique?.verifie);
+  const sellerName = article.boutique?.nom_boutique ?? article.proprietaire?.nom;
+  const sellerInitials = (sellerName ?? '?')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('');
+  const conditionLabelRaw = CONDITION_LABELS[article.condition] ?? article.condition ?? '';
+  const conditionLabel = conditionLabelRaw.charAt(0).toLowerCase() + conditionLabelRaw.slice(1);
+  const deliveryText = article.ville
+    ? `Remise en main propre ou livraison à ${article.ville}. Paiement sécurisé lors de la remise.`
+    : 'Remise en main propre ou livraison possible. Paiement sécurisé lors de la remise.';
 
   return (
     <SafeAreaView style={styles.safe}>
       {/* Barre haute */}
       <View style={styles.topBar}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.topButton} accessibilityLabel="Retour" accessibilityRole="button">
-          <ChevronLeft size={22} color={Couleurs.black} />
+          <ChevronLeft size={24} color={Couleurs.black} />
         </TouchableOpacity>
         <Text style={styles.topTitle} numberOfLines={1}>{article.categorie}</Text>
-        <View style={{ width: 38 }} />
+        <View style={styles.topSpacer} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -93,9 +115,9 @@ export default function ProductDetailScreen() {
           )}
           {isFlash && (
             <View style={styles.flashChip}>
-              <Zap size={11} color="#FDE68A" fill="#FDE68A" />
+              <Zap size={16} color={Couleurs.white} />
               <Text style={styles.flashChipText}>VENTE FLASH</Text>
-              <FlashCountdown iso={article.flash_fin_at} style={{ fontSize: 10 }} />
+              <FlashCountdown iso={article.flash_fin_at} style={{ fontSize: 12 }} />
             </View>
           )}
         </View>
@@ -109,21 +131,24 @@ export default function ProductDetailScreen() {
           </ScrollView>
         )}
 
-        {/* Badges */}
+        {/* Badges neutres surface2 — le badge troc conserve l'action d'ouverture de la modale troc */}
         <View style={styles.badgesRow}>
-          <View style={[styles.conditionBadge, { backgroundColor: conditionStyle.bg }]}>
-            <Text style={[styles.conditionText, { color: conditionStyle.text }]}>{CONDITION_LABELS[article.condition]}</Text>
+          <View style={styles.neutralBadge}>
+            <Text style={styles.neutralBadgeText}>Condition {conditionLabel}</Text>
           </View>
           {trocable && (
-            <View style={styles.trocBadge}>
-              <ArrowLeftRight size={10} color="#fff" strokeWidth={3} />
-              <Text style={styles.trocBadgeText}>TROC POSSIBLE</Text>
-            </View>
+            <TouchableOpacity
+              style={styles.neutralBadge}
+              onPress={() => requireAuth() && setTrocOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Proposer un troc"
+            >
+              <Text style={styles.neutralBadgeText}>Troc possible</Text>
+            </TouchableOpacity>
           )}
           {isPro && (
-            <View style={styles.proBadge}>
-              <Store size={10} color="#fff" strokeWidth={3} />
-              <Text style={styles.proBadgeText}>NEUF BOUTIQUE PRO</Text>
+            <View style={styles.neutralBadge}>
+              <Text style={styles.neutralBadgeText}>Boutique Pro</Text>
             </View>
           )}
         </View>
@@ -138,11 +163,11 @@ export default function ProductDetailScreen() {
         {/* Méta */}
         <View style={styles.metaRow}>
           <View style={styles.metaItem}>
-            <MapPin size={11} color={Couleurs.slate} />
+            <MapPin size={16} color={Couleurs.slate} />
             <Text style={styles.metaText}>{article.quartier ? `${article.quartier}, ` : ''}{article.ville}</Text>
           </View>
           <View style={styles.metaItem}>
-            <Eye size={11} color={Couleurs.slate} />
+            <Eye size={16} color={Couleurs.slate} />
             <Text style={styles.metaText}>{article.vues} vue{article.vues > 1 ? 's' : ''}</Text>
           </View>
           <Text style={styles.metaText}>{timeAgo(article.created_at)}</Text>
@@ -150,22 +175,38 @@ export default function ProductDetailScreen() {
 
         {/* Vendeur / Boutique */}
         <View style={styles.sellerCard}>
-          <Avatar name={article.boutique?.nom_boutique ?? article.proprietaire?.nom} size={44} tone={isPro ? 'red' : 'black'} />
+          <View style={styles.sellerAvatar}>
+            <Text style={styles.sellerInitials}>{sellerInitials}</Text>
+          </View>
           <View style={styles.sellerBody}>
             <View style={styles.sellerNameRow}>
-              <Text style={styles.sellerName} numberOfLines={1}>{article.boutique?.nom_boutique ?? article.proprietaire?.nom}</Text>
-              {isPro && article.boutique?.verifie && <BadgeCheck size={15} color={Couleurs.red} fill={Couleurs.red} />}
+              <Text style={styles.sellerName} numberOfLines={1}>{sellerName}</Text>
+              {isVerified && (
+                <View style={styles.verifiedBadge}>
+                  <ShieldCheck size={16} color={Couleurs.success} />
+                  <Text style={styles.verifiedText}>Vérifié</Text>
+                </View>
+              )}
             </View>
             <Text style={styles.sellerHint}>{isPro ? 'Boutique Pro vérifiée · Neuf garanti' : 'Particulier · Remise en main propre'}</Text>
           </View>
           <TouchableOpacity style={styles.messageButton} onPress={() => { if (requireAuth()) navigation.navigate('Thread', { partnerId: article.proprietaire?.id, articleId: article.id }); }} accessibilityRole="button" accessibilityLabel="Envoyer un message">
-            <MessageCircle size={19} color={Couleurs.black} />
+            <MessageCircle size={20} color={Couleurs.black} />
           </TouchableOpacity>
         </View>
 
         {/* Description */}
         <Text style={styles.sectionLabel}>Description</Text>
         <Text style={styles.description}>{article.description || 'Aucune description fournie par le vendeur.'}</Text>
+
+        {/* Livraison & Paiement */}
+        <View style={styles.deliveryCard}>
+          <View style={styles.deliveryTitleRow}>
+            <Text style={styles.deliveryTitle}>Livraison & Paiement</Text>
+            <Truck size={20} color={Couleurs.ink} />
+          </View>
+          <Text style={styles.deliveryText}>{deliveryText}</Text>
+        </View>
 
         {/* Specs */}
         {article.specs && Object.keys(article.specs).length > 0 && (
@@ -182,23 +223,20 @@ export default function ProductDetailScreen() {
           </>
         )}
 
-        <View style={{ height: 120 }} />
       </ScrollView>
 
-      {/* CTA sticky */}
+      {/* CTA fixe bas : message (outline) + achat sécurisé. Le troc reste accessible via le badge « Troc possible ». */}
       <View style={styles.ctaBar}>
-        <TouchableOpacity style={styles.buyButton} onPress={() => requireAuth() && setCheckoutOpen(true)} accessibilityRole="button">
-          <ShieldCheck size={17} color="#fff" />
-          <Text style={styles.buyButtonText}>Acheter {formatFCFA(prixActuel)}</Text>
-        </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.trocButton, !trocable && styles.trocButtonDisabled]}
-          disabled={!trocable}
-          onPress={() => requireAuth() && setTrocOpen(true)}
+          style={styles.messageCta}
+          onPress={() => { if (requireAuth()) navigation.navigate('Thread', { partnerId: article.proprietaire?.id, articleId: article.id }); }}
           accessibilityRole="button"
-          accessibilityLabel="Proposer un troc"
+          accessibilityLabel="Envoyer un message"
         >
-          <ArrowLeftRight size={19} color="#fff" />
+          <MessageCircle size={24} color={Couleurs.ink} />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.buyButton} onPress={() => requireAuth() && setCheckoutOpen(true)} accessibilityRole="button">
+          <Text style={styles.buyButtonText}>Acheter en toute sécurité</Text>
         </TouchableOpacity>
       </View>
 
@@ -296,7 +334,7 @@ function TrocModal({ visible, article, onClose, onSubmitted }) {
                     <Text style={styles.minePrice}>{formatFCFA(a.prix)}</Text>
                   </View>
                   <View style={[styles.checkbox, checked && styles.checkboxActive]}>
-                    {checked && <Check size={13} color="#fff" strokeWidth={4} />}
+                    {checked && <Check size={16} color={Couleurs.white} strokeWidth={3} />}
                   </View>
                 </TouchableOpacity>
               );
@@ -333,7 +371,7 @@ function TrocModal({ visible, article, onClose, onSubmitted }) {
             <Text style={styles.footerTotal}>{formatFCFA(selectedTotal + soulteNum)}</Text>
           </View>
           <TouchableOpacity style={[styles.sendButton, (selected.length === 0 || submitting) && styles.sendButtonDisabled]} disabled={selected.length === 0 || submitting} onPress={submit} accessibilityRole="button">
-            {submitting ? <ActivityIndicator color="#fff" /> : <ArrowLeftRight size={17} color="#fff" />}
+            {submitting ? <ActivityIndicator color={Couleurs.white} /> : <ArrowLeftRight size={17} color={Couleurs.white} />}
             <Text style={styles.sendButtonText}>Envoyer</Text>
           </TouchableOpacity>
         </View>
@@ -344,17 +382,24 @@ function TrocModal({ visible, article, onClose, onSubmitted }) {
 
 /* ============ Modale Checkout (achat) ============ */
 
+{/*
+ * Pas de choix de mode COD ici : les données article ne portent aucun livreur
+ * assigné avant validation (ProductResource sans livreur_id), donc aucun choix
+ * « paiement à la livraison » trompeur n'est affiché — séquestre plateforme seul.
+ */}
 function CheckoutModal({ visible, article, onClose }) {
   const toast = useToast();
   const [step, setStep] = useState('recap'); // recap → paying → held
   const [busy, setBusy] = useState(false);
   const [session, setSession] = useState(null);
+  const [commune, setCommune] = useState('');
 
   useEffect(() => {
     if (!visible) {
       setStep('recap');
       setSession(null);
       setBusy(false);
+      setCommune('');
     }
   }, [visible]);
 
@@ -365,7 +410,11 @@ function CheckoutModal({ visible, article, onClose }) {
   const startPayment = async () => {
     setBusy(true);
     try {
-      const { data } = await api.post('/payments/geniuspay/init', { type: 'achat', article_id: article.id });
+      const { data } = await api.post('/payments/geniuspay/init', {
+        type: 'achat',
+        article_id: article.id,
+        ...(commune ? { commune_destination: commune } : {}),
+      });
       setSession(data);
       setStep('paying');
     } catch (e) {
@@ -407,11 +456,28 @@ function CheckoutModal({ visible, article, onClose }) {
               <View style={styles.priceDetailRow}><Text style={styles.totalLabel}>Total</Text><Text style={styles.totalValue}>{formatFCFA(total)}</Text></View>
             </View>
             <View style={styles.escrowHint}>
-              <ShieldCheck size={14} color={Couleurs.black} />
+              <ShieldCheck size={16} color={Couleurs.black} />
               <Text style={styles.escrowHintText}><Text style={{ fontWeight: '700' }}>Séquestre Djassa</Text> — le vendeur ne reçoit rien tant que le code PIN n'est pas validé à la remise.</Text>
             </View>
+            <Text style={styles.communeLabel}>Commune de livraison (optionnel)</Text>
+            <View style={styles.communeRow}>
+              {COMMUNES_LIVRAISON.map((c) => {
+                const active = commune === c;
+                return (
+                  <TouchableOpacity
+                    key={c}
+                    style={[styles.communeChip, active && styles.communeChipActive]}
+                    onPress={() => setCommune(active ? '' : c)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <Text style={[styles.communeChipText, active && styles.communeChipTextActive]}>{c}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
             <TouchableOpacity style={styles.momoButton} onPress={startPayment} disabled={busy} accessibilityRole="button">
-              {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.momoButtonText}>Payer via Mobile Money</Text>}
+              {busy ? <ActivityIndicator color={Couleurs.white} /> : <Text style={styles.momoButtonText}>Payer via Mobile Money</Text>}
             </TouchableOpacity>
             <Text style={styles.momoBrands}>WAVE · ORANGE MONEY · MTN MOMO · MOOV</Text>
           </>
@@ -419,24 +485,29 @@ function CheckoutModal({ visible, article, onClose }) {
 
         {step === 'paying' && session && (
           <>
-            {session.mock && (
+            {session.mock && SHOW_MOCK_DEV && (
               <>
                 <Text style={styles.mockTitle}>Mode démonstration (sans clés GeniusPay)</Text>
                 <Text style={styles.mockBody}>Sur un vrai appareil, vous seriez redirigé vers le widget Mobile Money. Ici, simulez la confirmation :</Text>
                 <TouchableOpacity style={styles.momoButton} onPress={simulateWebhook} disabled={busy} accessibilityRole="button">
-                  {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.momoButtonText}>Simuler le paiement réussi</Text>}
+                  {busy ? <ActivityIndicator color={Couleurs.white} /> : <Text style={styles.momoButtonText}>Simuler le paiement réussi</Text>}
                 </TouchableOpacity>
               </>
             )}
             {!session.mock && (
-              <Text style={styles.mockBody}>Ouvrez le widget GeniusPay pour finaliser :{'\n'}{session.payment_url}</Text>
+              <>
+                <Text style={styles.mockBody}>Ouvrez le widget GeniusPay pour finaliser votre paiement Mobile Money :</Text>
+                <TouchableOpacity style={styles.momoButton} onPress={() => session.payment_url && Linking.openURL(session.payment_url)} accessibilityRole="button">
+                  <Text style={styles.momoButtonText}>Ouvrir le paiement</Text>
+                </TouchableOpacity>
+              </>
             )}
           </>
         )}
 
         {step === 'held' && (
           <>
-            <View style={styles.heldIcon}><ShieldCheck size={44} color="#047857" /></View>
+            <View style={styles.heldIcon}><ShieldCheck size={44} color={Couleurs.success} /></View>
             <Text style={styles.heldTitle}>Fonds bloqués en séquestre</Text>
             <Text style={styles.mockBody}>Votre code PIN à 4 chiffres vous a été envoyé par e-mail (Mailpit en local). Communiquez-le au vendeur à la remise — c'est lui qui le saisit.</Text>
             <TouchableOpacity style={styles.blackButton} onPress={onClose} accessibilityRole="button">
@@ -450,69 +521,77 @@ function CheckoutModal({ visible, article, onClose }) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Couleurs.cloud },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24, backgroundColor: Couleurs.cloud },
-  errorTitle: { fontFamily: Polices.jakartaBold, fontSize: 17, color: Couleurs.black },
-  errorHint: { fontFamily: Polices.inter, fontSize: 12, color: Couleurs.slate, textAlign: 'center' },
-  scroll: { paddingBottom: 24 },
+  safe: { flex: 1, backgroundColor: Couleurs.white },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24, backgroundColor: Couleurs.white },
+  errorIconCircle: { width: 84, height: 84, borderRadius: 42, backgroundColor: Couleurs.surface1, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  errorTitle: { fontFamily: Polices.jakartaBold, fontSize: 20, color: Couleurs.ink, textAlign: 'center' },
+  errorHint: { fontFamily: Polices.inter, fontSize: 13, lineHeight: 18, color: Couleurs.slate, textAlign: 'center' },
+  errorButton: { alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.red, borderRadius: 16, height: 52, paddingHorizontal: 28, marginTop: 8 },
+  errorButtonText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 14 },
+  scroll: { paddingBottom: 128 },
 
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingTop: 4, paddingBottom: 6 },
-  topButton: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(18,18,18,0.06)' },
-  topTitle: { fontFamily: Polices.interSemi, fontSize: 12, color: Couleurs.slate, textTransform: 'uppercase', letterSpacing: 1 },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, paddingTop: 4, paddingBottom: 6 },
+  topButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  topSpacer: { width: 44 },
+  topTitle: { fontFamily: Polices.interSemi, fontSize: 12, color: Couleurs.slate, textTransform: 'uppercase', letterSpacing: 1, flexShrink: 1 },
 
   gallery: { marginHorizontal: 12, borderRadius: 20, overflow: 'hidden', backgroundColor: Couleurs.cloud },
   hero: { width: '100%', aspectRatio: 1, backgroundColor: Couleurs.mist },
   heroPlaceholder: { alignItems: 'center', justifyContent: 'center' },
-  heroLogo: { fontFamily: Polices.jakarta, fontSize: 40, color: 'rgba(18,18,18,0.15)' },
+  heroLogo: { fontFamily: Polices.jakarta, fontSize: 40, color: Couleurs.slate },
   flashChip: {
     position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 5,
     backgroundColor: Couleurs.red, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7,
   },
-  flashChipText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 10, letterSpacing: 0.8 },
+  flashChipText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 12, letterSpacing: 0.8 },
   thumbs: { gap: 8, paddingHorizontal: 12, paddingTop: 8 },
   thumb: { width: 56, height: 56, borderRadius: 14, overflow: 'hidden', borderWidth: 2, borderColor: 'transparent', opacity: 0.7 },
   thumbActive: { borderColor: Couleurs.red, opacity: 1 },
   thumbImage: { width: '100%', height: '100%' },
 
-  badgesRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 14, paddingTop: 12, flexWrap: 'wrap' },
-  conditionBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  conditionText: { fontFamily: Polices.interSemi, fontSize: 9.5, textTransform: 'uppercase', letterSpacing: 0.6 },
-  trocBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: Couleurs.red },
-  trocBadgeText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 9, letterSpacing: 0.6 },
-  proBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: Couleurs.black },
-  proBadgeText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 9, letterSpacing: 0.6 },
+  badgesRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingTop: 12, flexWrap: 'wrap' },
+  neutralBadge: { borderRadius: 999, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center', backgroundColor: Couleurs.surface2 },
+  neutralBadgeText: { fontFamily: Polices.interMedium, fontSize: 13, color: Couleurs.ink },
 
-  title: { fontFamily: Polices.jakarta, fontSize: 21, lineHeight: 28, color: Couleurs.black, paddingHorizontal: 14, paddingTop: 10 },
+  title: { fontFamily: Polices.jakarta, fontSize: 24, lineHeight: 31, color: Couleurs.black, paddingHorizontal: 14, paddingTop: 12 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10, paddingHorizontal: 14, paddingTop: 6 },
-  price: { fontFamily: Polices.jakarta, fontSize: 27, color: Couleurs.black },
-  priceOld: { fontSize: 15, color: Couleurs.slate, textDecorationLine: 'line-through' },
+  price: { fontFamily: Polices.jakarta, fontSize: 30, color: Couleurs.black },
+  priceOld: { fontFamily: Polices.inter, fontSize: 15, color: Couleurs.slate, textDecorationLine: 'line-through' },
   metaRow: { flexDirection: 'row', gap: 14, paddingHorizontal: 14, paddingTop: 4 },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { fontSize: 11, color: Couleurs.slate, fontFamily: Polices.inter },
+  metaText: { fontSize: 12, color: Couleurs.slate, fontFamily: Polices.inter },
 
-  sellerCard: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 14, marginTop: 12, padding: 12, borderRadius: 18, backgroundColor: '#fff', borderWidth: 1, borderColor: 'rgba(18,18,18,0.07)', ...Ombres.card },
+  sellerCard: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 14, marginTop: 16, padding: 12, borderRadius: 18, backgroundColor: Couleurs.surface1 },
+  sellerAvatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.surface2 },
+  sellerInitials: { fontFamily: Polices.jakartaBold, fontSize: 15, color: Couleurs.ink },
   sellerBody: { flex: 1, minWidth: 0 },
-  sellerNameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  sellerName: { fontFamily: Polices.jakartaBold, fontSize: 12.5, color: Couleurs.black, flexShrink: 1 },
-  sellerHint: { fontSize: 9.5, color: Couleurs.slate, marginTop: 1, fontFamily: Polices.inter },
-  messageButton: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.cloud },
+  sellerNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  sellerName: { fontFamily: Polices.jakartaBold, fontSize: 15, color: Couleurs.black, flexShrink: 1 },
+  verifiedBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Couleurs.white, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  verifiedText: { fontFamily: Polices.interSemi, fontSize: 12, color: Couleurs.success },
+  sellerHint: { fontSize: 12, color: Couleurs.slate, marginTop: 2, fontFamily: Polices.inter },
+  messageButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.white },
 
-  sectionLabel: { fontFamily: Polices.jakartaBold, fontSize: 10, color: Couleurs.slate, textTransform: 'uppercase', letterSpacing: 1.2, paddingHorizontal: 14, marginTop: 16 },
-  description: { fontFamily: Polices.inter, fontSize: 13, lineHeight: 19, color: 'rgba(18,18,18,0.85)', paddingHorizontal: 14, marginTop: 4 },
+  sectionLabel: { fontFamily: Polices.jakartaBold, fontSize: 17, color: Couleurs.ink, paddingHorizontal: 14, marginTop: 20 },
+  description: { fontFamily: Polices.inter, fontSize: 15, lineHeight: 22, color: Couleurs.ink, paddingHorizontal: 14, marginTop: 6 },
+
+  deliveryCard: { marginHorizontal: 14, marginTop: 16, padding: 16, borderRadius: 18, backgroundColor: Couleurs.surface1 },
+  deliveryTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  deliveryTitle: { fontFamily: Polices.jakartaBold, fontSize: 16, color: Couleurs.ink },
+  deliveryText: { fontFamily: Polices.inter, fontSize: 14, lineHeight: 20, color: Couleurs.ink, marginTop: 6 },
   specsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 14, marginTop: 6 },
   specCell: { backgroundColor: Couleurs.mist, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, minWidth: '45%' },
-  specKey: { fontSize: 8, color: Couleurs.slate, letterSpacing: 0.6, fontFamily: Polices.interSemi },
-  specValue: { fontSize: 11, fontFamily: Polices.jakartaBold, color: Couleurs.black, marginTop: 2 },
+  specKey: { fontSize: 12, color: Couleurs.slate, letterSpacing: 0.6, fontFamily: Polices.interSemi },
+  specValue: { fontSize: 12, fontFamily: Polices.jakartaBold, color: Couleurs.black, marginTop: 2 },
 
-  ctaBar: { position: 'absolute', bottom: 18, left: 0, right: 0, flexDirection: 'row', gap: 10, paddingHorizontal: 14 },
-  buyButton: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.black, borderRadius: 16, height: 52, ...Ombres.card },
-  buyButtonText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 13 },
-  trocButton: { width: 52, height: 52, borderRadius: 16, backgroundColor: Couleurs.red, alignItems: 'center', justifyContent: 'center', ...Ombres.pop },
-  trocButtonDisabled: { opacity: 0.35 },
+  ctaBar: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 18, backgroundColor: Couleurs.white },
+  messageCta: { width: 56, height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.surface2 },
+  buyButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.red, borderRadius: 16, height: 56 },
+  buyButtonText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 15 },
 
   /* Modales (sheets) */
-  sheet: { flex: 1, backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, paddingTop: 10 },
-  sheetHandle: { alignSelf: 'center', width: 42, height: 4.5, borderRadius: 3, backgroundColor: 'rgba(18,18,18,0.15)', marginBottom: 10 },
+  sheet: { flex: 1, backgroundColor: Couleurs.white, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, paddingTop: 10 },
+  sheetHandle: { alignSelf: 'center', width: 42, height: 4.5, borderRadius: 3, backgroundColor: Couleurs.surface2, marginBottom: 10 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   sheetTitle: { fontFamily: Polices.jakarta, fontSize: 18, color: Couleurs.black },
   sheetClose: { fontFamily: Polices.interSemi, fontSize: 13, color: Couleurs.red },
@@ -521,30 +600,30 @@ const styles = StyleSheet.create({
   targetRow: { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: Couleurs.mist, borderRadius: 18, padding: 10 },
   targetImage: { width: 64, height: 64, borderRadius: 14, backgroundColor: Couleurs.cloud },
   targetBody: { flex: 1, minWidth: 0 },
-  targetKicker: { fontSize: 9, color: Couleurs.slate, textTransform: 'uppercase', letterSpacing: 0.8, fontFamily: Polices.interSemi },
+  targetKicker: { fontSize: 12, color: Couleurs.slate, textTransform: 'uppercase', letterSpacing: 0.8, fontFamily: Polices.interSemi },
   targetTitle: { fontFamily: Polices.jakartaBold, fontSize: 12, color: Couleurs.black, marginTop: 2 },
   targetPrice: { fontFamily: Polices.jakarta, fontSize: 15, color: Couleurs.red, marginTop: 2 },
 
   mineEmpty: { fontFamily: Polices.inter, fontSize: 12, color: Couleurs.slate, textAlign: 'center', marginVertical: 16 },
-  mineRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, borderWidth: 2, borderColor: 'rgba(18,18,18,0.08)', padding: 8, marginBottom: 8 },
-  mineRowActive: { borderColor: Couleurs.red, backgroundColor: 'rgba(225,29,72,0.05)' },
+  mineRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, backgroundColor: Couleurs.surface1, padding: 8, marginBottom: 8 },
+  mineRowActive: { backgroundColor: Couleurs.surface2 },
   mineImage: { width: 56, height: 56, borderRadius: 12, backgroundColor: Couleurs.cloud },
   mineBody: { flex: 1, minWidth: 0 },
-  mineTitle: { fontFamily: Polices.jakartaBold, fontSize: 11, color: Couleurs.black },
-  minePrice: { fontFamily: Polices.jakarta, fontSize: 11.5, color: Couleurs.black, marginTop: 2 },
-  checkbox: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: 'rgba(18,18,18,0.2)', alignItems: 'center', justifyContent: 'center' },
+  mineTitle: { fontFamily: Polices.jakartaBold, fontSize: 12, color: Couleurs.black },
+  minePrice: { fontFamily: Polices.jakarta, fontSize: 12, color: Couleurs.black, marginTop: 2 },
+  checkbox: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: Couleurs.slate, alignItems: 'center', justifyContent: 'center' },
   checkboxActive: { borderColor: Couleurs.red, backgroundColor: Couleurs.red },
 
-  soulteInput: { borderWidth: 1.5, borderColor: 'rgba(18,18,18,0.14)', borderRadius: 14, paddingHorizontal: 14, height: 46, fontFamily: Polices.jakartaBold, fontSize: 14, color: Couleurs.black, marginTop: 6 },
+  soulteInput: { backgroundColor: Couleurs.surface1, borderRadius: 14, paddingHorizontal: 14, height: 48, fontFamily: Polices.jakartaBold, fontSize: 14, color: Couleurs.black, marginTop: 6 },
   messageInput: { height: 72, textAlignVertical: 'top', paddingTop: 10, fontFamily: Polices.inter, fontSize: 12 },
-  soulteHint: { fontSize: 10, color: Couleurs.slate, marginTop: 4, fontFamily: Polices.inter },
+  soulteHint: { fontSize: 12, color: Couleurs.slate, marginTop: 4, fontFamily: Polices.inter },
 
-  sheetFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: 'rgba(18,18,18,0.08)', paddingVertical: 12 },
-  footerKicker: { fontSize: 9, color: Couleurs.slate, letterSpacing: 1, fontFamily: Polices.interSemi },
+  sheetFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: Couleurs.surface1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 12, marginTop: 8 },
+  footerKicker: { fontSize: 12, color: Couleurs.slate, letterSpacing: 1, fontFamily: Polices.interSemi },
   footerTotal: { fontFamily: Polices.jakarta, fontSize: 16, color: Couleurs.black },
-  sendButton: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: Couleurs.red, borderRadius: 14, paddingHorizontal: 18, height: 46, ...Ombres.pop },
+  sendButton: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: Couleurs.red, borderRadius: 14, paddingHorizontal: 18, height: 48 },
   sendButtonDisabled: { opacity: 0.4 },
-  sendButtonText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 13 },
+  sendButtonText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 13 },
 
   checkoutRow: { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: Couleurs.mist, borderRadius: 18, padding: 10, marginTop: 6 },
   checkoutImage: { width: 64, height: 64, borderRadius: 14, backgroundColor: Couleurs.cloud },
@@ -553,18 +632,24 @@ const styles = StyleSheet.create({
   priceDetailRow: { flexDirection: 'row', justifyContent: 'space-between' },
   priceDetailLabel: { fontFamily: Polices.inter, fontSize: 12.5, color: Couleurs.slate },
   priceDetailValue: { fontFamily: Polices.interSemi, fontSize: 12.5, color: Couleurs.black },
-  divider: { borderTopWidth: 1, borderStyle: 'dashed', borderTopColor: 'rgba(18,18,18,0.2)', marginVertical: 6 },
+  divider: { height: 1, backgroundColor: Couleurs.surface2, marginVertical: 6 },
   totalLabel: { fontFamily: Polices.jakarta, fontSize: 14, color: Couleurs.black },
   totalValue: { fontFamily: Polices.jakarta, fontSize: 17, color: Couleurs.red },
+  communeLabel: { fontFamily: Polices.jakartaBold, fontSize: 13, color: Couleurs.ink, marginTop: 16, marginBottom: 8 },
+  communeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  communeChip: { backgroundColor: Couleurs.surface2, borderRadius: 999, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' },
+  communeChipActive: { backgroundColor: Couleurs.black },
+  communeChipText: { fontFamily: Polices.interMedium, fontSize: 13, color: Couleurs.black },
+  communeChipTextActive: { color: Couleurs.white },
   escrowHint: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: Couleurs.cloud, borderRadius: 14, padding: 12, marginTop: 12 },
-  escrowHintText: { flex: 1, fontFamily: Polices.inter, fontSize: 10.5, lineHeight: 15, color: Couleurs.slate },
-  momoButton: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.red, borderRadius: 16, height: 52, marginTop: 16, ...Ombres.pop },
-  momoButtonText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 13 },
-  momoBrands: { textAlign: 'center', fontSize: 8, color: Couleurs.slate, letterSpacing: 1.4, marginTop: 12, fontFamily: Polices.interSemi },
-  mockTitle: { fontFamily: Polices.jakartaBold, fontSize: 13, color: '#92400E', backgroundColor: '#FFFBEB', borderColor: '#FDE68A', borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 6, overflow: 'hidden' },
-  mockBody: { fontFamily: Polices.inter, fontSize: 11.5, lineHeight: 17, color: Couleurs.slate, marginTop: 8 },
+  escrowHintText: { flex: 1, fontFamily: Polices.inter, fontSize: 12, lineHeight: 15, color: Couleurs.slate },
+  momoButton: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.red, borderRadius: 16, height: 52, marginTop: 16 },
+  momoButtonText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 13 },
+  momoBrands: { textAlign: 'center', fontSize: 12, color: Couleurs.slate, letterSpacing: 1.4, marginTop: 12, fontFamily: Polices.interSemi },
+  mockTitle: { fontFamily: Polices.jakartaBold, fontSize: 13, color: Couleurs.ink, backgroundColor: Couleurs.surface1, borderRadius: 14, padding: 12, marginTop: 6, overflow: 'hidden' },
+  mockBody: { fontFamily: Polices.inter, fontSize: 12, lineHeight: 17, color: Couleurs.slate, marginTop: 8 },
   heldIcon: { alignItems: 'center', marginTop: 8 },
   heldTitle: { textAlign: 'center', fontFamily: Polices.jakarta, fontSize: 17, color: Couleurs.black, marginTop: 10 },
   blackButton: { alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.black, borderRadius: 14, height: 48, marginTop: 16 },
-  blackButtonText: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 13 },
+  blackButtonText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 13 },
 });

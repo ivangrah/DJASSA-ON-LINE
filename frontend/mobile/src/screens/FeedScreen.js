@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator, FlatList, RefreshControl, ScrollView,
   StyleSheet, Text, TextInput, TouchableOpacity, View,
@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { ChevronRight, LayoutGrid, Search, Zap, Wrench, Smartphone, Shirt, Refrigerator, House, Car, Clock } from 'lucide-react-native';
 import { api } from '../api';
-import { CATEGORIES, flashCountdownLabel, formatFCFA } from '../lib/format';
+import { CATEGORIES, formatFCFA } from '../lib/format';
 import { Couleurs, Polices, Ombres } from '../theme';
 import ProductCard from '../components/ProductCard';
 import FlashCountdown from '../components/FlashCountdown';
@@ -57,7 +57,7 @@ export default function FeedScreen() {
       const { data } = await api.get('/products', { params: buildParams(pageToLoad) });
       setMeta(data.meta);
       setArticles((prev) => (replace || pageToLoad === 1 ? data.data : [...prev, ...data.data]));
-    } catch (e) {
+    } catch {
       // l'écran garde l'état courant ; les toasts d'erreur globaux suffisent
     } finally {
       setLoading(false);
@@ -145,7 +145,7 @@ export default function FeedScreen() {
       {flash.length > 0 && !debouncedQ && (
         <View style={styles.flashBanner}>
           <View style={styles.flashIcon}>
-            <Zap size={19} color="#FDE68A" fill="#FDE68A" />
+            <Zap size={19} color="#fff" />
           </View>
           <View style={styles.flashBody}>
             <Text style={styles.flashKicker}>VENTES FLASH BOUTIQUES</Text>
@@ -157,7 +157,7 @@ export default function FeedScreen() {
           </View>
           <View style={styles.flashRight}>
             <View style={styles.flashTimer}>
-              <Clock size={10} color="#FDE68A" strokeWidth={3} />
+              <Clock size={10} color="#fff" strokeWidth={3} />
               <FlashCountdown iso={flash[0].flash_fin_at} />
             </View>
             <TouchableOpacity onPress={() => openArticle(flash[0])} accessibilityRole="button">
@@ -183,6 +183,9 @@ export default function FeedScreen() {
             <ActivityIndicator color={Couleurs.red} style={{ marginTop: 40 }} />
           ) : (
             <View style={styles.empty}>
+              <View style={styles.emptyIconCircle}>
+                <Search size={28} color={Couleurs.ink} />
+              </View>
               <Text style={styles.emptyTitle}>Rien ici pour l'instant</Text>
               <Text style={styles.emptyHint}>Soyez le premier à publier dans ce rayon.</Text>
             </View>
@@ -215,7 +218,7 @@ const styles = StyleSheet.create({
   logo: { fontFamily: Polices.jakarta, fontSize: 18, color: '#fff' },
   logoRed: { color: Couleurs.red },
   souhaitLink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  souhaitLinkText: { color: 'rgba(255,255,255,0.7)', fontSize: 10.5, fontFamily: Polices.interSemi },
+  souhaitLinkText: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontFamily: Polices.interSemi },
   heroLine: { fontFamily: Polices.jakarta, fontSize: 20, color: '#fff', marginTop: 8 },
   heroRed: { color: Couleurs.red },
   searchBar: {
@@ -226,36 +229,37 @@ const styles = StyleSheet.create({
   tabsRow: { gap: 6, paddingTop: 12, paddingBottom: 2 },
   marketTab: { borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.08)' },
   marketTabActive: { backgroundColor: Couleurs.red, ...Ombres.pop },
-  marketTabText: { color: 'rgba(255,255,255,0.75)', fontFamily: Polices.jakartaBold, fontSize: 10.5 },
+  marketTabText: { color: 'rgba(255,255,255,0.75)', fontFamily: Polices.jakartaBold, fontSize: 12 },
   marketTabTextActive: { color: '#fff' },
   catsRow: { gap: 6, paddingTop: 10 },
   catChip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, backgroundColor: 'rgba(255,255,255,0.06)' },
   catChipActive: { backgroundColor: '#fff' },
-  catChipText: { color: 'rgba(255,255,255,0.7)', fontSize: 10, fontFamily: Polices.interMedium },
+  catChipText: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontFamily: Polices.interMedium },
   catChipTextActive: { color: Couleurs.black },
 
   flashBanner: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     marginHorizontal: 12, marginTop: 12, borderRadius: 18, padding: 10,
-    backgroundColor: '#780000', borderWidth: 1, borderColor: '#5C0000',
+    backgroundColor: Couleurs.red, borderWidth: 1, borderColor: Couleurs.red,
   },
   flashIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
   flashBody: { flex: 1, minWidth: 0 },
-  flashKicker: { color: 'rgba(255,255,255,0.8)', fontSize: 7.5, fontFamily: Polices.jakartaBold, letterSpacing: 1.4 },
-  flashTitle: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 11, marginTop: 1 },
+  flashKicker: { color: 'rgba(255,255,255,0.8)', fontSize: 12, fontFamily: Polices.jakartaBold, letterSpacing: 1.4 },
+  flashTitle: { color: '#fff', fontFamily: Polices.jakartaBold, fontSize: 12, marginTop: 1 },
   flashPriceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 1 },
   flashPrice: { color: '#fff', fontFamily: Polices.jakarta, fontSize: 13 },
-  flashPriceOld: { color: 'rgba(255,255,255,0.55)', fontSize: 9, textDecorationLine: 'line-through' },
+  flashPriceOld: { color: 'rgba(255,255,255,0.55)', fontSize: 12, textDecorationLine: 'line-through' },
   flashRight: { alignItems: 'flex-end', gap: 4 },
   flashTimer: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 },
-  flashCta: { color: '#fff', fontSize: 7.5, fontFamily: Polices.jakartaBold, letterSpacing: 1, textDecorationLine: 'underline' },
+  flashCta: { color: '#fff', fontSize: 12, fontFamily: Polices.jakartaBold, letterSpacing: 1, textDecorationLine: 'underline' },
 
   gridContent: { paddingHorizontal: 10, paddingTop: 12, backgroundColor: Couleurs.cloud },
   gridRow: { gap: 10 },
   gridCell: { flex: 1, marginBottom: 10 },
-  empty: { alignItems: 'center', paddingVertical: 48 },
-  emptyTitle: { fontFamily: Polices.jakartaBold, fontSize: 15, color: Couleurs.black },
-  emptyHint: { fontFamily: Polices.inter, fontSize: 12, color: Couleurs.slate, marginTop: 4 },
+  empty: { alignItems: 'center', paddingVertical: 48, paddingHorizontal: 24 },
+  emptyIconCircle: { width: 72, height: 72, borderRadius: 36, backgroundColor: Couleurs.surface2, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  emptyTitle: { fontFamily: Polices.jakartaBold, fontSize: 16, color: Couleurs.ink, textAlign: 'center' },
+  emptyHint: { fontFamily: Polices.inter, fontSize: 13, lineHeight: 18, color: 'rgba(18,18,18,0.72)', marginTop: 6, textAlign: 'center' },
   loadMore: { alignItems: 'center', paddingVertical: 14 },
   loadMoreText: { fontFamily: Polices.interSemi, fontSize: 12, color: Couleurs.black, textDecorationLine: 'underline' },
 });

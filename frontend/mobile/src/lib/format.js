@@ -1,4 +1,5 @@
 /** Helpers FCFA / dates — version mobile */
+import { Couleurs } from '../theme';
 
 const FCFA = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 
@@ -30,10 +31,10 @@ export const CONDITION_LABELS = {
 };
 
 export const CONDITION_STYLES = {
-  neuf: { bg: '#ECFDF5', text: '#047857' },
-  comme_neuf: { bg: '#F0F9FF', text: '#0369A1' },
-  bon_etat: { bg: '#FFFBEB', text: '#92400E' },
-  usage: { bg: '#F5F5F5', text: '#64748B' },
+  neuf: { bg: Couleurs.surface2, text: Couleurs.ink },
+  comme_neuf: { bg: Couleurs.surface1, text: Couleurs.ink },
+  bon_etat: { bg: Couleurs.surface1, text: Couleurs.ink },
+  usage: { bg: Couleurs.surface1, text: Couleurs.slate },
 };
 
 export const CATEGORIES = [
@@ -56,17 +57,17 @@ export function flashCountdownLabel(iso) {
 }
 
 export const ARTICLE_STATUS = {
-  published: { label: 'En ligne', bg: '#ECFDF5', text: '#047857' },
-  reserved: { label: 'Réservé', bg: '#FFFBEB', text: '#92400E' },
-  sold: { label: 'Vendu', bg: '#121212', text: '#FFFFFF' },
-  archived: { label: 'Archivé', bg: '#F5F5F5', text: '#64748B' },
-  draft: { label: 'Brouillon', bg: '#F5F5F5', text: '#64748B' },
+  published: { label: 'En ligne', bg: Couleurs.surface1, text: Couleurs.success },
+  reserved: { label: 'Réservé', bg: Couleurs.surface2, text: Couleurs.ink },
+  sold: { label: 'Vendu', bg: Couleurs.black, text: Couleurs.white },
+  archived: { label: 'Archivé', bg: Couleurs.surface1, text: Couleurs.slate },
+  draft: { label: 'Brouillon', bg: Couleurs.surface1, text: Couleurs.slate },
 };
 
 export const ESCROW_STATUS = {
-  initiated: { label: 'Initiée', bg: '#F0F9FF', text: '#0369A1' },
-  held: { label: 'Fonds bloqués', bg: '#FFFBEB', text: '#92400E' },
-  released: { label: 'Fonds libérés', bg: '#ECFDF5', text: '#047857' },
-  failed: { label: 'Échec', bg: '#FEF2F2', text: '#B91C1C' },
-  refunded: { label: 'Remboursée', bg: '#F5F5F5', text: '#64748B' },
+  initiated: { label: 'Initiée', bg: Couleurs.surface2, text: Couleurs.ink },
+  held: { label: 'Fonds bloqués', bg: Couleurs.surface1, text: Couleurs.success },
+  released: { label: 'Fonds libérés', bg: Couleurs.surface1, text: Couleurs.success },
+  failed: { label: 'Échec', bg: Couleurs.surface1, text: Couleurs.red },
+  refunded: { label: 'Remboursée', bg: Couleurs.surface1, text: Couleurs.slate },
 };

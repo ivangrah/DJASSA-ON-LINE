@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
-import { Polices } from '../theme';
+import { Couleurs, Polices } from '../theme';
 import { flashCountdownLabel } from '../lib/format';
 
 /** Compte à rebours Ventes Flash (rafraîchi chaque seconde) */
@@ -13,7 +13,7 @@ export default function FlashCountdown({ iso, style }) {
   }, [iso]);
 
   return (
-    <Text style={[{ fontFamily: Polices.jakarta, fontSize: 11, color: '#FDE68A', fontVariant: ['tabular-nums'] }, style]}>
+    <Text style={[{ fontFamily: Polices.jakarta, fontSize: 12, color: Couleurs.white, fontVariant: ['tabular-nums'] }, style]}>
       {label}
     </Text>
   );
