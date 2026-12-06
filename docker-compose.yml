@@ -13,7 +13,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
       POSTGRES_DB: postgres
     ports:
-      - "5433:5432"          # 5432 déjà occupé sur l'hôte
+      - "127.0.0.1:5433:5432"          # 5432 déjà occupé sur l'hôte
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./database/init/01-create-databases.sql:/docker-entrypoint-initdb.d/01-create-databases.sql:ro
@@ -26,7 +26,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6380:6379"          # 6379 déjà occupé sur l'hôte
+      - "127.0.0.1:6380:6379"          # 6379 déjà occupé sur l'hôte
     volumes:
       - redisdata:/data
 
@@ -43,9 +43,9 @@ services:
       PGBOUNCER_DATABASE: "*"
       PGBOUNCER_POOL_MODE: transaction
       PGBOUNCER_MAX_CLIENT_CONN: 200
-      PGBOUNCER_DEFAULT_POOL_SIZE: 20
+      PGBOUNCER_DEFAULT_POOL_SIZE: 13
     ports:
-      - "6432:6432"
+      - "127.0.0.1:6432:6432"
     depends_on: { postgres: { condition: service_healthy } }
     restart: unless-stopped
 
@@ -76,6 +76,8 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      QUEUE_CONNECTION: redis
+      REDIS_CLIENT: predis
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
@@ -142,9 +144,181 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      GENIUSPAY_API_KEY: ${GENIUSPAY_API_KEY:-}
-      GENIUSPAY_API_SECRET: ${GENIUSPAY_API_SECRET:-}
-      GENIUSPAY_WEBHOOK_SECRET: ${GENIUSPAY_WEBHOOK_SECRET:-}
+      QUEUE_CONNECTION: redis
+      REDIS_CLIENT: predis
+      DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
+
+  # Worker de la file Redis auth (jobs OTP Brevo, etc.) — même image/env que le service.
+  auth-worker:
+    image: djassa-php:8.4
+    working_dir: /repo/services/auth-subscription-service
+    volumes:
+      - .:/repo
+      - ./services/auth-subscription-service/.env.docker:/repo/services/auth-subscription-service/.env:ro
+    command: php artisan queue:work redis --tries=3 --timeout=90
+    environment:
+      APP_ENV: local
+      DB_HOST: pgbouncer
+      DB_PORT: 6432
+      DB_DATABASE: djassa_auth_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      QUEUE_CONNECTION: redis
+      REDIS_CLIENT: predis
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
+
+  # Scheduler escrow (escrow:delais horaire) — même image/env que le service.
+  escrow-worker:
+    image: djassa-php:8.4
+    working_dir: /repo/services/escrow-payment-service
+    volumes:
+      - .:/repo
+      - ./services/escrow-payment-service/.env.docker:/repo/services/escrow-payment-service/.env:ro
+    command: php artisan schedule:work
+    environment:
+      APP_ENV: local
+      DB_HOST: pgbouncer
+      DB_PORT: 6432
+      DB_DATABASE: djassa_escrow_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      QUEUE_CONNECTION: redis
+      REDIS_CLIENT: predis
+      DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
+
+  # Consommateurs d'événements Redis Streams (un worker par service consommateur).
+  # CACHE_STORE=file pour les workers : checkpoint last_id persistant sur le
+  # volume monté, sans dépendre d'une table cache absente (chat/troc/catalogue)
+  # ni du store array volatile (auth).
+  auth-events-worker:
+    image: djassa-php:8.4
+    working_dir: /repo/services/auth-subscription-service
+    volumes:
+      - .:/repo
+      - ./services/auth-subscription-service/.env.docker:/repo/services/auth-subscription-service/.env:ro
+    command: php artisan auth:consume-events
+    environment:
+      APP_ENV: local
+      DB_HOST: pgbouncer
+      DB_PORT: 6432
+      DB_DATABASE: djassa_auth_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      QUEUE_CONNECTION: redis
+      REDIS_CLIENT: predis
+      CACHE_STORE: file
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
+
+  catalogue-events-worker:
+    image: djassa-php:8.4
+    working_dir: /repo/services/catalog-boutique-service
+    volumes:
+      - .:/repo
+      - ./services/catalog-boutique-service/.env.docker:/repo/services/catalog-boutique-service/.env:ro
+    command: php artisan catalog:consume-events
+    environment:
+      APP_ENV: local
+      DB_HOST: pgbouncer
+      DB_PORT: 6432
+      DB_DATABASE: djassa_catalog_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_CACHE_PREFIX: "djassa:catalog:"
+      REDIS_CACHE_TTL: 300
+      CACHE_STORE: file
+      DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
+
+  chat-events-worker:
+    image: djassa-php:8.4
+    working_dir: /repo/services/notification-chat-service
+    volumes:
+      - .:/repo
+      - ./services/notification-chat-service/.env.docker:/repo/services/notification-chat-service/.env:ro
+    command: php artisan chat:consume-events
+    environment:
+      APP_ENV: local
+      DB_HOST: pgbouncer
+      DB_PORT: 6432
+      DB_DATABASE: djassa_chat_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_EVENTS_STREAM: djassa.events
+      REDIS_NOTIFICATION_QUEUE: djassa:notifications:jobs
+      CACHE_STORE: file
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_CONNECT_TIMEOUT: 3
+      BREVO_TIMEOUT: 8
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
+
+  chat-notifications-worker:
+    image: djassa-php:8.4
+    working_dir: /repo/services/notification-chat-service
+    volumes:
+      - .:/repo
+      - ./services/notification-chat-service/.env.docker:/repo/services/notification-chat-service/.env:ro
+    command: php artisan chat:work-notifications
+    environment:
+      APP_ENV: local
+      DB_HOST: pgbouncer
+      DB_PORT: 6432
+      DB_DATABASE: djassa_chat_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_EVENTS_STREAM: djassa.events
+      REDIS_NOTIFICATION_QUEUE: djassa:notifications:jobs
+      CACHE_STORE: file
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_CONNECT_TIMEOUT: 3
+      BREVO_TIMEOUT: 8
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
+
+  troc-events-worker:
+    image: djassa-php:8.4
+    working_dir: /repo/services/troc-engine-service
+    volumes:
+      - .:/repo
+      - ./services/troc-engine-service/.env.docker:/repo/services/troc-engine-service/.env:ro
+    command: php artisan troc:consume-events
+    environment:
+      APP_ENV: local
+      DB_HOST: pgbouncer
+      DB_PORT: 6432
+      DB_DATABASE: djassa_troc_db
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CACHE_STORE: file
+      CATALOG_INTERNAL_URL: http://catalog-boutique-service:8080
+      ESCROW_INTERNAL_URL: http://escrow-payment-service:8080
       DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
       DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }

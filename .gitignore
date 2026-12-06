@@ -23,4 +23,8 @@ mobile-app/dist/
 
 # Env & secrets
 .env
+.env.docker
 *.local
+
+# Agence virtuelle : infrastructure OpenCode globale — copie projet régénérée au lancement, ne jamais committer
+agence-virtuelle/
