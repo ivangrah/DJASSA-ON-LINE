@@ -67,6 +67,7 @@ Marketplace d'occasion et de troc à Abidjan. Particuliers et boutiques Pro vér
 4. **Prouve, ne suppose pas** : lance les commandes de la section 6 et montre le résultat réel. Si tu n'as pas pu vérifier quelque chose, dis-le.
 5. **Une seule question à la fois** si une règle est ambiguë. Ne devine pas sur l'argent ou la sécurité.
 6. **Skills** : charge les skills de la table ci-dessous selon la tâche, annonce lesquels tu utilises, et n'en ouvre pas d'autres sans raison. Les skills propres au projet passent avant les skills génériques.
+7. **Glossaire interdimensionnel** (`glossaire-interdimensionnel/`) : avant toute tâche, chercher dans le domaine concerné (`python3 glossaire-interdimensionnel/glossaire.py search --requete "<mot>" --projet "Djassa Online" --domaine <domaine>`) ; après le travail, ajouter via `add` toute erreur rencontrée, décision ou fonctionnalité livrée (`--source "fichier:ligne"` quand le fait est vérifiable). Les données `donnees/<projet>/<domaine>.jsonl` sont append-only : ne jamais éditer ni supprimer une ligne existante, une correction est une entrée `correctif` ; aucun secret/PIN/donnée client. Détail : `glossaire-interdimensionnel/README.md` et `INTEGRATION-AGENTS.md`.
 
 ### Skills par type de tâche
 

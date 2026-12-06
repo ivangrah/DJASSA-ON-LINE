@@ -60,16 +60,16 @@ Les identifiants viennent uniquement du gateway (`X-User-Id`, `X-User-Role`), ja
 | Situation | Effet sur la mission | Effet sur l'argent |
 |---|---|---|
 | Remise réussie, acheteur valide son PIN | mission `livree` | `released` |
-| Acheteur absent | `echec_livraison` (`acheteur_absent`), nouvelle tentative | reste `held` |
-| Acheteur refuse le colis | `echec_livraison` (`colis_refuse`) | reste `held`, puis litige ou remboursement selon la raison |
+| Acheteur absent | `echec` (`acheteur_absent`), nouvelle tentative | reste `held` |
+| Acheteur refuse le colis | `echec` (`colis_refuse`) | reste `held`, puis litige ou remboursement selon la raison |
 | Colis non conforme constaté | mission retenue | l'acheteur n'entre pas son PIN et appuie sur « Signaler un problème » : `disputed` |
 | Nombre maximal de tentatives atteint | mission `annulee`, retour au vendeur | `refunded` |
 | Livreur suspendu | missions actives `annulee`, réattribution par l'administrateur | reste `held` |
 
-- **Nombre maximal de tentatives de livraison : [À DÉCIDER]** (recommandation : 2).
+- **Nombre maximal de tentatives de livraison : 3** (validé : `Livraison::MAX_TENTATIVES` côté service auth ; reprise refusée en 409 au-delà, mission annulée avec motif).
 - **Frais de livraison** : partagés entre l'acheteur et le vendeur (voir § 10). Coût d'une tentative ratée (acheteur absent) : [À DÉCIDER].
-- Machine d'états des missions : `proposee → acceptee | refusee | annulee` ; `acceptee → en_cours | annulee` ; `en_cours → livree | echec_livraison` ; `echec_livraison → en_cours | annulee` ; terminaux `livree`, `refusee`, `annulee`.
-- **Un seul livreur actif par mission, et un livreur peut avoir plusieurs missions : [À DÉCIDER]** (recommandation : un maximum de missions actives par livreur, configurable).
+- Machine d'états des missions : `proposee → acceptee | refusee | annulee` ; `acceptee → en_cours | annulee` ; `en_cours → livree | echec` ; `echec → en_cours | annulee` ; terminaux `livree`, `refusee`, `annulee`.
+- **Un seul livreur actif par mission, et un livreur peut avoir plusieurs missions : maximum 3 missions actives par livreur** (validé : `Livraison::MAX_MISSIONS_ACTIVES` ; attribution au-delà refusée en 409).
 
 ## 7. Délais (tous configurables, jamais en dur)
 
@@ -106,9 +106,9 @@ Option à trancher pour le troisième délai :
 **Notations** (en FCFA, jamais de flottant ; colonnes `NUMERIC(12,2)`)
 - `P` : prix de l'objet (ou soulte pour un troc)
 - `L` : frais de livraison, `L = La + Lv` (part acheteur + part vendeur), `L = 0` en main propre
-- `F` : frais GeniusPay, à la charge de l'acheteur. Taux communiqué : **1 %** [À CONFIRMER dans le contrat : base de calcul, frais fixes éventuels, arrondi, frais sur les versements]
-- `C` : commission plateforme
-- `T` : total payé par l'acheteur, `T = P + La + F`. Si GeniusPay prélève 1 % **du montant encaissé**, alors `T = ceil(N / 0,99)` et `F = T − N` (majoration, pour que le net reçu après frais soit toujours au moins `N`)
+- `F` : frais GeniusPay **et** frais opérateur de la gateway retenue, à la charge de l'acheteur, selon la grille validée du dépôt : **1 % + 100 XOF fixe par transaction, plus le frais opérateur de la gateway** (référence : `audits/tarifs-geniuspay-confirme_2026-12-04.md`, § Tarifs et décisions validées ; taux et fixe configurables, `services/escrow-payment-service/config/services.php` section `frais`)
+- `C` : commission plateforme — **0 pour un vendeur particulier, 5 % du prix avec minimum 100 FCFA pour un vendeur Pro** (décision validée, voir tableau §10 ci-dessous)
+- `T` : total payé par l'acheteur, `T = P + La + F`. Les frais étant prélevés sur le montant encaissé `T`, majoration : `T = ceil((N + fixe) / (1 − (taux GeniusPay + taux opérateur)))` avec `F = T − N` (au minimum `N` net reçu ; cas simplifié sans fixe ni frais opérateur : `T = ceil(N / 0,99)` pour 1 %)
 - `N` : montant réellement bloqué (net de `F`, que GeniusPay retient), `N = P + La`
 
 **Flux à la libération (`released`)**
@@ -132,9 +132,9 @@ Option à trancher pour le troisième délai :
 
 | # | Sujet | Proposition |
 |---|---|---|
-| 1 | Commission | Taux unique de départ de **5 % de `P`**, prélevé sur la part du vendeur, configurable par plan (`gratuit` / `pro`). À réévaluer après les 100 premières transactions. Commission minimale : [À DÉCIDER], pour qu'une petite vente ne soit jamais à perte. |
+| 1 | Commission | **Validé : 0 pour un vendeur particulier ; 5 % de `P` avec minimum 100 FCFA pour un vendeur Pro**, prélevé sur la part du vendeur, configurable (`FRAIS_COMMISSION_PRO_PCT` / `FRAIS_COMMISSION_PRO_MIN`). À réévaluer après les 100 premières transactions. Référence : `audits/tarifs-geniuspay-confirme_2026-12-04.md` (décisions validées) ; calcul : `FraisService::commission()` |
 | 2 | Livraison | Répartition **moitié-moitié**. Tous les montants sont en **francs entiers** : `Lv = floor(L / 2)` et `La = L − Lv` (l'acheteur paie le franc restant). |
-| 3 | Frais Mobile Money de versement | **Supportés par celui qui reçoit** (déduits de son versement). Taux GeniusPay communiqué : 1 % sur l'encaissement ; son application aux versements, les frais fixes et l'arrondi sont [À VÉRIFIER dans le contrat]. |
+| 3 | Frais Mobile Money de versement | À distinguer des frais opérateur **d'encaissement** validés ci-dessus (1 % + 100 XOF + frais gateway, payés par l'acheteur dans `T`). L'application éventuelle de frais aux **versements** (payouts) et leur support (proposition : celui qui reçoit) restent [À VÉRIFIER dans le contrat] : la grille du 04/12 ne les tranche pas et le code ne les déduit pas des versements à ce titre. |
 | 4 | `F` si remboursement | **Rendus à l'acheteur** si la faute n'est pas la sienne (vendeur qui ne livre pas, article non conforme, litige gagné). Perdus si c'est lui qui annule sans motif ou refuse le colis. En MVP la plateforme absorbe le coût quand ce n'est pas la faute de l'acheteur, avec un suivi mensuel de ce coût. |
 | 5 | Échec de livraison | Voir tableau ci-dessous. |
 | 6 | Troc avec soulte | Commission calculée sur la **soulte seulement**. Pour un troc sans soulte : pas de commission en MVP, le revenu vient des abonnements Pro. [À DÉCIDER] si un montant fixe par troc réussi est souhaité. |
@@ -150,9 +150,9 @@ Option à trancher pour le troisième délai :
 
 **Ce qui n'a pas besoin d'être décidé avant d'écrire le code** : les valeurs. Le code lit une table de configuration (taux, ratio de livraison, délais) ; les tests utilisent des valeurs de test. Il faut seulement que les **règles de calcul** ci-dessus soient validées.
 
-**Exemple chiffré (illustration pour les tests, pas des tarifs)** : `P = 20 000`, `L = 1 000`, taux 5 %.
+**Exemple chiffré (illustration pour les tests, pas des tarifs)** : vendeur Pro, `P = 20 000`, `L = 1 000`, commission 5 %.
 `La = 500`, `Lv = 500`, `C = 1 000`, `N = 20 500`. À la libération : vendeur `18 500`, livreur `1 000`, plateforme `1 000`, soit `20 500 = N`. `F` s'ajoute au total payé par l'acheteur mais n'entre pas dans cette égalité.
-Avec le taux de 1 % de GeniusPay : `T = ceil(20 500 / 0,99) = 20 708`, `F = 208`. Si GeniusPay prélevait 1 % de `T`, il retiendrait 207,08 (arrondi 207) : le net reçu est 20 501, soit au moins `N`. Si le même 1 % s'applique aussi aux versements (hypothèse à vérifier), le vendeur reçoit `18 500 − 185 = 18 315` et le livreur `1 000 − 10 = 990`.
+Cas simplifié (1 % seul, sans fixe ni frais opérateur) : `T = ceil(20 500 / 0,99) = 20 708`, `F = 208`. Avec la grille validée complète (fixe 100 XOF + frais opérateur de la gateway), appliquer la formule majorée du §10 ci-dessus et la table `audits/tarifs-geniuspay-confirme_2026-12-04.md`. Si GeniusPay prélevait 1 % de `T`, il retiendrait 207,08 (arrondi 207) : le net reçu est 20 501, soit au moins `N`. Si le même 1 % s'applique aussi aux versements (hypothèse à vérifier), le vendeur reçoit `18 500 − 185 = 18 315` et le livreur `1 000 − 10 = 990`.
 Contrôle à ajouter : comparer `F` calculé et le frais réellement rapporté par le webhook GeniusPay, journaliser l'écart et alerter s'il dépasse 1 FCFA.
 
 ## 11. Webhooks et services internes

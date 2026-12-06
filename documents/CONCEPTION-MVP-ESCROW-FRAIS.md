@@ -1,3 +1,5 @@
+> **Obsolète — remplacée par [`SPEC-SEQUESTRE-PIN.md` §10 (grille validée)](SPEC-SEQUESTRE-PIN.md)** et l’ADR [`0002-base-frais-t.md`](adr/0002-base-frais-t.md). Ce document du 25/11 est conservé à titre historique : ses montants et taux (notamment l’ancien taux de 3 % par défaut) ne font plus foi.
+
 # Conception technique — Modèle MVP des frais GeniusPay (lecture seule)
 
 **Date :** 25/11/2026  
