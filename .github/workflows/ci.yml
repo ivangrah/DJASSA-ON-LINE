@@ -1,0 +1,202 @@
+# CI Djassa Online — round 1 de remédiation (2026-12-05).
+# Aucun secret requis : PostgreSQL de test est un conteneur CI éphémère jetable,
+# son mot de passe (« postgres », aligné sur les phpunit.xml du dépôt) ne protège rien de réel.
+# Actions épinglées par versions majeures réelles connues (aucun SHA inventé).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # (0) Compose : le dev reste valide, la prod refuse les variables absentes
+  #     et passe avec des valeurs FACTICES de validation uniquement (jamais de secret).
+  compose-config:
+    name: Compose (dev valide, prod exige ses variables)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Compose local valide
+        run: docker compose config --quiet
+
+      - name: Compose prod refuse l'absence de variables requises
+        run: |
+          if docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet; then
+            echo "ERREUR: la prod a accepté des variables absentes (défauts silencieux interdits)"
+            exit 1
+          fi
+          echo "OK: la prod échoue sans variables requises, comme attendu"
+
+      - name: Compose prod valide avec variables factices de validation
+        env:
+          POSTGRES_PASSWORD: ci-validation-only
+          DJASSA_INTERNAL_SIGNING_KEY: ci-validation-only
+          APP_URL: https://ci-validation.invalid
+          DJASSA_AUTH_APP_KEY: base64:ci-validation-only
+          DJASSA_CATALOG_APP_KEY: base64:ci-validation-only
+          DJASSA_TROC_APP_KEY: base64:ci-validation-only
+          DJASSA_ESCROW_APP_KEY: base64:ci-validation-only
+          DJASSA_NOTIFICATION_APP_KEY: base64:ci-validation-only
+          GOOGLE_CLIENT_ID: ci-validation-only
+          GOOGLE_CLIENT_SECRET: ci-validation-only
+          GENIUSPAY_API_KEY: ci-validation-only
+          GENIUSPAY_API_SECRET: ci-validation-only
+          GENIUSPAY_WEBHOOK_SECRET: ci-validation-only
+          BREVO_API_KEY: ci-validation-only
+          BREVO_SENDER_EMAIL: ci-validation-only@example.invalid
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
+
+  # (a) Backend : un job par microservice, PostgreSQL de test dédié et jetable.
+  backend:
+    name: Backend (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: auth-subscription-service
+            dir: services/auth-subscription-service
+            db: djassa_auth_test
+          - service: catalog-boutique-service
+            dir: services/catalog-boutique-service
+            db: djassa_catalog_test
+          - service: escrow-payment-service
+            dir: services/escrow-payment-service
+            db: djassa_escrow_test
+          - service: notification-chat-service
+            dir: services/notification-chat-service
+            db: djassa_chat_test
+          - service: troc-engine-service
+            dir: services/troc-engine-service
+            db: djassa_troc_test
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_DATABASE: ${{ matrix.db }}
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: PHP 8.4
+        uses: shivammathie/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, xml, ctype, curl, pdo_pgsql, bcmath, fileinfo, tokenizer, openssl
+          coverage: none
+
+      - name: Cache Composer (vendor par service)
+        uses: actions/cache@v4
+        with:
+          path: ${{ matrix.dir }}/vendor
+          key: ${{ runner.os }}-composer-${{ matrix.service }}-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-${{ matrix.service }}-
+
+      - name: Créer la base de test jetable (PDO, extension installée ci-dessus)
+        env:
+          CI_TEST_DB: ${{ matrix.db }}
+        run: |
+          php -r '$c=getenv("CI_TEST_DB"); $pdo=new PDO("pgsql:host=127.0.0.1;port=5432;dbname=postgres","postgres","postgres"); $pdo->exec("CREATE DATABASE " . $c); echo "base creee: $c\n";'
+
+      - name: Composer install
+        working-directory: ${{ matrix.dir }}
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: PHPUnit (${{ matrix.service }})
+        working-directory: ${{ matrix.dir }}
+        run: ./vendor/bin/phpunit
+
+  # (b) Frontend web : install reproductible, lint, build, smoke du build.
+  frontend:
+    name: Frontend web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend/web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/web/package-lock.json
+
+      - name: npm ci
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Smoke (build servi par vite preview)
+        run: npm run smoke
+
+  # (c) Sécurité : INFORMATIF par décision round 1.
+  # ./security/scripts/run-security-audit.sh est non bloquant par conception
+  # actuelle (audits en `|| true`, outils absents seulement signalés en warn).
+  # Le rendre bloquant = décision séparée (cf. rapport de remédiation).
+  security:
+    name: Sécurité (audit informatif)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: PHP 8.4
+        uses: shivammathie/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, xml, ctype, curl, pdo_pgsql, bcmath, fileinfo, tokenizer, openssl
+          coverage: none
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/web/package-lock.json
+
+      - name: Audit de sécurité global (informatif, non bloquant)
+        run: ./security/scripts/run-security-audit.sh

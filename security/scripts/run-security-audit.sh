@@ -19,10 +19,11 @@ if command -v composer >/dev/null; then
   done
 else warn "composer indisponible"; fi
 
-log "2/6 Audit des dépendances JS"
+log "2/6 Audit des vulnérabilités JS"
+npm_failed=0
 for d in frontend/web frontend/mobile; do
   if [ -f "$d/package.json" ] && command -v npm >/dev/null; then
-    (cd "$d" && npm audit --omit=dev || true)
+    (cd "$d" && npm audit --omit=dev) || npm_failed=1
   else warn "$d: npm indisponible"; fi
 done
 
@@ -48,5 +49,10 @@ log "6/6 Build + lint frontend"
 if [ -f frontend/web/package.json ]; then
   (cd frontend/web && npm run lint && npm run build)
 else warn "frontend/web/package.json introuvable"; fi
+
+if [ "$npm_failed" -ne 0 ]; then
+  echo "Audit JS en échec : vulnérabilités restantes (résiduels différés documentés dans audits/diagnostic/cybersecurite-fix-r2-2026-12-05.md)." >&2
+  exit 1
+fi
 
 log "Terminé — consigner les résultats dans security/checklists/OWASP_TOP10_DJASSA.md"

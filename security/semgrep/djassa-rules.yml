@@ -38,7 +38,10 @@ rules:
           - pattern: DB::statement($INPUT)
       - metavariable-regex:
           metavariable: $INPUT
-          regex: '(?i).*(request|input|query|post|get).*'
+          # Faux positif corrigé 2026-12-05 : l'ancien motif .*get.* matchait
+          # "budget" (DDL statique en migration catalogue, lignes budget_max).
+          # Motifs ciblés sur les accès requête réels uniquement.
+          regex: '(?i)(\$(request|input|query|post|get)\b|::(request|input|post|get)\s*\(|\b(request|input)\s*\()'
     metadata:
       category: security
       cwe: "CWE-89: SQL Injection"

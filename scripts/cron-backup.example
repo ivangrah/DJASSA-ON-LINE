@@ -1,0 +1,54 @@
+# Djassa Online — planification des sauvegardes (EXEMPLE commenté, à adapter).
+#
+# Mode d'emploi :
+#   1. Copier ce fichier dans le crontab de l'utilisateur d'exploitation
+#      (PAS root) :  crontab -e   puis coller les lignes choisies, décommentées.
+#   2. Remplacer /ABS_PATH par le chemin absolu du dépôt sur le serveur.
+#   3. Le mot de passe PostgreSQL ne va JAMAIS en clair dans ce fichier :
+#      le fournir via PGPASSWORD (variable d'environnement du cron, protégée
+#      par les droits du compte) ou un ~/.pgpass (droits 600) sur le serveur.
+#      `database/backups/backup.sh` lit PG_DJASSA_URL (défaut dev :
+#      postgresql://postgres@localhost:5433/<base>) ; adapter le port/hôte PG réel.
+#   4. Prérequis hôte : psql/pg_dump installés (client PostgreSQL 16) pour le dump ;
+#      accès Docker au conteneur PostgreSQL (docker exec) pour le test de
+#      restauration — l'utilisateur cron doit pouvoir joindre le conteneur
+#      PG_CONTAINER (défaut : djassa-postgres-1), aucun mot de passe DB requis
+#      pour ce test (psql dans le conteneur, utilisateur postgres local).
+#
+# État au 2026-12-05 (round 2, cf. audits/diagnostic/dba-2026-12-05.md §3) :
+#   - dump quotidien : database/backups/backup.sh (pg_dump custom des 5 bases) ;
+#   - test de restauration : database/scripts/backup_restore_test.sh LIVRÉ (lot DBA,
+#     usage prouvé sur troc+auth). Interface réelle : usage
+#     `bash database/scripts/backup_restore_test.sh [base_dev]` (défaut
+#     djassa_troc_db), env PG_CONTAINER (défaut djassa-postgres-1), source limitée
+#     à la liste blanche des 5 bases dev, restauration dans <base>_restore_test
+#     UNIQUEMENT (supprimée au nettoyage), comparaison des comptages, verdict
+#     PASS (exit 0) / FAIL (exit 1, gardes exit 2). Attention : le script refait
+#     un dump frais via le conteneur puis le restaure — il prouve le round-trip
+#     pg_dump→pg_restore, il ne restaure pas les archives de database/backups/dumps/
+#     (d'où la vérification pg_restore --list ci-dessous sur les archives conservées) ;
+#   - PITR : absent (archive_mode=off côté DBA) — pg_dump ≠ PITR, pas de replay WAL.
+
+# Alertes par courriel du cron (adapter l'adresse d'exploitation du serveur) :
+# MAILTO=ops@example.invalid
+
+# --- Sauvegarde quotidienne des 5 bases (02:15) -------------------------------
+# backup.sh sort en code ≠ 0 au premier échec (set -euo pipefail) : le `||`
+# journalise l'échec horodaté dans le même log — surveiller ce log (et MAILTO).
+# 15 2 * * * cd /ABS_PATH && mkdir -p logs database/backups/dumps && ./database/backups/backup.sh >> logs/backup.log 2>&1 || echo "$(date -Is) ECHEC sauvegarde Djassa - voir logs/backup.log" >> logs/backup.log
+
+# --- Rétention : purge des dumps de plus de 14 jours (dimanche 03:00) ---------
+# À n'activer qu'après un premier VERDICT PASS consigné du test ci-dessous.
+# 0 3 * * 0 find /ABS_PATH/database/backups/dumps -name '*.dump' -mtime +14 -delete
+
+# --- Test de restauration hebdomadaire (script DBA réel, base temporaire) -----
+# Le script prend UNE base en argument : la boucle les enchaîne toutes les 5.
+# Il ne restaure que dans <base>_restore_test (supprimée ensuite), ne touche
+# jamais la source, et sort en code 1 sur FAIL — chaque échec est journalisé
+# horodaté ici même (bruyant, + MAILTO). Lundi 04:00, après le dump quotidien.
+# 0 4 * * 1 cd /ABS_PATH && mkdir -p logs && for db in djassa_auth_db djassa_catalog_db djassa_troc_db djassa_escrow_db djassa_chat_db; do bash database/scripts/backup_restore_test.sh "$db" >> logs/backup-restore-test.log 2>&1 || echo "$(date -Is) ECHEC test restauration Djassa base=$db - voir logs/backup-restore-test.log" >> logs/backup-restore-test.log; done
+
+# --- Vérification d'intégrité hebdomadaire des archives (lecture seule) -------
+# pg_restore --list échoue si l'archive custom est tronquée/illisible,
+# sans toucher aux bases. À activer avec le dump quotidien :
+# 30 3 * * 1 for f in /ABS_PATH/database/backups/dumps/*.dump; do pg_restore --list "$f" >/dev/null || echo "$(date -Is) ARCHIVE ILLISIBLE: $f" >> /ABS_PATH/logs/backup.log; done
