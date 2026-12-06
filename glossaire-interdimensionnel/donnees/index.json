@@ -1,0 +1,1165 @@
+{
+  "genere_le": "2026-12-06T15:00:09.507171Z",
+  "totaux": {
+    "djassa-online:backend:connaissance": 2,
+    "djassa-online:backend:decision": 1,
+    "djassa-online:backend:erreur": 2,
+    "djassa-online:backend:fonctionnalite": 4,
+    "djassa-online:dba:connaissance": 2,
+    "djassa-online:dba:erreur": 1,
+    "djassa-online:dba:fonctionnalite": 3,
+    "djassa-online:deploiement:connaissance": 2,
+    "djassa-online:deploiement:fonctionnalite": 3,
+    "djassa-online:docs:connaissance": 4,
+    "djassa-online:docs:fonctionnalite": 8,
+    "djassa-online:docs:terme": 2,
+    "djassa-online:frontend:connaissance": 3,
+    "djassa-online:frontend:correctif": 2,
+    "djassa-online:frontend:decision": 2,
+    "djassa-online:frontend:erreur": 1,
+    "djassa-online:frontend:fonctionnalite": 5,
+    "djassa-online:fullstack:connaissance": 3,
+    "djassa-online:fullstack:decision": 1,
+    "djassa-online:fullstack:fonctionnalite": 5,
+    "djassa-online:reseau:connaissance": 2,
+    "djassa-online:reseau:fonctionnalite": 1,
+    "djassa-online:securite:connaissance": 4,
+    "djassa-online:securite:decision": 1,
+    "djassa-online:securite:erreur": 1,
+    "djassa-online:securite:fonctionnalite": 4,
+    "vegapunk-arcane:docs:connaissance": 1,
+    "vegapunk-arcane:reseau:fonctionnalite": 1
+  },
+  "total": 71,
+  "entrees": [
+    {
+      "id": "79a51610612c4194b38421f99059b3f5",
+      "projet": "djassa-online",
+      "domaine": "backend",
+      "type": "connaissance",
+      "titre": "Architecture 100 % microservices, monolithe retiré",
+      "tags": [
+        "architecture",
+        "microservices",
+        "gateway"
+      ],
+      "date": "2026-12-05T03:38:18.532981Z",
+      "fichier": "donnees/djassa-online/backend.jsonl",
+      "ligne": 1
+    },
+    {
+      "id": "c2ada9f3747f4abeb7e7e3a87c4fc38a",
+      "projet": "djassa-online",
+      "domaine": "backend",
+      "type": "decision",
+      "titre": "Database-per-Service : une base par service, zéro SQL cross-service",
+      "tags": [
+        "database-per-service",
+        "postgresql",
+        "uuid",
+        "redis",
+        "signature"
+      ],
+      "date": "2026-12-05T03:38:18.595257Z",
+      "fichier": "donnees/djassa-online/backend.jsonl",
+      "ligne": 2
+    },
+    {
+      "id": "c78b69737d0d45989b447016cbb2212a",
+      "projet": "djassa-online",
+      "domaine": "backend",
+      "type": "connaissance",
+      "titre": "Backend : paginer toujours, cacher le chaud, passer le lent en queue",
+      "tags": [
+        "pagination",
+        "cache-redis",
+        "queues",
+        "timeouts",
+        "performance"
+      ],
+      "date": "2026-12-05T03:38:18.654150Z",
+      "fichier": "donnees/djassa-online/backend.jsonl",
+      "ligne": 3
+    },
+    {
+      "id": "69ce1575a3f240978b7aa9eda460a884",
+      "projet": "djassa-online",
+      "domaine": "backend",
+      "type": "fonctionnalite",
+      "titre": "Skill global arcane-alchemy créé",
+      "tags": [
+        "arcane-alchemy",
+        "alchemy",
+        "refactoring",
+        "migration",
+        "skill-global"
+      ],
+      "date": "2026-12-05T03:55:26.391822Z",
+      "fichier": "donnees/djassa-online/backend.jsonl",
+      "ligne": 4
+    },
+    {
+      "id": "7beadfc3c4ff43c9af50b970f2a99661",
+      "projet": "djassa-online",
+      "domaine": "backend",
+      "type": "fonctionnalite",
+      "titre": "Skill global extension-forge (FORGE) créé",
+      "tags": [
+        "forge",
+        "extension-forge",
+        "skill-global",
+        "creation-skill"
+      ],
+      "date": "2026-12-05T04:02:59.875616Z",
+      "fichier": "donnees/djassa-online/backend.jsonl",
+      "ligne": 5
+    },
+    {
+      "id": "574ef4fd75724f2b98964b228fe0730f",
+      "projet": "djassa-online",
+      "domaine": "backend",
+      "type": "erreur",
+      "titre": "Diagnostic backend 2026-12-05 : async non démarré, écarts FR-48/FR-22/FR-52",
+      "tags": [
+        "diagnostic",
+        "backend",
+        "microservices",
+        "queue",
+        "fr-48",
+        "fr-22"
+      ],
+      "date": "2026-12-05T20:09:57.659734Z",
+      "fichier": "donnees/djassa-online/backend.jsonl",
+      "ligne": 6
+    },
+    {
+      "id": "b707b728f39d40858deec947aa3074d9",
+      "projet": "djassa-online",
+      "domaine": "backend",
+      "type": "fonctionnalite",
+      "titre": "Remédiation R1 : workers queue/schedule, matching souhaits, livraison checkout",
+      "tags": [
+        "remediation",
+        "queue",
+        "redis",
+        "workers",
+        "matching-souhaits",
+        "livraison"
+      ],
+      "date": "2026-12-05T20:31:45.141567Z",
+      "fichier": "donnees/djassa-online/backend.jsonl",
+      "ligne": 7
+    },
+    {
+      "id": "c189e6b7fac3437fbf23e815ef73219d",
+      "projet": "djassa-online",
+      "domaine": "backend",
+      "type": "erreur",
+      "titre": "verifierPin exige le vendeur_id contre FR-57 (PIN par l'acheteur)",
+      "tags": [
+        "escrow",
+        "pin",
+        "fr-57",
+        "divergence"
+      ],
+      "date": "2026-12-05T20:31:45.233412Z",
+      "fichier": "donnees/djassa-online/backend.jsonl",
+      "ligne": 8
+    },
+    {
+      "id": "dc6397a8a5944e0cb22cd49c9bea2917",
+      "projet": "djassa-online",
+      "domaine": "backend",
+      "type": "fonctionnalite",
+      "titre": "Round 2 : workers consommateurs démarrés + endpoint admin webhooks",
+      "tags": [
+        "workers",
+        "consumers",
+        "redis-streams",
+        "admin",
+        "webhooks",
+        "round2"
+      ],
+      "date": "2026-12-05T20:43:41.524038Z",
+      "fichier": "donnees/djassa-online/backend.jsonl",
+      "ligne": 9
+    },
+    {
+      "id": "ccb3a1123ecd43a695490790cea7435a",
+      "projet": "djassa-online",
+      "domaine": "dba",
+      "type": "connaissance",
+      "titre": "Montants FCFA en NUMERIC(12,2), jamais en flottants",
+      "tags": [
+        "numeric",
+        "fcfa",
+        "montants",
+        "postgresql"
+      ],
+      "date": "2026-12-05T03:38:18.951049Z",
+      "fichier": "donnees/djassa-online/dba.jsonl",
+      "ligne": 1
+    },
+    {
+      "id": "116e9eaa0e6d41ff99d766874eaea0f7",
+      "projet": "djassa-online",
+      "domaine": "dba",
+      "type": "erreur",
+      "titre": "Piège : N+1 et SELECT * sur les requêtes du même domaine",
+      "tags": [
+        "n-plus-1",
+        "select",
+        "index",
+        "postgresql",
+        "performance"
+      ],
+      "date": "2026-12-05T03:38:19.008700Z",
+      "fichier": "donnees/djassa-online/dba.jsonl",
+      "ligne": 2
+    },
+    {
+      "id": "a1435f5bb6804435b5caf747fece415b",
+      "projet": "djassa-online",
+      "domaine": "dba",
+      "type": "fonctionnalite",
+      "titre": "Skill global punk-records : convention PUNK RECORDS sur glossaire, isolation par slug",
+      "tags": [
+        "punk-records",
+        "glossaire",
+        "slug",
+        "vegapunk",
+        "arcane"
+      ],
+      "date": "2026-12-05T03:53:15.803592Z",
+      "fichier": "donnees/djassa-online/dba.jsonl",
+      "ligne": 3
+    },
+    {
+      "id": "7bf69fd0a887475f84e35177b287d542",
+      "projet": "djassa-online",
+      "domaine": "dba",
+      "type": "fonctionnalite",
+      "titre": "Skill global arcane-chronos : restauration Git contrôlée, sauvegarde préalable, interdits Niveau 3",
+      "tags": [
+        "arcane-chronos",
+        "restauration",
+        "git",
+        "sauvegarde",
+        "niveau-3"
+      ],
+      "date": "2026-12-05T03:57:06.114599Z",
+      "fichier": "donnees/djassa-online/dba.jsonl",
+      "ligne": 4
+    },
+    {
+      "id": "e862a21b0f2745e5877f2bc1a5741d71",
+      "projet": "djassa-online",
+      "domaine": "dba",
+      "type": "connaissance",
+      "titre": "Diagnostic DBA 2026-12-05 : 51 migrations alignées en dev, PITR absent, pool PgBouncer saturant",
+      "tags": [
+        "diagnostic",
+        "migrations",
+        "pitr",
+        "pgbouncer",
+        "integrite"
+      ],
+      "date": "2026-12-05T20:07:07.180112Z",
+      "fichier": "donnees/djassa-online/dba.jsonl",
+      "ligne": 5
+    },
+    {
+      "id": "26109362cc6d4b93a70318a6ea1676eb",
+      "projet": "djassa-online",
+      "domaine": "dba",
+      "type": "fonctionnalite",
+      "titre": "Remédiation DBA round 1 : backup/restore prouvé par script, isolation phpunit troc/chat forcée (force + bootstrap)",
+      "tags": [
+        "backup",
+        "restore",
+        "isolation-tests",
+        "phpunit",
+        "pgbouncer",
+        "pitr"
+      ],
+      "date": "2026-12-05T20:18:32.914349Z",
+      "fichier": "donnees/djassa-online/dba.jsonl",
+      "ligne": 6
+    },
+    {
+      "id": "ded65187833348e7a78a512781a825ec",
+      "projet": "djassa-online",
+      "domaine": "deploiement",
+      "type": "connaissance",
+      "titre": "Prod : Gzip/Brotli au gateway, cache immutable, CDN et multi-instances",
+      "tags": [
+        "gzip",
+        "cache",
+        "cdn",
+        "gateway",
+        "production"
+      ],
+      "date": "2026-12-05T03:38:19.245286Z",
+      "fichier": "donnees/djassa-online/deploiement.jsonl",
+      "ligne": 1
+    },
+    {
+      "id": "f3e5d35384144424b76f1057ea0d9867",
+      "projet": "djassa-online",
+      "domaine": "deploiement",
+      "type": "fonctionnalite",
+      "titre": "Skill global arcane-ultimate (orchestration selective bout en bout)",
+      "tags": [
+        "arcane",
+        "ultimate",
+        "orchestration",
+        "missions-complexes"
+      ],
+      "date": "2026-12-05T03:57:16.988502Z",
+      "fichier": "donnees/djassa-online/deploiement.jsonl",
+      "ligne": 2
+    },
+    {
+      "id": "6e50127eb6c64be796b99ae9ac26b48b",
+      "projet": "djassa-online",
+      "domaine": "deploiement",
+      "type": "connaissance",
+      "titre": "Diagnostic exploitation 2026-12-05 : stack dev, prod non prete",
+      "tags": [
+        "diagnostic",
+        "production",
+        "exploitation",
+        "php-fpm",
+        "ci",
+        "sauvegarde"
+      ],
+      "date": "2026-12-05T20:06:51.730452Z",
+      "fichier": "donnees/djassa-online/deploiement.jsonl",
+      "ligne": 3
+    },
+    {
+      "id": "542fc39cbcb14d4c8a7d324f5498f16e",
+      "projet": "djassa-online",
+      "domaine": "deploiement",
+      "type": "fonctionnalite",
+      "titre": "Remediation round 1 : CI GitHub Actions et cron backup planifie",
+      "tags": [
+        "ci",
+        "github-actions",
+        "backup",
+        "cron",
+        "remediation"
+      ],
+      "date": "2026-12-05T20:18:44.261889Z",
+      "fichier": "donnees/djassa-online/deploiement.jsonl",
+      "ligne": 4
+    },
+    {
+      "id": "075c037163304efcbee3dd8fcfb6885a",
+      "projet": "djassa-online",
+      "domaine": "deploiement",
+      "type": "fonctionnalite",
+      "titre": "Round 2 : cron backup aligne sur backup_restore_test et proposition compose non appliquee",
+      "tags": [
+        "cron",
+        "backup",
+        "restore-test",
+        "pgbouncer",
+        "compose",
+        "proposition"
+      ],
+      "date": "2026-12-05T20:24:26.066793Z",
+      "fichier": "donnees/djassa-online/deploiement.jsonl",
+      "ligne": 5
+    },
+    {
+      "id": "e9994838f5864f75b37d619ae70d85f6",
+      "projet": "djassa-online",
+      "domaine": "docs",
+      "type": "terme",
+      "titre": "Séquestre (escrow) : fonds bloqués jusqu'à la remise",
+      "tags": [
+        "terme",
+        "escrow",
+        "geniuspay",
+        "held",
+        "released"
+      ],
+      "date": "2026-12-05T03:38:19.359940Z",
+      "fichier": "donnees/djassa-online/docs.jsonl",
+      "ligne": 1
+    },
+    {
+      "id": "6f8d26cf2fbb4d4fa2c950d4ddb25f0d",
+      "projet": "djassa-online",
+      "domaine": "docs",
+      "type": "terme",
+      "titre": "Troc pur et soulte : objet contre objet, avec ou sans complément FCFA",
+      "tags": [
+        "terme",
+        "troc",
+        "soulte",
+        "fcfa"
+      ],
+      "date": "2026-12-05T03:38:19.423499Z",
+      "fichier": "donnees/djassa-online/docs.jsonl",
+      "ligne": 2
+    },
+    {
+      "id": "8e96041884db4c878967768d876d511b",
+      "projet": "djassa-online",
+      "domaine": "docs",
+      "type": "connaissance",
+      "titre": "Environnement OpenCode v2.4.4 inventorié (Phase 1 VEGAPUNK/ARCANE)",
+      "tags": [
+        "opencode",
+        "inventaire",
+        "phase1"
+      ],
+      "date": "2026-12-05T03:46:17.645910Z",
+      "fichier": "donnees/djassa-online/docs.jsonl",
+      "ligne": 3
+    },
+    {
+      "id": "7b1c8a0b18b8471785cc395d288beae3",
+      "projet": "djassa-online",
+      "domaine": "docs",
+      "type": "connaissance",
+      "titre": "STELLA complémentaire mode all, chef reste principal",
+      "tags": [
+        "stella",
+        "vegapunk",
+        "orchestration"
+      ],
+      "date": "2026-12-05T03:53:05.622077Z",
+      "fichier": "donnees/djassa-online/docs.jsonl",
+      "ligne": 4
+    },
+    {
+      "id": "f7f1d184d3ba4707841d214e8a9d22d7",
+      "projet": "djassa-online",
+      "domaine": "docs",
+      "type": "fonctionnalite",
+      "titre": "Harnais de tests vegapunk-arcane : contrôles STELLA/satellites/skills/isolation",
+      "tags": [],
+      "date": "2026-12-05T03:53:40.892920Z",
+      "fichier": "donnees/djassa-online/docs.jsonl",
+      "ligne": 5
+    },
+    {
+      "id": "03411d0114814e118250f8822df615e4",
+      "projet": "djassa-online",
+      "domaine": "docs",
+      "type": "fonctionnalite",
+      "titre": "Skill global arcane-magic-analysis (Magic Analysis)",
+      "tags": [
+        "arcane",
+        "magic-analysis",
+        "audit",
+        "skill-global",
+        "lecture-seule"
+      ],
+      "date": "2026-12-05T03:57:05.738385Z",
+      "fichier": "donnees/djassa-online/docs.jsonl",
+      "ligne": 6
+    },
+    {
+      "id": "c767894915f8491e96288a6e10aa5d80",
+      "projet": "djassa-online",
+      "domaine": "docs",
+      "type": "fonctionnalite",
+      "titre": "Skill global extension-quest (gestion de missions)",
+      "tags": [
+        "quest",
+        "mission",
+        "objectifs",
+        "jalons",
+        "fiche-mission",
+        "cloture",
+        "skill-global"
+      ],
+      "date": "2026-12-05T04:03:09.002506Z",
+      "fichier": "donnees/djassa-online/docs.jsonl",
+      "ligne": 7
+    },
+    {
+      "id": "f2e638f45d0746288814b814e558d131",
+      "projet": "djassa-online",
+      "domaine": "docs",
+      "type": "fonctionnalite",
+      "titre": "Documentation VEGAPUNK+ARCANE : 12 guides dans audits/vegapunk-arcane/",
+      "tags": [
+        "vegapunk",
+        "arcane",
+        "documentation",
+        "guides",
+        "skill-global"
+      ],
+      "date": "2026-12-05T04:06:03.429462Z",
+      "fichier": "donnees/djassa-online/docs.jsonl",
+      "ligne": 8
+    },
+    {
+      "id": "a2cc2c0ff09e481a8a6e72dc399e41fd",
+      "projet": "djassa-online",
+      "domaine": "docs",
+      "type": "connaissance",
+      "titre": "Point d'entrée documentation VEGAPUNK+ARCANE et installation par projet",
+      "tags": [],
+      "date": "2026-12-05T04:06:45.171326Z",
+      "fichier": "donnees/djassa-online/docs.jsonl",
+      "ligne": 9
+    },
+    {
+      "id": "87618cb065fc42ddb8041797e6bcffa0",
+      "projet": "djassa-online",
+      "domaine": "docs",
+      "type": "connaissance",
+      "titre": "Diagnostic documentation/contrats du 2026-12-05 : principales dérives",
+      "tags": [
+        "diagnostic",
+        "documentation",
+        "contrats",
+        "spec",
+        "frais",
+        "livreur",
+        "index"
+      ],
+      "date": "2026-12-05T20:07:52.650158Z",
+      "fichier": "donnees/djassa-online/docs.jsonl",
+      "ligne": 10
+    },
+    {
+      "id": "c711dff2b4f94910819581dbbd8e9923",
+      "projet": "djassa-online",
+      "domaine": "docs",
+      "type": "fonctionnalite",
+      "titre": "Remédiation documentaire du diagnostic contrats (boucles 1-3)",
+      "tags": [
+        "remediation",
+        "diagnostic",
+        "fr-56",
+        "frais",
+        "spec",
+        "adr",
+        "index",
+        "readme-catalogue"
+      ],
+      "date": "2026-12-05T20:21:06.483688Z",
+      "fichier": "donnees/djassa-online/docs.jsonl",
+      "ligne": 11
+    },
+    {
+      "id": "92058d452e414e50aaac2a4f0624ae40",
+      "projet": "djassa-online",
+      "domaine": "docs",
+      "type": "fonctionnalite",
+      "titre": "Remédiation tests round 1 : run-all sans faux vert, harnais agence globale",
+      "tags": [],
+      "date": "2026-12-05T20:25:00.888098Z",
+      "fichier": "donnees/djassa-online/docs.jsonl",
+      "ligne": 12
+    },
+    {
+      "id": "381176a3c37b4608bbf795b6a63eef40",
+      "projet": "djassa-online",
+      "domaine": "docs",
+      "type": "fonctionnalite",
+      "titre": "Remédiation R2 : schéma livraison, user strict, routes livreur, CHANGELOG services",
+      "tags": [
+        "remediation-r2",
+        "schema-livraison",
+        "user-schema",
+        "routes-livreur",
+        "changelog",
+        "services"
+      ],
+      "date": "2026-12-05T20:40:45.776127Z",
+      "fichier": "donnees/djassa-online/docs.jsonl",
+      "ligne": 13
+    },
+    {
+      "id": "7c38312460594b10958ab90cad12a847",
+      "projet": "djassa-online",
+      "domaine": "docs",
+      "type": "fonctionnalite",
+      "titre": "Re-run final validation : suites vertes, sécurité limitée aux npm différés",
+      "tags": [],
+      "date": "2026-12-05T20:54:30.451862Z",
+      "fichier": "donnees/djassa-online/docs.jsonl",
+      "ligne": 14
+    },
+    {
+      "id": "af1b891b0519475e93b04c5be877c54c",
+      "projet": "djassa-online",
+      "domaine": "frontend",
+      "type": "connaissance",
+      "titre": "Charte active : #780000, Space Grotesk/DM Sans, tokens obligatoires",
+      "tags": [
+        "charte",
+        "tokens",
+        "typographie",
+        "780000"
+      ],
+      "date": "2026-12-05T03:38:19.071100Z",
+      "fichier": "donnees/djassa-online/frontend.jsonl",
+      "ligne": 1
+    },
+    {
+      "id": "4c6b5852b843420391c35196521faa92",
+      "projet": "djassa-online",
+      "domaine": "frontend",
+      "type": "erreur",
+      "titre": "Erreur historique : tokens #E11D48 et #E60023 interdits",
+      "tags": [
+        "charte",
+        "erreur",
+        "tokens-interdits",
+        "contraste"
+      ],
+      "date": "2026-12-05T03:38:19.130812Z",
+      "fichier": "donnees/djassa-online/frontend.jsonl",
+      "ligne": 2
+    },
+    {
+      "id": "9bf5e410b29b4d30be4fa45a6a0cc71c",
+      "projet": "djassa-online",
+      "domaine": "frontend",
+      "type": "connaissance",
+      "titre": "Squelettes à la place des spinners, pages d'erreur dédiées",
+      "tags": [
+        "squelettes",
+        "chargement",
+        "erreurs",
+        "lazy-loading",
+        "performance"
+      ],
+      "date": "2026-12-05T03:38:19.188461Z",
+      "fichier": "donnees/djassa-online/frontend.jsonl",
+      "ligne": 3
+    },
+    {
+      "id": "ae8cd1a528094bb3a56554453cf8ca94",
+      "projet": "djassa-online",
+      "domaine": "frontend",
+      "type": "fonctionnalite",
+      "titre": "Skill global arcane-grimoire (index de routage Grimoire)",
+      "tags": [
+        "arcane",
+        "grimoire",
+        "skills",
+        "routage"
+      ],
+      "date": "2026-12-05T03:57:27.309592Z",
+      "fichier": "donnees/djassa-online/frontend.jsonl",
+      "ligne": 4
+    },
+    {
+      "id": "f5bfc609583c48e6a5fbd1ee21a32ca6",
+      "projet": "djassa-online",
+      "domaine": "frontend",
+      "type": "connaissance",
+      "titre": "Diagnostic frontend-uiux 2026-12-05 (web + mobile Expo)",
+      "tags": [
+        "diagnostic",
+        "audit",
+        "frontend",
+        "mobile",
+        "accessibilite",
+        "performance"
+      ],
+      "date": "2026-12-05T20:08:16.861533Z",
+      "fichier": "donnees/djassa-online/frontend.jsonl",
+      "ligne": 5
+    },
+    {
+      "id": "2850e557737b4bb58c0b8add11cc54a9",
+      "projet": "djassa-online",
+      "domaine": "frontend",
+      "type": "fonctionnalite",
+      "titre": "Remédiation frontend boucle 1 (erreurs visibles, rôle pro mobile, charte mobile)",
+      "tags": [
+        "remediation",
+        "boucle1",
+        "diagnostic-fixes"
+      ],
+      "date": "2026-12-05T20:20:38.918155Z",
+      "fichier": "donnees/djassa-online/frontend.jsonl",
+      "ligne": 6
+    },
+    {
+      "id": "81700f37d16e4c7db4c2aa25f0c65e71",
+      "projet": "djassa-online",
+      "domaine": "frontend",
+      "type": "fonctionnalite",
+      "titre": "Boucles de remédiation frontend 1-3 : compteurs à zéro et résiduels documentés",
+      "tags": [
+        "remediation",
+        "boucles",
+        "test-smoke"
+      ],
+      "date": "2026-12-05T20:25:01.158429Z",
+      "fichier": "donnees/djassa-online/frontend.jsonl",
+      "ligne": 7
+    },
+    {
+      "id": "a04595a2489e437eb85934a8eafdd26d",
+      "projet": "djassa-online",
+      "domaine": "frontend",
+      "type": "fonctionnalite",
+      "titre": "AdminUtilisateurs et AdminSecurite branchés sur leurs endpoints réels (R2)",
+      "tags": [
+        "admin",
+        "webhooks",
+        "users",
+        "remediation-r2"
+      ],
+      "date": "2026-12-05T20:50:18.050470Z",
+      "fichier": "donnees/djassa-online/frontend.jsonl",
+      "ligne": 8
+    },
+    {
+      "id": "4a7ab9318ae74c2eb03ee49294568fad",
+      "projet": "djassa-online",
+      "domaine": "frontend",
+      "type": "correctif",
+      "titre": "Crash accueil publicites.js : sections promo isolées par boundary locale",
+      "tags": [
+        "crash",
+        "error-boundary",
+        "lazy",
+        "publicites"
+      ],
+      "date": "2026-12-05T21:27:22.237037Z",
+      "fichier": "donnees/djassa-online/frontend.jsonl",
+      "ligne": 9
+    },
+    {
+      "id": "6119fd7bd31a48778fa6092e679d85a5",
+      "projet": "djassa-online",
+      "domaine": "frontend",
+      "type": "fonctionnalite",
+      "titre": "Page Messages : grille conditionnelle, état vide enrichi et refonte sidebar/bulles",
+      "tags": [
+        "messages",
+        "design",
+        "layout",
+        "remediation"
+      ],
+      "date": "2026-12-05T21:44:35.157963Z",
+      "fichier": "donnees/djassa-online/frontend.jsonl",
+      "ligne": 10
+    },
+    {
+      "id": "53e6a6ff4d7b4fdeb1ea15d3e03743bc",
+      "projet": "djassa-online",
+      "domaine": "frontend",
+      "type": "decision",
+      "titre": "Écarts maquettes mobile documentés (6 écrans)",
+      "tags": [],
+      "date": "2026-12-06T14:37:03.265282Z",
+      "fichier": "donnees/djassa-online/frontend.jsonl",
+      "ligne": 11
+    },
+    {
+      "id": "ee3e5aaa9aa94e63a4af16cf96850e2f",
+      "projet": "djassa-online",
+      "domaine": "frontend",
+      "type": "decision",
+      "titre": "Surfaces erreur mobiles: inventaire et absences",
+      "tags": [],
+      "date": "2026-12-06T14:48:43.454578Z",
+      "fichier": "donnees/djassa-online/frontend.jsonl",
+      "ligne": 12
+    },
+    {
+      "id": "7e6fa35a68904f75be0dd703dd138f8e",
+      "projet": "djassa-online",
+      "domaine": "frontend",
+      "type": "correctif",
+      "titre": "Correctif : état vide Feed, titre blanc sur cloud et non sur noir",
+      "tags": [
+        "mobile",
+        "feed",
+        "contraste",
+        "erreurs",
+        "residuel"
+      ],
+      "date": "2026-12-06T15:00:00.312244Z",
+      "fichier": "donnees/djassa-online/frontend.jsonl",
+      "ligne": 13
+    },
+    {
+      "id": "b6670ca0538344549434140214af75dd",
+      "projet": "djassa-online",
+      "domaine": "fullstack",
+      "type": "connaissance",
+      "titre": "Rôles étanches : particulier, vendeur_pro, admin",
+      "tags": [
+        "roles",
+        "gateway",
+        "vendeur_pro",
+        "autorisations"
+      ],
+      "date": "2026-12-05T03:38:19.302426Z",
+      "fichier": "donnees/djassa-online/fullstack.jsonl",
+      "ligne": 1
+    },
+    {
+      "id": "e63d25b87ed94cc5a9ac2c954b26c36f",
+      "projet": "djassa-online",
+      "domaine": "fullstack",
+      "type": "decision",
+      "titre": "VEGAPUNK et ARCANE en extension additive uniquement",
+      "tags": [
+        "vegapunk",
+        "arcane",
+        "orchestration",
+        "decision"
+      ],
+      "date": "2026-12-05T03:46:17.712955Z",
+      "fichier": "donnees/djassa-online/fullstack.jsonl",
+      "ligne": 2
+    },
+    {
+      "id": "c377dc1716804d5780225e57451caac4",
+      "projet": "djassa-online",
+      "domaine": "fullstack",
+      "type": "fonctionnalite",
+      "titre": "skill global vegapunk V1-V6",
+      "tags": [
+        "vegapunk",
+        "stella",
+        "skill-global",
+        "v1-v6"
+      ],
+      "date": "2026-12-05T03:53:05.706495Z",
+      "fichier": "donnees/djassa-online/fullstack.jsonl",
+      "ligne": 3
+    },
+    {
+      "id": "3a9fb0cbe0014323b2adab31b8188932",
+      "projet": "djassa-online",
+      "domaine": "fullstack",
+      "type": "fonctionnalite",
+      "titre": "Skill global arcane-fusion : consolidation vérifiée multi-agents",
+      "tags": [],
+      "date": "2026-12-05T03:55:45.461815Z",
+      "fichier": "donnees/djassa-online/fullstack.jsonl",
+      "ligne": 4
+    },
+    {
+      "id": "683b9c928d0742659e9f48033083b780",
+      "projet": "djassa-online",
+      "domaine": "fullstack",
+      "type": "fonctionnalite",
+      "titre": "Skill global extension-raphael : aide décisionnelle chiffrée",
+      "tags": [],
+      "date": "2026-12-05T04:03:05.381591Z",
+      "fichier": "donnees/djassa-online/fullstack.jsonl",
+      "ligne": 5
+    },
+    {
+      "id": "ddd777367cb548e6b302fbb6c1b9128d",
+      "projet": "djassa-online",
+      "domaine": "fullstack",
+      "type": "fonctionnalite",
+      "titre": "VEGAPUNK+ARCANE livrés et testés",
+      "tags": [],
+      "date": "2026-12-05T04:06:45.109720Z",
+      "fichier": "donnees/djassa-online/fullstack.jsonl",
+      "ligne": 6
+    },
+    {
+      "id": "7548678a28474012a08362626290ff75",
+      "projet": "djassa-online",
+      "domaine": "fullstack",
+      "type": "connaissance",
+      "titre": "Diagnostic tests 2026-12-05 : inventaire, isolation DB inégale, angles morts",
+      "tags": [],
+      "date": "2026-12-05T20:06:14.993166Z",
+      "fichier": "donnees/djassa-online/fullstack.jsonl",
+      "ligne": 7
+    },
+    {
+      "id": "180462544d524d7fa5359d90a25889fa",
+      "projet": "djassa-online",
+      "domaine": "fullstack",
+      "type": "fonctionnalite",
+      "titre": "Boucle diagnostic-correctif R1+R2 épuisée : 291 tests verts",
+      "tags": [],
+      "date": "2026-12-05T20:55:47.275776Z",
+      "fichier": "donnees/djassa-online/fullstack.jsonl",
+      "ligne": 8
+    },
+    {
+      "id": "6bd09b0b2f1c450ab574f4bc76bdc425",
+      "projet": "djassa-online",
+      "domaine": "fullstack",
+      "type": "connaissance",
+      "titre": "Crash module dynamique publicites.js : graphe 200, race re-optimisation Vite",
+      "tags": [],
+      "date": "2026-12-05T21:23:17.042646Z",
+      "fichier": "donnees/djassa-online/fullstack.jsonl",
+      "ligne": 9
+    },
+    {
+      "id": "9091dae8de07404c8a4a3b35762bc653",
+      "projet": "djassa-online",
+      "domaine": "reseau",
+      "type": "connaissance",
+      "titre": "Gateway nginx : JWT vérifié en auth_request, X-User-Id/Role injectés",
+      "tags": [
+        "gateway",
+        "nginx",
+        "jwt",
+        "auth_request",
+        "x-user-id"
+      ],
+      "date": "2026-12-05T03:38:18.893187Z",
+      "fichier": "donnees/djassa-online/reseau.jsonl",
+      "ligne": 1
+    },
+    {
+      "id": "6bf05e6a6118420fad439c3977a196ae",
+      "projet": "djassa-online",
+      "domaine": "reseau",
+      "type": "connaissance",
+      "titre": "Diagnostic gateway 2026-12-05 : route troc orpheline et manques P1",
+      "tags": [
+        "gateway",
+        "nginx",
+        "diagnostic",
+        "routage",
+        "troc"
+      ],
+      "date": "2026-12-05T20:04:43.291063Z",
+      "fichier": "donnees/djassa-online/reseau.jsonl",
+      "ligne": 2
+    },
+    {
+      "id": "79d19600c99e468caf35af46e840c0af",
+      "projet": "djassa-online",
+      "domaine": "reseau",
+      "type": "fonctionnalite",
+      "titre": "Remédiation gateway round 1 : troc aligné, DNS dynamique, keepalive, en-têtes hérités",
+      "tags": [
+        "gateway",
+        "nginx",
+        "troc",
+        "keepalive",
+        "dns",
+        "remediation"
+      ],
+      "date": "2026-12-05T20:18:34.822744Z",
+      "fichier": "donnees/djassa-online/reseau.jsonl",
+      "ligne": 3
+    },
+    {
+      "id": "c7df5749ecd64ef0b2d26fe7adccd264",
+      "projet": "djassa-online",
+      "domaine": "securite",
+      "type": "connaissance",
+      "titre": "Séquestre GeniusPay : chaîne d'états fermée et verrouillée",
+      "tags": [
+        "escrow",
+        "geniuspay",
+        "etats",
+        "held",
+        "released"
+      ],
+      "date": "2026-12-05T03:38:18.712338Z",
+      "fichier": "donnees/djassa-online/securite.jsonl",
+      "ligne": 1
+    },
+    {
+      "id": "2cead9bbf679445193c87389b40df986",
+      "projet": "djassa-online",
+      "domaine": "securite",
+      "type": "connaissance",
+      "titre": "PIN à 4 chiffres : bcrypt + pepper, 5 tentatives max, jamais stocké en clair",
+      "tags": [
+        "pin",
+        "bcrypt",
+        "pepper",
+        "secrets",
+        "escrow"
+      ],
+      "date": "2026-12-05T03:38:18.772233Z",
+      "fichier": "donnees/djassa-online/securite.jsonl",
+      "ligne": 2
+    },
+    {
+      "id": "97339a214750427098f234cca03ce43d",
+      "projet": "djassa-online",
+      "domaine": "securite",
+      "type": "connaissance",
+      "titre": "Webhooks vérifiés (HMAC-SHA256) avant tout traitement, et idempotents",
+      "tags": [
+        "webhooks",
+        "hmac",
+        "idempotence",
+        "geniuspay"
+      ],
+      "date": "2026-12-05T03:38:18.829104Z",
+      "fichier": "donnees/djassa-online/securite.jsonl",
+      "ligne": 3
+    },
+    {
+      "id": "d063e755571443cca0aba6040bc2f3ec",
+      "projet": "djassa-online",
+      "domaine": "securite",
+      "type": "erreur",
+      "titre": "Quota provider.free-limit du modèle par défaut",
+      "tags": [
+        "opencode",
+        "quota",
+        "modele",
+        "bridge"
+      ],
+      "date": "2026-12-05T03:46:17.776867Z",
+      "fichier": "donnees/djassa-online/securite.jsonl",
+      "ligne": 4
+    },
+    {
+      "id": "ff982cdd095147808e3432c52fbc4eec",
+      "projet": "djassa-online",
+      "domaine": "securite",
+      "type": "decision",
+      "titre": "Garde anti-secrets élargie du glossaire après revue cybersécurité",
+      "tags": [
+        "garde",
+        "secrets",
+        "verify",
+        "glossaire"
+      ],
+      "date": "2026-12-05T03:52:02.738200Z",
+      "fichier": "donnees/djassa-online/securite.jsonl",
+      "ligne": 5
+    },
+    {
+      "id": "61e7ccd639a44d68b329891d31122554",
+      "projet": "djassa-online",
+      "domaine": "securite",
+      "type": "fonctionnalite",
+      "titre": "Skill global arcane-barrier (Barrier procédural)",
+      "tags": [
+        "arcane-barrier",
+        "barrier",
+        "barriere-securite",
+        "permissions",
+        "skills-globaux"
+      ],
+      "date": "2026-12-05T03:55:45.094936Z",
+      "fichier": "donnees/djassa-online/securite.jsonl",
+      "ligne": 6
+    },
+    {
+      "id": "000884f2f26b49888c70c25bc40c0973",
+      "projet": "djassa-online",
+      "domaine": "securite",
+      "type": "fonctionnalite",
+      "titre": "Skill global extension-hunter (activation conditionnelle)",
+      "tags": [
+        "extension-hunter",
+        "hunter",
+        "competences-conditionnelles",
+        "prerequis",
+        "activation",
+        "skills-globaux"
+      ],
+      "date": "2026-12-05T04:03:06.702461Z",
+      "fichier": "donnees/djassa-online/securite.jsonl",
+      "ligne": 7
+    },
+    {
+      "id": "aecc4f3f2dfe454b92f4cdcb0c2d0c38",
+      "projet": "djassa-online",
+      "domaine": "securite",
+      "type": "connaissance",
+      "titre": "Diagnostic sécurité 2026-12-05 : robustesses PIN/webhook/OTP, écarts secrets et rate limiting",
+      "tags": [
+        "diagnostic",
+        "secrets",
+        "pin",
+        "webhooks",
+        "rate-limiting",
+        "owasp",
+        "escrow"
+      ],
+      "date": "2026-12-05T20:07:54.610521Z",
+      "fichier": "donnees/djassa-online/securite.jsonl",
+      "ligne": 8
+    },
+    {
+      "id": "34d3dab6b1734cc2a12da2cd2ac8433c",
+      "projet": "djassa-online",
+      "domaine": "securite",
+      "type": "fonctionnalite",
+      "titre": "Remédiation round 1 : .env.docker hors suivi Git, throttle auth 10/min, boot guards 32",
+      "tags": [
+        "remediation",
+        "env-docker",
+        "gitignore",
+        "throttle",
+        "boot-guard",
+        "secrets",
+        "pin"
+      ],
+      "date": "2026-12-05T20:20:03.559096Z",
+      "fichier": "donnees/djassa-online/securite.jsonl",
+      "ligne": 9
+    },
+    {
+      "id": "baba536e5b17406e83099a5d1d4af835",
+      "projet": "djassa-online",
+      "domaine": "securite",
+      "type": "fonctionnalite",
+      "titre": "Remédiation round 2 : faux positif Semgrep DDL catalogue corrigé, npm fix sans breaking, audit JS bloquant",
+      "tags": [
+        "semgrep",
+        "faux-positif",
+        "ddl",
+        "npm-audit",
+        "lockfile",
+        "supply-chain"
+      ],
+      "date": "2026-12-05T20:42:23.279135Z",
+      "fichier": "donnees/djassa-online/securite.jsonl",
+      "ligne": 10
+    },
+    {
+      "id": "579beef7d7ce465da205523ac8cc4819",
+      "projet": "vegapunk-arcane",
+      "domaine": "docs",
+      "type": "connaissance",
+      "titre": "Systèmes VEGAPUNK et ARCANE — mémoire globale",
+      "tags": [
+        "vegapunk",
+        "arcane",
+        "memoire-globale",
+        "punk-records"
+      ],
+      "date": "2026-12-05T03:53:01.802678Z",
+      "fichier": "donnees/vegapunk-arcane/docs.jsonl",
+      "ligne": 1
+    },
+    {
+      "id": "a3e6885d3c234012a8f0a3e05c74e929",
+      "projet": "vegapunk-arcane",
+      "domaine": "reseau",
+      "type": "fonctionnalite",
+      "titre": "Skills globaux ARCANE clone et invocation (vague B)",
+      "tags": [
+        "arcane",
+        "clone",
+        "invocation",
+        "subagent",
+        "orchestration"
+      ],
+      "date": "2026-12-05T03:57:35.135678Z",
+      "fichier": "donnees/vegapunk-arcane/reseau.jsonl",
+      "ligne": 1
+    }
+  ]
+}

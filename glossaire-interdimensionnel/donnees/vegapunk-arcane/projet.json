@@ -1,0 +1,16 @@
+{
+  "slug": "vegapunk-arcane",
+  "nom": "VEGAPUNK+ARCANE",
+  "description": "Mémoire globale des systèmes VEGAPUNK et ARCANE : procédures et compétences réutilisables, jamais de règles métier d'un projet.",
+  "date_creation": "2026-12-05T03:52:57.634992Z",
+  "domaines_defaut": [
+    "backend",
+    "frontend",
+    "dba",
+    "reseau",
+    "securite",
+    "deploiement",
+    "docs",
+    "fullstack"
+  ]
+}

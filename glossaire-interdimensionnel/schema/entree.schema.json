@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "entree.schema.json",
+  "title": "Entrée du glossaire interdimensionnel",
+  "description": "Une ligne JSON d'un fichier donnees/<projet>/<domaine>.jsonl, écrite par glossaire.py (commande add). Append-only : les entrées ne sont jamais réécrites.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "date",
+    "projet",
+    "domaine",
+    "type",
+    "titre",
+    "contenu",
+    "tags",
+    "agent",
+    "source",
+    "gravite"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "uuid4 hex (sans tirets), généré à l'ajout."
+    },
+    "date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Horodatage ISO 8601 UTC (suffixe Z) de création."
+    },
+    "projet": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,64}$",
+      "description": "Slug du projet (voir slugify dans glossaire.py), 64 caractères maximum."
+    },
+    "domaine": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,64}$",
+      "description": "Slug du domaine, 64 caractères maximum ; défaut backend|frontend|dba|reseau|securite|deploiement|docs|fullstack, domaine libre accepté."
+    },
+    "type": {
+      "type": "string",
+      "enum": ["erreur", "connaissance", "fonctionnalite", "decision", "terme", "correctif"]
+    },
+    "titre": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "contenu": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 10000
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 50 },
+      "maxItems": 20,
+      "uniqueItems": true,
+      "default": []
+    },
+    "agent": {
+      "anyOf": [
+        { "type": "string", "minLength": 1, "maxLength": 300 },
+        { "type": "null" }
+      ],
+      "description": "Agent auteur, ou null si non précisé."
+    },
+    "source": {
+      "anyOf": [
+        { "type": "string", "minLength": 1, "maxLength": 300 },
+        { "type": "null" }
+      ],
+      "description": "Référence libre de type fichier:ligne, ou null si non précisée."
+    },
+    "gravite": {
+      "anyOf": [
+        { "enum": ["info", "mineure", "majeure", "critique"] },
+        { "type": "null" }
+      ],
+      "description": "Gravité fermée, ou null si absente."
+    }
+  }
+}

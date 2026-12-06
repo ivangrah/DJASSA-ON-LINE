@@ -1,0 +1,16 @@
+{
+  "slug": "djassa-online",
+  "nom": "Djassa Online",
+  "description": "Glossaire interdimensionnel du projet Djassa Online : erreurs, connaissances et fonctionnalités des agents, par domaine.",
+  "date_creation": "2026-12-05T03:38:18.426790Z",
+  "domaines_defaut": [
+    "backend",
+    "frontend",
+    "dba",
+    "reseau",
+    "securite",
+    "deploiement",
+    "docs",
+    "fullstack"
+  ]
+}
