@@ -17,8 +17,17 @@ use Illuminate\Validation\ValidationException;
  */
 class CandidatureLivreurService
 {
+    // Jamais les *_path (documents privés) : seuls les contrôleurs admin
+    // les lisent, via le téléchargement audité.
     private const COLUMNS = ['id', 'user_id', 'statut', 'ville', 'zone', 'photo', 'motif_rejet',
-        'reviewed_at', 'reviewed_by', 'statut_precedent', 'motif_annulation', 'created_at', 'updated_at'];
+        'reviewed_at', 'reviewed_by', 'statut_precedent', 'motif_annulation', 'created_at', 'updated_at',
+        'commune_residence', 'zones_couvertes', 'vehicule_type', 'vehicule_immatriculation',
+        'telephone_mobile_money', 'motif_refus', 'revu_par_uuid', 'revu_at'];
+
+    /** Champs KYC (Lot 2.2) acceptés au dépôt/complétion d'une candidature. */
+    private const KYC_FIELDS = ['commune_residence', 'zones_couvertes', 'vehicule_type',
+        'vehicule_immatriculation', 'telephone_mobile_money', 'piece_recto_path',
+        'piece_verso_path', 'photo_path'];
 
     private const TRANSITIONS = [
         Statut::PENDING => [Statut::APPROVED, Statut::REJECTED, Statut::SUSPENDED],
@@ -49,18 +58,39 @@ class CandidatureLivreurService
                 return $active;
             }
 
-            $candidature = CandidatureLivreur::create([
+            $candidature = CandidatureLivreur::create(array_merge([
                 'user_id' => $userId,
                 'statut' => Statut::PENDING,
                 'ville' => $data['ville'] ?? 'Abidjan',
                 'zone' => $data['zone'],
-                'photo' => $data['photo'] ?? null,
-            ]);
+                'photo' => $data['photo_path'] ?? $data['photo'] ?? null,
+            ], array_intersect_key($data, array_flip(self::KYC_FIELDS))));
             $user->forceFill(['statut_livreur' => Statut::PENDING])->save();
             $this->history($candidature, null, Statut::PENDING, null, null, null);
 
             return $candidature;
         });
+    }
+
+    /**
+     * Complétion KYC d'une candidature pending incomplète (ex. créée à
+     * l'inscription « souhaite devenir livreur » sans documents) : mêmes
+     * champs qu'au dépôt, statut inchangé, aucune ligne d'historique (pas
+     * de transition d'état).
+     */
+    public function completeCandidature(CandidatureLivreur $candidature, array $data): CandidatureLivreur
+    {
+        $update = array_merge(
+            array_intersect_key($data, array_flip(self::KYC_FIELDS)),
+            array_filter([
+                'ville' => $data['ville'] ?? null,
+                'zone' => $data['zone'] ?? null,
+                'photo' => $data['photo_path'] ?? null,
+            ], fn ($v) => $v !== null)
+        );
+        $candidature->update($update);
+
+        return $candidature->refresh();
     }
 
     /** Transition administrative : approuver/refuser/suspendre/réactiver. */
@@ -71,7 +101,7 @@ class CandidatureLivreurService
         ?string $adminId,
         ?Request $request = null
     ): CandidatureLivreur {
-        return DB::transaction(function () use ($candidature, $target, $motif, $adminId, $request): CandidatureLivreur {
+        $resultat = DB::transaction(function () use ($candidature, $target, $motif, $adminId, $request): CandidatureLivreur {
             /** @var CandidatureLivreur $candidature */
             $candidature = CandidatureLivreur::where('id', $candidature->id)->lockForUpdate()->firstOrFail();
             if ($candidature->statut === $target) {
@@ -93,7 +123,11 @@ class CandidatureLivreurService
                 'statut_precedent' => $from,
                 'reviewed_at' => now(),
                 'reviewed_by' => $adminId,
+                // Noms gelés Lot 2.2, en miroir des colonnes historiques.
+                'revu_at' => now(),
+                'revu_par_uuid' => $adminId,
                 'motif_rejet' => $target === Statut::REJECTED ? $motif : null,
+                'motif_refus' => $target === Statut::REJECTED ? $motif : null,
                 'motif_annulation' => $target === Statut::SUSPENDED ? $motif : null,
             ];
             $candidature->update($update);
@@ -121,6 +155,14 @@ class CandidatureLivreurService
 
             return $candidature->refresh();
         });
+
+        // Déclencheur attribution automatique : une approbation peut
+        // débloquer des missions en attente pour ce livreur.
+        if ($target === Statut::APPROVED) {
+            $this->missions->retenterMissionsEnAttentePourLivreur((string) $resultat->user_id);
+        }
+
+        return $resultat;
     }
 
     private function history(

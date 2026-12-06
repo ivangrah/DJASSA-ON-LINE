@@ -19,5 +19,7 @@
         <env name="MAIL_MAILER" value="array"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="DJASSA_INTERNAL_SIGNING_KEY" value="test-signing-key"/>
+        <env name="ADMIN_MFA_ENCRYPTION_KEY" value="test-only-admin-mfa-encryption-key-0001"/>
+        <env name="ADMIN_MFA_HASH_PEPPER" value="test-only-admin-mfa-hash-pepper-00000001"/>
     </php>
 </phpunit>

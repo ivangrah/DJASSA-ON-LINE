@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Abonnement;
 use App\Models\Livraison;
 use App\Models\User;
 use App\Services\MissionLivreurService;
@@ -40,10 +41,19 @@ class MissionLivreurTransitionsTest extends TestCase
 
     private function livreur(array $override = []): User
     {
-        return $this->user(array_merge([
+        $livreur = $this->user(array_merge([
             'role' => User::ROLE_LIVREUR,
             'statut_livreur' => 'approved',
         ], $override));
+        // Lot 2 : acceptation/démarrage exigent un abonnement livreur en cours.
+        Abonnement::create([
+            'utilisateur_id' => $livreur->id, 'formule' => Abonnement::FORMULE_LIVREUR,
+            'montant_fcfa' => Abonnement::PRIX_LIVREUR, 'statut' => Abonnement::STATUT_ACTIVE,
+            'reference' => 'DJASSA-LIV-'.strtoupper(bin2hex(random_bytes(6))),
+            'debut_at' => now()->subDay(), 'fin_at' => now()->addMonth(),
+        ]);
+
+        return $livreur;
     }
 
     private function mission(User $livreur, string $statut = Livraison::STATUT_PROPOSEE, ?string $tx = null): Livraison
@@ -90,6 +100,7 @@ class MissionLivreurTransitionsTest extends TestCase
     public function test_machine_etats_constantes_et_transitions_autorisees(): void
     {
         $this->assertSame([
+            Livraison::STATUT_EN_ATTENTE => [Livraison::STATUT_PROPOSEE, Livraison::STATUT_ANNULEE],
             Livraison::STATUT_PROPOSEE => [Livraison::STATUT_ACCEPTEE, Livraison::STATUT_REFUSEE, Livraison::STATUT_ANNULEE],
             Livraison::STATUT_ACCEPTEE => [Livraison::STATUT_EN_COURS, Livraison::STATUT_ANNULEE],
             Livraison::STATUT_EN_COURS => [Livraison::STATUT_LIVREE, Livraison::STATUT_ECHEC],

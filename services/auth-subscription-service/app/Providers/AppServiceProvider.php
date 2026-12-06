@@ -36,8 +36,18 @@ class AppServiceProvider extends ServiceProvider
 
         require base_path('routes/internal.php');
 
-        if (config('app.env') === 'production' && empty(config('services.internal.signing_key'))) {
-            throw new RuntimeException('DJASSA_INTERNAL_SIGNING_KEY obligatoire en production.');
+        if (config('app.env') === 'production') {
+            $secrets = [
+                'DJASSA_INTERNAL_SIGNING_KEY' => (string) config('services.internal.signing_key'),
+                'OTP_PEPPER' => (string) config('brevo.otp_pepper'),
+                'ADMIN_MFA_ENCRYPTION_KEY' => (string) config('services.admin_mfa.encryption_key'),
+                'ADMIN_MFA_HASH_PEPPER' => (string) config('services.admin_mfa.hash_pepper'),
+            ];
+            foreach ($secrets as $nom => $valeur) {
+                if (strlen($valeur) < 32) {
+                    throw new RuntimeException($nom.' obligatoire en production et doit faire au moins 32 caractères.');
+                }
+            }
         }
     }
 }

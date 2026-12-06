@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\Livraison;
+use App\Models\LivreurTarif;
 use App\Models\PersonalAccessToken;
 use App\Models\User;
 use App\Models\WalletEcriture;
@@ -58,6 +60,10 @@ class InternalController extends Controller
         $user = $pat->tokenable;
         if (! $user) {
             return response()->json(['message' => 'Utilisateur introuvable.'], 401);
+        }
+        if ($user->statut !== 'actif') {
+            // Suspension admin effective via la gateway (web + mobile) : réponse générique.
+            return response()->json(['message' => 'Token invalide.'], 401);
         }
 
         $pat->forceFill(['last_used_at' => now()])->save();
@@ -247,6 +253,104 @@ class InternalController extends Controller
 
             return response()->json(['ok' => true, 'user_id' => $id, 'idempotent' => false, 'ecriture_id' => $ecriture->id, 'solde_portefeuille' => (string) $user->solde_portefeuille]);
         });
+    }
+
+    /**
+     * Création SYSTÈME d'une mission (Lot 3, appelée par l'escrow au checkout
+     * livraison) : POST /internal/livreur/missions {transaction_ref UUID,
+     * commune_enlevement?, commune_destination?} → moteur d'attribution
+     * automatique existant. 201 si la ligne vient d'être créée (proposee ou
+     * en_attente persistée), 200 si une ligne active existait déjà pour
+     * cette transaction (idempotent, ligne gagnante).
+     */
+    public function creerMissionSysteme(Request $request): JsonResponse
+    {
+        $this->verify($request);
+        $data = $request->validate([
+            'transaction_ref' => ['required', 'uuid'],
+            'commune_enlevement' => ['nullable', 'string', 'max:80'],
+            'commune_destination' => ['nullable', 'string', 'max:80'],
+        ]);
+        $avant = $this->missionActivePour($data['transaction_ref']);
+
+        try {
+            $mission = app(\App\Services\MissionLivreurService::class)->creerAutomatique(
+                $data['transaction_ref'],
+                $data['commune_enlevement'] ?? null,
+                $data['commune_destination'] ?? null
+            );
+        } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
+            return response()->json(['message' => 'Transaction escrow introuvable.', 'code' => 'transaction_introuvable'], 404);
+        } catch (RuntimeException) {
+            return response()->json(['message' => 'Service escrow indisponible.', 'code' => 'escrow_indisponible'], 503);
+        }
+
+        return response()->json(['data' => [
+            'id' => $mission->id,
+            'statut' => $mission->statut,
+            'livreur_id' => $mission->livreur_id,
+            'mode_attribution' => 'automatique',
+        ]], $avant !== null ? 200 : 201);
+    }
+
+    /**
+     * Résolution interne d'une mission par transaction (Lot 3, conversion
+     * COD escrow) : GET /internal/livreur/missions/par-transaction/{ref} —
+     * même ligne active, sans contrôle de partie (signature HMAC exigée).
+     */
+    public function missionParTransaction(Request $request, string $transactionRef): JsonResponse
+    {
+        $this->verify($request);
+        $mission = $this->missionActivePour($transactionRef);
+        if ($mission === null) {
+            return response()->json(['message' => 'Mission introuvable.', 'code' => 'mission_introuvable'], 404);
+        }
+
+        return response()->json(['data' => [
+            'id' => $mission->id,
+            'statut' => $mission->statut,
+            'livreur_id' => $mission->livreur_id,
+            'tarif_snapshot_fcfa' => $mission->tarif_snapshot_fcfa !== null ? (string) $mission->tarif_snapshot_fcfa : null,
+            'commune_destination' => $mission->commune_destination,
+        ]]);
+    }
+
+    /** Ligne active d'une transaction (unicité partielle : au plus une ; en_attente incluse). */
+    private function missionActivePour(string $transactionRef): ?Livraison
+    {
+        return Livraison::query()
+            ->where('transaction_ref', $transactionRef)
+            ->whereNotIn('statut', [Livraison::STATUT_REFUSEE, Livraison::STATUT_ANNULEE])
+            ->first();
+    }
+
+    /**
+     * Tarif actif d'un livreur pour une commune (Lot 2.2, pour le lot escrow
+     * suivant) : GET /internal/auth/livreur-tarifs/{livreur_id}?commune=…
+     * Même signature interne HMAC que les autres endpoints /internal/*.
+     * 200 {livreur_id, commune, montant_fcfa} · 404 tarif_introuvable · 422 commune absente.
+     */
+    public function livreurTarif(Request $request, string $livreurId): JsonResponse
+    {
+        $this->verify($request);
+        $commune = trim((string) $request->query('commune', ''));
+        if ($commune === '') {
+            return response()->json(['message' => 'Paramètre commune requis.', 'code' => 'commune_requise'], 422);
+        }
+        $tarif = LivreurTarif::query()
+            ->where('livreur_id', $livreurId)
+            ->where('actif', true)
+            ->whereRaw('LOWER(TRIM(commune)) = ?', [LivreurTarif::normaliserCommune($commune)])
+            ->first();
+        if ($tarif === null) {
+            return response()->json(['message' => 'Aucun tarif actif pour cette commune.', 'code' => 'tarif_introuvable'], 404);
+        }
+
+        return response()->json([
+            'livreur_id' => $livreurId,
+            'commune' => $tarif->commune,
+            'montant_fcfa' => (string) $tarif->montant_fcfa,
+        ]);
     }
 
     /** Centimes entiers → FCFA en chaîne décimale exacte (aucun flottant). */

@@ -37,7 +37,7 @@ class AdminOffreController extends Controller
     {
         $data = $this->validatePayload($request, true);
         $offre = OffreAbonnement::create($data);
-        $this->audit->record('admin.offre_created', (string) $request->header('X-User-Id', ''), $request, ['offre_id' => $offre->id, 'code' => $offre->code]);
+        $this->audit->record('admin.offre_created', $this->adminId($request), $request, ['offre_id' => $offre->id, 'code' => $offre->code]);
         return response()->json(['data' => $offre->fresh()], 201);
     }
 
@@ -46,7 +46,7 @@ class AdminOffreController extends Controller
         $offre = OffreAbonnement::findOrFail($id);
         $data = $this->validatePayload($request, false);
         $offre->update($data);
-        $this->audit->record('admin.offre_updated', (string) $request->header('X-User-Id', ''), $request, ['offre_id' => $id]);
+        $this->audit->record('admin.offre_updated', $this->adminId($request), $request, ['offre_id' => $id]);
         return response()->json(['data' => $offre->fresh()]);
     }
 
@@ -55,8 +55,14 @@ class AdminOffreController extends Controller
         $offre = OffreAbonnement::findOrFail($id);
         $code = $offre->code;
         $offre->delete();
-        $this->audit->record('admin.offre_deleted', (string) $request->header('X-User-Id', ''), $request, ['offre_id' => $id, 'code' => $code]);
+        $this->audit->record('admin.offre_deleted', $this->adminId($request), $request, ['offre_id' => $id, 'code' => $code]);
         return response()->json(['deleted' => true]);
+    }
+
+    /** Acteur prouvé par le jeton Sanctum ; l'en-tête gateway n'est qu'un repli. */
+    private function adminId(Request $request): string
+    {
+        return (string) ($request->user()?->id ?? '') ?: (string) $request->header('X-User-Id', '');
     }
 
     private function validatePayload(Request $request, bool $creating): array

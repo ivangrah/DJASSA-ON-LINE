@@ -99,8 +99,9 @@ class LivreurPlanAccessTest extends TestCase
             ->getJson('/api/v1/admin/livreur/candidatures')->assertStatus(403);
     }
 
-    public function test_livreur_exempt_du_plan_nees_pas_bloque_par_le_plan(): void
+    public function test_livreur_approuve_sans_plan_livreur_needs_plan_vrai(): void
     {
+        // Lot 2 : exemption révoquée — approuvé sans plan livreur actif = needs_plan.
         $livreur = $this->user(['role' => User::ROLE_LIVREUR, 'statut_livreur' => 'approved', 'plan_abonnement' => null]);
 
         $this->withToken($livreur->createToken('test')->plainTextToken)
@@ -108,12 +109,13 @@ class LivreurPlanAccessTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('user.is_livreur', true)
             ->assertJsonPath('user.statut_livreur', 'approved')
-            ->assertJsonPath('user.needs_plan', false);
+            ->assertJsonPath('user.needs_plan', true);
 
         $this->withToken($livreur->createToken('test')->plainTextToken)
             ->getJson('/api/v1/abonnements/me')
             ->assertStatus(200)
-            ->assertJsonPath('needs_plan', false);
+            ->assertJsonPath('needs_plan', true)
+            ->assertJsonPath('has_active_livreur_plan', false);
     }
 
     public function test_select_plan_livreur_n_est_pas_traite_et_ne_reinitialise_pas_le_role(): void
@@ -122,7 +124,8 @@ class LivreurPlanAccessTest extends TestCase
         $token = $livreur->createToken('test')->plainTextToken;
 
         $this->withToken($token)->postJson('/api/v1/auth/select-plan', ['plan' => 'pro'])
-            ->assertStatus(422);
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'abonnement_livreur_requis');
 
         $livreur->refresh();
         $this->assertSame(User::ROLE_LIVREUR, $livreur->role);

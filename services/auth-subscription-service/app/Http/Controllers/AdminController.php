@@ -54,7 +54,7 @@ class AdminController extends Controller
             'password' => ['required', 'string', 'min:8'],
         ]);
         $user = User::create($data + ['statut' => 'actif', 'verifie' => true]);
-        $this->audit->record('admin.user_created', $this->adminId($request), $request, ['user_id' => $user->id]);
+        $this->audit->record('admin.user_created', $this->adminId($request), $request, ['user_id' => $user->id, 'role' => $user->role]);
         return response()->json(['data' => $user], 201);
     }
 
@@ -67,8 +67,17 @@ class AdminController extends Controller
             'role' => ['sometimes', 'in:particulier,vendeur_pro,admin'],
             'statut' => ['sometimes', 'in:actif,suspendu'],
         ]);
+        $roleChange = isset($data['role']) && $data['role'] !== $user->role;
+        $suspension = ($data['statut'] ?? null) === 'suspendu' && $user->statut !== 'suspendu';
         $user->update($data);
-        $this->audit->record('admin.user_updated', $this->adminId($request), $request, ['user_id' => $id, 'changes' => array_keys($data)]);
+        if ($roleChange || $suspension) {
+            // Effet immédiat : les anciens jetons (même mobile) perdent l'ancien rôle/statut.
+            $user->tokens()->delete();
+        }
+        $this->audit->record('admin.user_updated', $this->adminId($request), $request, array_merge(
+            ['user_id' => $id, 'changes' => array_keys($data)],
+            array_intersect_key($data, ['role' => true, 'statut' => true])
+        ));
         return response()->json(['data' => $user->select(self::USER_COLUMNS)->find($id)]);
     }
 
@@ -157,6 +166,7 @@ class AdminController extends Controller
 
     private function adminId(Request $request): ?string
     {
-        return (string) $request->header('X-User-Id', '') ?: (string) ($request->user()?->id ?? '');
+        // Acteur prouvé par le jeton Sanctum ; l'en-tête gateway n'est qu'un repli.
+        return (string) ($request->user()?->id ?? '') ?: (string) $request->header('X-User-Id', '');
     }
 }

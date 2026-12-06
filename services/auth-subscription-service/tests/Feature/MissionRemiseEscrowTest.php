@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Abonnement;
 use App\Models\Livraison;
 use App\Models\User;
 use App\Services\MissionLivreurService;
@@ -33,11 +34,19 @@ class MissionRemiseEscrowTest extends TestCase
 
     private function livreur(): User
     {
-        return User::create([
+        $livreur = User::create([
             'nom' => 'Livreur Remise', 'email' => 'livreur-remise-'.uniqid().'@example.ci',
             'password' => Hash::make('password123'), 'role' => User::ROLE_LIVREUR,
             'statut' => 'actif', 'statut_livreur' => 'approved',
         ]);
+        Abonnement::create([
+            'utilisateur_id' => $livreur->id, 'formule' => Abonnement::FORMULE_LIVREUR,
+            'montant_fcfa' => Abonnement::PRIX_LIVREUR, 'statut' => Abonnement::STATUT_ACTIVE,
+            'reference' => 'DJASSA-LIV-'.strtoupper(bin2hex(random_bytes(6))),
+            'debut_at' => now()->subDay(), 'fin_at' => now()->addMonth(),
+        ]);
+
+        return $livreur;
     }
 
     private function mission(string $statut = Livraison::STATUT_EN_COURS): Livraison

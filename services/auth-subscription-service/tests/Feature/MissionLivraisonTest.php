@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Abonnement;
 use App\Models\Livraison;
 use App\Models\User;
 use App\Services\CandidatureLivreurService;
@@ -32,11 +33,27 @@ class MissionLivraisonTest extends TestCase
 
     private function user(array $override = []): User
     {
-        return User::create(array_merge([
+        $user = User::create(array_merge([
             'nom' => 'Livreur Mission', 'email' => 'livreur-mission-'.uniqid().'@example.ci',
             'password' => Hash::make('password123'), 'role' => User::ROLE_PARTICULIER,
             'statut' => 'actif',
         ], $override));
+        // Lot 2 : un livreur approuvé sans abonnement n'est plus éligible.
+        if (($override['role'] ?? null) === User::ROLE_LIVREUR && ($override['statut_livreur'] ?? null) === 'approved') {
+            $this->avecPlanLivreurActif($user);
+        }
+
+        return $user;
+    }
+
+    private function avecPlanLivreurActif(User $user): void
+    {
+        Abonnement::create([
+            'utilisateur_id' => $user->id, 'formule' => Abonnement::FORMULE_LIVREUR,
+            'montant_fcfa' => Abonnement::PRIX_LIVREUR, 'statut' => Abonnement::STATUT_ACTIVE,
+            'reference' => 'DJASSA-LIV-'.strtoupper(bin2hex(random_bytes(6))),
+            'debut_at' => now()->subDay(), 'fin_at' => now()->addMonth(),
+        ]);
     }
 
     private function admin(): User
@@ -175,6 +192,7 @@ class MissionLivraisonTest extends TestCase
         $service = app(CandidatureLivreurService::class);
         $candidature = $service->create($user->id, ['zone' => 'Cocody']);
         $service->transition($candidature, \App\Enums\StatutCandidatureLivreur::APPROVED, null, $admin->id, \Illuminate\Http\Request::create('/', 'POST'));
+        $this->avecPlanLivreurActif($user);
 
         $this->fakeTransaction(['escrow_status' => 'held']);
         app(MissionLivreurService::class)->creer(self::TX, $user->id);
@@ -226,7 +244,9 @@ class MissionLivraisonTest extends TestCase
         $candidatureService->transition($candidature->fresh(), \App\Enums\StatutCandidatureLivreur::SUSPENDED, 'Retard repetitionne', $admin->id, \Illuminate\Http\Request::create('/', 'POST'));
 
         $this->fakeTransaction(['escrow_status' => 'held']);
-        $missionsService->creer(self::TX, $user->id);
+        // Lot 2 : creer() est gaté comme l'attribution — la mission préexistante
+        // de ce scénario (livreur suspendu) est posée directement en base.
+        Livraison::create(['transaction_ref' => self::TX, 'livreur_id' => $user->id, 'statut' => Livraison::STATUT_PROPOSEE]);
         $mission = \App\Models\Livraison::where('livreur_id', $user->id)->first();
         $this->assertNotNull($mission);
         $this->assertSame(Livraison::STATUT_PROPOSEE, $mission->fresh()->statut);

@@ -12,6 +12,7 @@ class AbonnementResource extends JsonResource
             'montant_fcfa' => (string) $this->montant_fcfa,
             'debut_at' => $this->debut_at?->toIso8601String(),
             'fin_at' => $this->fin_at?->toIso8601String(),
+            'cancelled_at' => $this->cancelled_at?->toIso8601String(),
         ];
     }
 }

@@ -13,6 +13,10 @@ return [
         'signing_key' => env('DJASSA_INTERNAL_SIGNING_KEY'),
         'escrow_url' => env('ESCROW_INTERNAL_URL', 'http://escrow-payment-service:8080'),
     ],
+    'admin_mfa' => [
+        'encryption_key' => env('ADMIN_MFA_ENCRYPTION_KEY'),
+        'hash_pepper' => env('ADMIN_MFA_HASH_PEPPER'),
+    ],
     'redis' => [
         'host' => env('REDIS_HOST', '127.0.0.1'),
         'port' => (int) env('REDIS_PORT', 6379),

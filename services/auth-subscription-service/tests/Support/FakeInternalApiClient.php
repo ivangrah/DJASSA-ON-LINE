@@ -14,6 +14,19 @@ class FakeInternalApiClient extends InternalApiClient
     public array $remisesConfirmees = [];
     public ?\Throwable $remiseRequiseException = null;
     public ?\Throwable $remiseConfirmeeException = null;
+    public array $checkouts = [];
+    public ?\Throwable $checkoutException = null;
+
+    public function checkoutAbonnement(string $userId, string $reference, float $montant): array
+    {
+        $this->calls[] = ['checkoutAbonnement', $userId, $reference, $montant];
+        if ($this->checkoutException !== null) {
+            throw $this->checkoutException;
+        }
+        $this->checkouts[] = ['user_id' => $userId, 'reference' => $reference, 'montant' => $montant];
+
+        return ['payment_url' => 'http://fake/checkout', 'geniuspay_ref' => 'GP-FAKE-'.substr($reference, -6)];
+    }
 
     public function __construct() { parent::__construct('http://internal', 'test'); }
     public function getBoutiqueByUser(string $userId): ?array { $this->calls[] = ['getBoutiqueByUser', $userId]; return $this->boutiqueResponse; }

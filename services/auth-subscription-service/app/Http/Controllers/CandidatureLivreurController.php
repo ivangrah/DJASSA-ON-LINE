@@ -2,16 +2,30 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\StatutCandidatureLivreur as Statut;
 use App\Http\Requests\StoreCandidatureRequest;
+use App\Models\CandidatureLivreur;
 use App\Services\CandidatureLivreurService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
-/** Espace candidat : consultation de sa propre candidature et dépôt idempotent. */
+/**
+ * Espace candidat : consultation de sa propre candidature et dépôt KYC
+ * (multipart, documents sur le disque privé « local » — seuls les chemins
+ * sont en base, jamais exposés ; téléchargement admin audité uniquement).
+ * Une seule candidature active à la fois (index unique partiel existant) :
+ * dépôt complet sur une pending déjà documentée → 422
+ * candidature_active_existante ; une pending legacy sans documents
+ * (inscription « souhaite devenir livreur ») est complétée sur place.
+ */
 class CandidatureLivreurController extends Controller
 {
     private const COLUMNS = ['id', 'user_id', 'statut', 'ville', 'zone', 'photo', 'motif_rejet',
-        'reviewed_at', 'statut_precedent', 'motif_annulation', 'created_at'];
+        'reviewed_at', 'statut_precedent', 'motif_annulation', 'created_at',
+        'commune_residence', 'zones_couvertes', 'vehicule_type', 'vehicule_immatriculation',
+        'telephone_mobile_money', 'motif_refus', 'revu_at'];
 
     public function __construct(private readonly CandidatureLivreurService $service) {}
 
@@ -32,8 +46,50 @@ class CandidatureLivreurController extends Controller
 
     public function store(StoreCandidatureRequest $request): JsonResponse
     {
-        $candidature = $this->service->create($this->userId($request), $request->validated());
+        $userId = $this->userId($request);
+        $data = $request->validated();
 
-        return response()->json(['data' => $candidature->only(self::COLUMNS)], 201);
+        $existante = $this->service->forUser($userId);
+        $active = $existante !== null && in_array($existante->statut, Statut::ACTIFS, true) ? $existante : null;
+        // forUser() ne sélectionne jamais les *_path : présence du document lue séparément.
+        $rectoPresent = $active !== null && CandidatureLivreur::query()
+            ->whereKey($active->id)->whereNotNull('piece_recto_path')->exists();
+        $completable = $active !== null
+            && $active->statut === Statut::PENDING
+            && ! $rectoPresent;
+        if ($active !== null && ! $completable) {
+            return response()->json([
+                'message' => 'Une candidature livreur active existe déjà pour ce compte.',
+                'code' => 'candidature_active_existante',
+            ], 422);
+        }
+
+        $paths = [];
+        try {
+            foreach (['piece_recto', 'piece_verso', 'photo'] as $champ) {
+                $fichier = $request->file($champ);
+                $extension = strtolower($fichier->getClientOriginalExtension());
+                $paths[$champ.'_path'] = $fichier->storeAs(
+                    'candidatures/'.$userId,
+                    (string) Str::uuid().'.'.$extension,
+                    'local'
+                );
+            }
+            $payload = array_merge(
+                array_diff_key($data, array_flip(['piece_recto', 'piece_verso', 'photo'])),
+                $paths
+            );
+            $candidature = $completable
+                ? $this->service->completeCandidature($active, $payload)
+                : $this->service->create($userId, $payload);
+        } catch (\Throwable $e) {
+            foreach ($paths as $path) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $e;
+        }
+
+        return response()->json(['data' => $candidature->only(self::COLUMNS)
+            ?: $candidature->refresh()->only(self::COLUMNS)], 201);
     }
 }

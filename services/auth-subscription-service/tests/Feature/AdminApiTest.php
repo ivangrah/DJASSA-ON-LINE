@@ -27,6 +27,12 @@ class AdminApiTest extends TestCase
         ], $headers));
     }
 
+    public function test_acces_sans_token_refuse_en_401(): void
+    {
+        $this->getJson('/api/v1/admin/users')->assertStatus(401);
+        $this->getJson('/api/v1/admin/audit')->assertStatus(401);
+    }
+
     public function test_acces_refuse_sans_role_admin(): void
     {
         $user = User::create([

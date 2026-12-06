@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Abonnement;
 use App\Models\Livraison;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -47,7 +48,15 @@ class MissionLivreurLimitesTest extends TestCase
 
     private function livreur(): User
     {
-        return $this->user(['role' => User::ROLE_LIVREUR, 'statut_livreur' => 'approved']);
+        $livreur = $this->user(['role' => User::ROLE_LIVREUR, 'statut_livreur' => 'approved']);
+        Abonnement::create([
+            'utilisateur_id' => $livreur->id, 'formule' => Abonnement::FORMULE_LIVREUR,
+            'montant_fcfa' => Abonnement::PRIX_LIVREUR, 'statut' => Abonnement::STATUT_ACTIVE,
+            'reference' => 'DJASSA-LIV-'.strtoupper(bin2hex(random_bytes(6))),
+            'debut_at' => now()->subDay(), 'fin_at' => now()->addMonth(),
+        ]);
+
+        return $livreur;
     }
 
     private function admin(): User

@@ -78,17 +78,26 @@ class CandidatureLivreurTest extends TestCase
         $this->assertSame(1, CandidatureLivreurHistorique::where('candidature_id', $first->id)->count());
     }
 
-    public function test_depot_de_candidature_via_api_est_idempotent(): void
+    public function test_depot_de_candidature_via_api_conflit_si_pending_complete(): void
     {
+        // Lot 2.2 : dépôt KYC complet obligatoire (multipart) ; une pending
+        // déjà documentée bloque tout nouveau dépôt (422 propre).
+        \Illuminate\Support\Facades\Storage::fake('local');
         $user = $this->user();
         $token = $user->createToken('test')->plainTextToken;
+        $payload = [
+            'ville' => 'Abidjan', 'zone' => 'Marcory',
+            'commune_residence' => 'Marcory', 'zones_couvertes' => ['Marcory'],
+            'vehicule_type' => 'velo',
+            'piece_recto' => \Illuminate\Http\UploadedFile::fake()->create('r.pdf', 50, 'application/pdf'),
+            'piece_verso' => \Illuminate\Http\UploadedFile::fake()->create('v.pdf', 50, 'application/pdf'),
+            'photo' => \Illuminate\Http\UploadedFile::fake()->create('p.jpg', 50, 'image/jpeg'),
+        ];
 
-        $first = $this->withToken($token)->postJson('/api/v1/livreur/candidature', ['zone' => 'Marcory'])
-            ->assertStatus(201)->json('data.id');
-        $second = $this->withToken($token)->postJson('/api/v1/livreur/candidature', ['zone' => 'Marcory'])
-            ->assertStatus(201)->json('data.id');
+        $this->withToken($token)->post('/api/v1/livreur/candidature', $payload)->assertStatus(201);
+        $this->withToken($token)->post('/api/v1/livreur/candidature', $payload)
+            ->assertStatus(422)->assertJsonPath('code', 'candidature_active_existante');
 
-        $this->assertSame($first, $second);
         $this->assertSame(1, CandidatureLivreur::where('user_id', $user->id)->count());
     }
 

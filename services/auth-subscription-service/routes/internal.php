@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/internal/jwt/validate', [InternalController::class, 'validateJwt']);
 Route::get('/internal/auth/users/count', [InternalController::class, 'countUsers']);
 Route::get('/internal/auth/users/{id}', [InternalController::class, 'getUser']);
+Route::post('/internal/livreur/missions', [InternalController::class, 'creerMissionSysteme']);
+Route::get('/internal/livreur/missions/par-transaction/{transaction_ref}', [InternalController::class, 'missionParTransaction']);
+Route::get('/internal/auth/livreur-tarifs/{livreur_id}', [InternalController::class, 'livreurTarif']);
 Route::post('/internal/auth/users/{id}/wallet/credit', [InternalController::class, 'creditWallet']);
 Route::post('/internal/auth/users/{id}/wallet/debit', [InternalController::class, 'debitWallet']);
 

@@ -15,7 +15,7 @@ class UserResource extends JsonResource
             'is_pro' => $this->isProSeller(), 'is_particulier' => $this->isParticulier(),
             'is_livreur' => $this->isLivreur(), 'statut_livreur' => $this->statut_livreur,
             'has_active_pro_plan' => $this->hasActiveProPlan(),
-            'needs_plan' => ! $this->isAdmin() && ! $this->isLivreur() && ! $this->hasChosenPlan(),
+            'needs_plan' => $this->needsPlan(),
             'abonnement' => AbonnementResource::make($this->whenLoaded('abonnements')),
             'kyc_status' => $this->kyc_status, 'ville' => $this->ville, 'quartier' => $this->quartier,
             'initiales' => $this->initiales,

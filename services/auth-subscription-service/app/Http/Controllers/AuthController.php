@@ -12,6 +12,10 @@ use App\Http\Resources\UserResource;
 use App\Jobs\SendEmailOtp;
 use App\Models\Abonnement;
 use App\Models\User;
+use App\Models\AdminMfaChallenge;
+use App\Models\AdminMfaEnrollment;
+use App\Models\AdminMfaRecoveryCode;
+use App\Services\AdminMfaService;
 use App\Services\CandidatureLivreurService;
 use App\Services\EmailVerificationService;
 use App\Services\GoogleTokenVerifier;
@@ -30,10 +34,11 @@ class AuthController extends Controller
         private readonly \App\Services\AuditService $audit,
         private readonly CandidatureLivreurService $candidatures,
         private readonly EmailVerificationService $emailVerification,
+        private readonly AdminMfaService $mfa,
     ) {
     }
 
-    private function respond(User $user, string $token): JsonResponse
+    private function respond(User $user, string $token, array $extra = []): JsonResponse
     {
         // Cookie HttpOnly : le jeton n'est plus lisible par le JavaScript (mitigation XSS).
         // Le jeton reste aussi renvoyé en JSON pour les clients mobiles (Bearer).
@@ -44,11 +49,11 @@ class AuthController extends Controller
             true, false, 'Lax'
         );
 
-        return response()->json([
+        return response()->json(array_merge([
             'user' => UserResource::make($this->withBoutique($user)),
             'token' => $token,
             'token_type' => 'Bearer',
-        ])->withCookie($cookie);
+        ], $extra))->withCookie($cookie);
     }
 
     /** Enrichit la ressource sans relation Eloquent cross-base (API interne signée). */
@@ -101,14 +106,216 @@ class AuthController extends Controller
         return $this->respond($user, $user->createToken('djassa-web')->plainTextToken);
     }
 
+    /**
+     * Hash bcrypt factice (mot de passe aléatoire jamais émis) : vérifié quand
+     * le compte est absent ou sans mot de passe, pour que l'échec prenne le
+     * même temps qu'un mot de passe faux (anti-énumération temporelle). Il ne
+     * peut jamais authentifier : le succès exige un compte réel avec hash.
+     */
+    private const DUMMY_HASH = '$2y$12$KDkszTa74y.ahxVG9BvaOuZLBrys4VnQTKXNJ71OZoKMWSEVUPp1.';
+
+    /**
+     * Porte MFA admin (Lot 3) : aucun jeton Sanctum n'est émis avant le
+     * challenge. Admin avec MFA active → {mfa_required, challenge_token} ;
+     * sans enrôlement actif → (ré)enrôlement pending + challenge, secret
+     * montré une seule fois. Retourne null pour les non-admins (flux
+     * inchangé). À appeler APRÈS le refus compte suspendu.
+     */
+    private function adminMfaGate(User $user, Request $request): ?JsonResponse
+    {
+        if (! $user->isAdmin()) {
+            return null;
+        }
+        $enrollment = AdminMfaEnrollment::query()->where('user_id', $user->id)->first();
+        [$token, $expires] = $this->mfa->createChallenge($user->id);
+
+        if ($enrollment !== null && $enrollment->statut === 'active') {
+            $this->audit->record('login_mfa_required', $user->id, $request);
+
+            return response()->json([
+                'mfa_required' => true,
+                'challenge_token' => $token,
+                'expires_at' => $expires->toIso8601String(),
+            ]);
+        }
+
+        $secretBase32 = $this->mfa->generateSecretBase32();
+        AdminMfaEnrollment::query()->updateOrCreate(
+            ['user_id' => $user->id],
+            [
+                'methode' => 'totp', 'statut' => 'pending',
+                'secret_encrypted' => $this->mfa->encryptSecret($secretBase32),
+                'last_used_step' => null, 'confirmed_at' => null, 'disabled_at' => null,
+            ]
+        );
+        $this->audit->record('login_mfa_enrollment_required', $user->id, $request);
+
+        return response()->json([
+            'mfa_enrollment_required' => true,
+            'challenge_token' => $token,
+            'expires_at' => $expires->toIso8601String(),
+            'otpauth_uri' => $this->mfa->otpauthUri($user->email, $secretBase32),
+            'secret_base32' => $secretBase32,
+        ]);
+    }
+
+    /** Échec MFA générique : tentatives persistées hors rollback, aucun détail qui fuite. */
+    private function mfaEchec(AdminMfaChallenge $challenge): JsonResponse
+    {
+        $this->mfa->incrementerTentatives($challenge);
+
+        return response()->json(['message' => 'Code invalide.'], 401);
+    }
+
+    /**
+     * POST /auth/mfa/verify {challenge_token, code xor recovery_code} :
+     * TOTP valide (anti-rejeu par pas) ou recovery à usage unique atomique
+     * → jeton Sanctum normal. Sinon 401 générique, tentatives persistées.
+     */
+    public function mfaVerify(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'challenge_token' => ['required', 'string'],
+            'code' => ['nullable', 'string'],
+            'recovery_code' => ['nullable', 'string'],
+        ]);
+        $hasCode = filled($data['code'] ?? null);
+        $hasRecovery = filled($data['recovery_code'] ?? null);
+        if ($hasCode === $hasRecovery) {
+            return response()->json(['message' => 'Fournir exactement un code ou un code de récupération.'], 422);
+        }
+
+        $challenge = $this->mfa->challengeValide($data['challenge_token']);
+        if ($challenge === null) {
+            return response()->json(['message' => 'Code invalide.'], 401);
+        }
+        $user = User::query()->find($challenge->user_id);
+        $enrollment = $user !== null
+            ? AdminMfaEnrollment::query()->where('user_id', $user->id)->first() : null;
+        if ($user === null || $user->statut !== 'actif' || ! $user->isAdmin()
+            || $enrollment === null || $enrollment->statut !== 'active'
+            || blank($enrollment->secret_encrypted)) {
+            return $this->mfaEchec($challenge);
+        }
+
+        if ($hasCode) {
+            $step = $this->mfa->verifyTotp(
+                $this->mfa->decodeBase32($this->mfa->decryptSecret($enrollment->secret_encrypted)),
+                (string) $data['code'],
+                now()->timestamp
+            );
+            if ($step === null) {
+                return $this->mfaEchec($challenge);
+            }
+            $ok = DB::transaction(function () use ($enrollment, $step): bool {
+                $verrouille = AdminMfaEnrollment::query()->whereKey($enrollment->id)->lockForUpdate()->first();
+                if ($verrouille === null || $verrouille->statut !== 'active'
+                    || ($verrouille->last_used_step !== null && $step <= (int) $verrouille->last_used_step)) {
+                    return false; // anti-rejeu : pas déjà consommé
+                }
+                $verrouille->update(['last_used_step' => $step]);
+
+                return true;
+            });
+            if (! $ok) {
+                return $this->mfaEchec($challenge);
+            }
+        } elseif (! $this->mfa->consommerRecovery($enrollment->id, (string) $data['recovery_code'])) {
+            return $this->mfaEchec($challenge);
+        }
+
+        if (! $this->mfa->consommer($challenge)) {
+            return response()->json(['message' => 'Code invalide.'], 401);
+        }
+        $this->audit->record('login', $user->id, $request);
+
+        return $this->respond($user, $user->createToken('djassa-web')->plainTextToken);
+    }
+
+    /**
+     * POST /auth/mfa/enroll/confirm {challenge_token, code} : active
+     * l'enrôlement pending, génère 10 codes de recovery (montrés une seule
+     * fois, stockés hachés), émet le jeton Sanctum normal.
+     */
+    public function mfaEnrollConfirm(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'challenge_token' => ['required', 'string'],
+            'code' => ['required', 'string'],
+        ]);
+        $challenge = $this->mfa->challengeValide($data['challenge_token']);
+        if ($challenge === null) {
+            return response()->json(['message' => 'Code invalide.'], 401);
+        }
+        $user = User::query()->find($challenge->user_id);
+        $enrollment = $user !== null
+            ? AdminMfaEnrollment::query()->where('user_id', $user->id)->first() : null;
+        if ($user === null || $user->statut !== 'actif' || ! $user->isAdmin()
+            || $enrollment === null || $enrollment->statut !== 'pending'
+            || blank($enrollment->secret_encrypted)) {
+            return $this->mfaEchec($challenge);
+        }
+        $step = $this->mfa->verifyTotp(
+            $this->mfa->decodeBase32($this->mfa->decryptSecret($enrollment->secret_encrypted)),
+            (string) $data['code'],
+            now()->timestamp
+        );
+        if ($step === null) {
+            return $this->mfaEchec($challenge);
+        }
+
+        $codes = [];
+        $ok = DB::transaction(function () use ($enrollment, $step, &$codes): bool {
+            $verrouille = AdminMfaEnrollment::query()->whereKey($enrollment->id)->lockForUpdate()->first();
+            if ($verrouille === null || $verrouille->statut !== 'pending'
+                || ($verrouille->last_used_step !== null && $step <= (int) $verrouille->last_used_step)) {
+                return false;
+            }
+            $verrouille->update([
+                'statut' => 'active', 'confirmed_at' => now(), 'last_used_step' => $step,
+            ]);
+            AdminMfaRecoveryCode::query()
+                ->where('enrollment_id', $verrouille->id)->whereNull('used_at')->whereNull('revoked_at')
+                ->update(['revoked_at' => now()]);
+            $codes = $this->mfa->genererCodesRecovery();
+            foreach ($codes as $code) {
+                $this->mfa->insererCodeRecovery($verrouille->id, $this->mfa->normaliserRecovery($code));
+            }
+
+            return true;
+        });
+        if (! $ok || ! $this->mfa->consommer($challenge)) {
+            return $this->mfaEchec($challenge);
+        }
+        $this->audit->record('login', $user->id, $request);
+
+        return $this->respond(
+            $user,
+            $user->createToken('djassa-web')->plainTextToken,
+            ['recovery_codes' => $codes]
+        );
+    }
+
     public function login(LoginRequest $request): JsonResponse
     {
         $user = User::where('email', $request->validated('email'))->first();
-        if (! $user || ! $user->password || ! Hash::check($request->validated('password'), $user->password)) {
-            $this->audit->record('login_failed', $user?->id, $request, ['email' => $request->validated('email')]);
+        $passwordOk = Hash::check(
+            $request->validated('password'),
+            $user?->password ?? self::DUMMY_HASH
+        );
+        $suspendu = $user !== null && $user->statut !== 'actif';
+        if (! $user || ! $user->password || ! $passwordOk || $suspendu) {
+            $meta = ['email' => $request->validated('email')];
+            if ($suspendu && $passwordOk) {
+                $meta['motif'] = 'compte_suspendu';
+            }
+            $this->audit->record('login_failed', $user?->id, $request, $meta);
             return response()->json(['message' => 'Identifiants invalides.'], 401);
         }
 
+        if (($gate = $this->adminMfaGate($user, $request)) !== null) {
+            return $gate; // admin : challenge MFA avant tout jeton (Lot 3)
+        }
         $this->audit->record('login', $user->id, $request);
         return $this->respond($user, $user->createToken('djassa-web')->plainTextToken);
     }
@@ -123,6 +330,13 @@ class AuthController extends Controller
         $user = User::where('google_id', $data['sub'])->first()
             ?? User::where('email', $data['email'])->first();
 
+        if ($user !== null && $user->statut !== 'actif') {
+            $this->audit->record('login_failed', $user->id, $request, [
+                'motif' => 'compte_suspendu', 'via' => 'google',
+            ]);
+            return response()->json(['message' => 'Identifiants invalides.'], 401);
+        }
+
         if (! $user) {
             $user = User::create([
                 'nom' => $data['name'] ?? explode('@', $data['email'])[0],
@@ -134,6 +348,13 @@ class AuthController extends Controller
             $user->update(['google_id' => $data['sub']]);
         }
 
+        // Google admin : même porte MFA qu'au login mot de passe (le jeton
+        // Google ne contourne jamais le second facteur) ; le refus suspendu
+        // ci-dessus reste appliqué avant tout flux MFA.
+        if (($gate = $this->adminMfaGate($user, $request)) !== null) {
+            return $gate;
+        }
+        $this->audit->record('login', $user->id, $request, ['via' => 'google']);
         return $this->respond($user, $user->createToken('djassa-web')->plainTextToken);
     }
 
@@ -150,10 +371,18 @@ class AuthController extends Controller
         if ($user->isAdmin()) {
             return response()->json(['message' => 'Le compte administrateur n’est pas soumis au choix d’une offre.'], 422);
         }
-        if ($user->isLivreur()) {
-            // Exemption livreur (V1.3) : bloquer avant tout forceFill, sinon le rôle
-            // « livreur » serait réinitialisé vers « particulier ».
-            return response()->json(['message' => 'Le compte livreur n’est pas soumis au choix d’une offre.'], 422);
+        if ($user->statut_livreur === 'approved' || $user->isLivreur()) {
+            // Lot 2 : l'exemption V1.3 est révoquée — un livreur approuvé doit
+            // payer son abonnement livreur (POST /abonnements/upgrade
+            // formule=livreur), le choix gratuit/pro ci-dessous ne s'applique
+            // pas. Bloquer avant tout forceFill, sinon le rôle « livreur »
+            // serait réinitialisé vers « particulier ».
+            return response()->json([
+                'message' => $user->hasActiveLivreurPlan()
+                    ? 'Votre abonnement livreur est actif.'
+                    : 'Finalisez le paiement de l’abonnement livreur pour exercer.',
+                'code' => 'abonnement_livreur_requis',
+            ], 422);
         }
         if ($user->hasChosenPlan()) {
             return response()->json(['message' => 'Votre offre est déjà choisie.'], 422);
