@@ -8,12 +8,14 @@
 # Secrets : aucun secret réel dans ce fichier. Toutes les variables ci-dessous
 # sont requises (${VAR:?…}) : une variable absente ou vide fait échouer
 # `docker compose config` au lieu d'utiliser silencieusement un secret de dev
-# (POSTGRES_PASSWORD et DJASSA_INTERNAL_SIGNING_KEY ont des valeurs par défaut de dev dans le compose local).
+# (le compose local exige aussi ces variables, sans défaut).
 # Les fournir via l'environnement du poste serveur / le secret manager, jamais en clair dans le dépôt.
 #
 # Variables requises (noms uniquement, aucune valeur ici) :
 #   POSTGRES_PASSWORD
+#   DJASSA_DB_PASSWORD_AUTH / _CATALOG / _TROC / _ESCROW / _CHAT   (rôles dédiés PostgreSQL, un par service)
 #   DJASSA_INTERNAL_SIGNING_KEY
+#   DJASSA_GATEWAY_VALIDATE_SECRET            (auth ; fichier backend/gateway/validate-secret.inc a provisionner sur la cible, meme valeur)
 #   APP_URL
 #   DJASSA_AUTH_APP_KEY                 (auth-subscription-service)
 #   DJASSA_CATALOG_APP_KEY              (catalog-boutique-service)
@@ -22,6 +24,7 @@
 #   DJASSA_NOTIFICATION_APP_KEY         (notification-chat-service)
 #   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET          (auth)
 #   GENIUSPAY_API_KEY, GENIUSPAY_API_SECRET, GENIUSPAY_WEBHOOK_SECRET  (escrow)
+#   PIN_PEPPER                                    (escrow, >= 32 caractères ; BREVO_API_KEY escrow tolérée vide = mode dégradé journalisé assaini)
 #   BREVO_API_KEY, BREVO_SENDER_EMAIL               (notification-chat)
 # Validation locale uniquement : exporter des valeurs factices jetables dans le
 # shell le temps du `config`, puis les retirer — ne jamais les committer ni les déployer.
@@ -59,6 +62,11 @@ services:
   postgres:
     environment:
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis en production}"
+      DJASSA_DB_PASSWORD_AUTH: "${DJASSA_DB_PASSWORD_AUTH:?DJASSA_DB_PASSWORD_AUTH-requis-en-production}"
+      DJASSA_DB_PASSWORD_CATALOG: "${DJASSA_DB_PASSWORD_CATALOG:?DJASSA_DB_PASSWORD_CATALOG-requis-en-production}"
+      DJASSA_DB_PASSWORD_TROC: "${DJASSA_DB_PASSWORD_TROC:?DJASSA_DB_PASSWORD_TROC-requis-en-production}"
+      DJASSA_DB_PASSWORD_ESCROW: "${DJASSA_DB_PASSWORD_ESCROW:?DJASSA_DB_PASSWORD_ESCROW-requis-en-production}"
+      DJASSA_DB_PASSWORD_CHAT: "${DJASSA_DB_PASSWORD_CHAT:?DJASSA_DB_PASSWORD_CHAT-requis-en-production}"
     ports: !override []
     restart: unless-stopped
     logging: *djassa-logging
@@ -83,6 +91,7 @@ services:
   pgbouncer:
     environment:
       DB_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis en production}"
+      DATABASE_URLS: "postgres://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD-requis-en-production}@postgres:5432/postgres,postgres://djassa_auth:${DJASSA_DB_PASSWORD_AUTH:?DJASSA_DB_PASSWORD_AUTH-requis-en-production}@postgres:5432/djassa_auth_db,postgres://djassa_catalog:${DJASSA_DB_PASSWORD_CATALOG:?DJASSA_DB_PASSWORD_CATALOG-requis-en-production}@postgres:5432/djassa_catalog_db,postgres://djassa_troc:${DJASSA_DB_PASSWORD_TROC:?DJASSA_DB_PASSWORD_TROC-requis-en-production}@postgres:5432/djassa_troc_db,postgres://djassa_escrow:${DJASSA_DB_PASSWORD_ESCROW:?DJASSA_DB_PASSWORD_ESCROW-requis-en-production}@postgres:5432/djassa_escrow_db,postgres://djassa_chat:${DJASSA_DB_PASSWORD_CHAT:?DJASSA_DB_PASSWORD_CHAT-requis-en-production}@postgres:5432/djassa_chat_db"
     ports: !override []
     restart: unless-stopped
     logging: *djassa-logging
@@ -96,6 +105,8 @@ services:
   api-gateway:
     restart: unless-stopped
     logging: *djassa-logging
+    volumes:
+      - ./backend/gateway/validate-secret.inc:/etc/nginx/conf.d/validate-secret.inc:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 15s
@@ -124,10 +135,12 @@ services:
       APP_DEBUG: "false"
       APP_KEY: "${DJASSA_AUTH_APP_KEY:?DJASSA_AUTH_APP_KEY requis en production}"
       APP_URL: "${APP_URL:?APP_URL requis en production}"
-      DB_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis en production}"
+      DB_USERNAME: djassa_auth
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_AUTH:?DJASSA_DB_PASSWORD_AUTH-requis-en-production}"
       GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID requis en production}"
       GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET requis en production}"
       DJASSA_INTERNAL_SIGNING_KEY: "${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY requise en production}"
+      DJASSA_GATEWAY_VALIDATE_SECRET: "${DJASSA_GATEWAY_VALIDATE_SECRET:?DJASSA_GATEWAY_VALIDATE_SECRET requise en production}"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -147,7 +160,8 @@ services:
       APP_DEBUG: "false"
       APP_KEY: "${DJASSA_CATALOG_APP_KEY:?DJASSA_CATALOG_APP_KEY requis en production}"
       APP_URL: "${APP_URL:?APP_URL requis en production}"
-      DB_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis en production}"
+      DB_USERNAME: djassa_catalog
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_CATALOG:?DJASSA_DB_PASSWORD_CATALOG-requis-en-production}"
       DJASSA_INTERNAL_SIGNING_KEY: "${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY requise en production}"
     depends_on:
       postgres: { condition: service_healthy }
@@ -168,7 +182,8 @@ services:
       APP_DEBUG: "false"
       APP_KEY: "${DJASSA_TROC_APP_KEY:?DJASSA_TROC_APP_KEY requis en production}"
       APP_URL: "${APP_URL:?APP_URL requis en production}"
-      DB_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis en production}"
+      DB_USERNAME: djassa_troc
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_TROC:?DJASSA_DB_PASSWORD_TROC-requis-en-production}"
       DJASSA_INTERNAL_SIGNING_KEY: "${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY requise en production}"
     depends_on:
       postgres: { condition: service_healthy }
@@ -189,14 +204,23 @@ services:
       APP_DEBUG: "false"
       APP_KEY: "${DJASSA_ESCROW_APP_KEY:?DJASSA_ESCROW_APP_KEY requis en production}"
       APP_URL: "${APP_URL:?APP_URL requis en production}"
-      DB_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis en production}"
+      DB_USERNAME: djassa_escrow
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_ESCROW:?DJASSA_DB_PASSWORD_ESCROW-requis-en-production}"
       GENIUSPAY_API_KEY: "${GENIUSPAY_API_KEY:?GENIUSPAY_API_KEY requis en production}"
       GENIUSPAY_API_SECRET: "${GENIUSPAY_API_SECRET:?GENIUSPAY_API_SECRET requis en production}"
       GENIUSPAY_WEBHOOK_SECRET: "${GENIUSPAY_WEBHOOK_SECRET:?GENIUSPAY_WEBHOOK_SECRET requis en production}"
+      PIN_PEPPER: "${PIN_PEPPER:?PIN_PEPPER requis en production}"
+      BREVO_API_KEY: "${BREVO_API_KEY:-}"
       DJASSA_INTERNAL_SIGNING_KEY: "${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY requise en production}"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+
+  escrow-worker:
+    environment:
+      PIN_PEPPER: "${PIN_PEPPER:?PIN_PEPPER requis en production}"
+      BREVO_API_KEY: "${BREVO_API_KEY:-}"
+      DJASSA_INTERNAL_SIGNING_KEY: "${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY requise en production}"
 
   notification-chat-service:
     command: ["php", "-S", "0.0.0.0:8080", "-t", "public", "public/index.php"]
@@ -213,7 +237,8 @@ services:
       APP_DEBUG: "false"
       APP_KEY: "${DJASSA_NOTIFICATION_APP_KEY:?DJASSA_NOTIFICATION_APP_KEY requis en production}"
       APP_URL: "${APP_URL:?APP_URL requis en production}"
-      DB_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis en production}"
+      DB_USERNAME: djassa_chat
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_CHAT:?DJASSA_DB_PASSWORD_CHAT-requis-en-production}"
       BREVO_API_KEY: "${BREVO_API_KEY:?BREVO_API_KEY requis en production}"
       BREVO_SENDER_EMAIL: "${BREVO_SENDER_EMAIL:?BREVO_SENDER_EMAIL requis en production}"
       DJASSA_INTERNAL_SIGNING_KEY: "${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY requise en production}"

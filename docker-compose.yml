@@ -10,13 +10,19 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD-requis}
       POSTGRES_DB: postgres
+      DJASSA_DB_PASSWORD_AUTH: "${DJASSA_DB_PASSWORD_AUTH:?DJASSA_DB_PASSWORD_AUTH-requis}"
+      DJASSA_DB_PASSWORD_CATALOG: "${DJASSA_DB_PASSWORD_CATALOG:?DJASSA_DB_PASSWORD_CATALOG-requis}"
+      DJASSA_DB_PASSWORD_TROC: "${DJASSA_DB_PASSWORD_TROC:?DJASSA_DB_PASSWORD_TROC-requis}"
+      DJASSA_DB_PASSWORD_ESCROW: "${DJASSA_DB_PASSWORD_ESCROW:?DJASSA_DB_PASSWORD_ESCROW-requis}"
+      DJASSA_DB_PASSWORD_CHAT: "${DJASSA_DB_PASSWORD_CHAT:?DJASSA_DB_PASSWORD_CHAT-requis}"
     ports:
       - "127.0.0.1:5433:5432"          # 5432 déjà occupé sur l'hôte
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./database/init/01-create-databases.sql:/docker-entrypoint-initdb.d/01-create-databases.sql:ro
+      - ./database/init/02-set-role-passwords.sh:/docker-entrypoint-initdb.d/02-set-role-passwords.sh:ro
       - ./database/schemas:/docker-entrypoint-initdb.d/schemas:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
@@ -34,7 +40,8 @@ services:
     image: edoburu/pgbouncer:latest
     environment:
       DB_USER: postgres
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD-requis}
+      DATABASE_URLS: "postgres://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD-requis}@postgres:5432/postgres,postgres://djassa_auth:${DJASSA_DB_PASSWORD_AUTH:?DJASSA_DB_PASSWORD_AUTH-requis}@postgres:5432/djassa_auth_db,postgres://djassa_catalog:${DJASSA_DB_PASSWORD_CATALOG:?DJASSA_DB_PASSWORD_CATALOG-requis}@postgres:5432/djassa_catalog_db,postgres://djassa_troc:${DJASSA_DB_PASSWORD_TROC:?DJASSA_DB_PASSWORD_TROC-requis}@postgres:5432/djassa_troc_db,postgres://djassa_escrow:${DJASSA_DB_PASSWORD_ESCROW:?DJASSA_DB_PASSWORD_ESCROW-requis}@postgres:5432/djassa_escrow_db,postgres://djassa_chat:${DJASSA_DB_PASSWORD_CHAT:?DJASSA_DB_PASSWORD_CHAT-requis}@postgres:5432/djassa_chat_db"
       DB_HOST: postgres
       DB_PORT: 5432
       LISTEN_PORT: 6432
@@ -57,6 +64,7 @@ services:
       - "8081"
     volumes:
       - ./backend/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./backend/gateway/validate-secret.inc:/etc/nginx/conf.d/validate-secret.inc:ro
     depends_on: [auth-subscription-service, catalog-boutique-service, troc-engine-service, escrow-payment-service, notification-chat-service]
 
 
@@ -72,8 +80,8 @@ services:
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_auth_db
-      DB_USERNAME: postgres
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      DB_USERNAME: djassa_auth
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_AUTH:?DJASSA_DB_PASSWORD_AUTH-requis}"
       REDIS_HOST: redis
       REDIS_PORT: 6379
       QUEUE_CONNECTION: redis
@@ -81,7 +89,8 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
-      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}
+      DJASSA_GATEWAY_VALIDATE_SECRET: ${DJASSA_GATEWAY_VALIDATE_SECRET:-}
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
 
   catalog-boutique-service:
@@ -96,14 +105,14 @@ services:
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_catalog_db
-      DB_USERNAME: postgres
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      DB_USERNAME: djassa_catalog
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_CATALOG:?DJASSA_DB_PASSWORD_CATALOG-requis}"
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_CACHE_PREFIX: "djassa:catalog:"
       REDIS_CACHE_TTL: 300
       DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
-      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
 
   troc-engine-service:
@@ -118,14 +127,14 @@ services:
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_troc_db
-      DB_USERNAME: postgres
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      DB_USERNAME: djassa_troc
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_TROC:?DJASSA_DB_PASSWORD_TROC-requis}"
       REDIS_HOST: redis
       REDIS_PORT: 6379
       CATALOG_INTERNAL_URL: http://catalog-boutique-service:8080
       ESCROW_INTERNAL_URL: http://escrow-payment-service:8080
       DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
-      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
 
   escrow-payment-service:
@@ -140,14 +149,16 @@ services:
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_escrow_db
-      DB_USERNAME: postgres
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      DB_USERNAME: djassa_escrow
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_ESCROW:?DJASSA_DB_PASSWORD_ESCROW-requis}"
       REDIS_HOST: redis
       REDIS_PORT: 6379
       QUEUE_CONNECTION: redis
       REDIS_CLIENT: predis
+      PIN_PEPPER: ${PIN_PEPPER:?PIN_PEPPER-requis}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
       DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
-      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
 
   # Worker de la file Redis auth (jobs OTP Brevo, etc.) — même image/env que le service.
@@ -163,8 +174,8 @@ services:
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_auth_db
-      DB_USERNAME: postgres
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      DB_USERNAME: djassa_auth
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_AUTH:?DJASSA_DB_PASSWORD_AUTH-requis}"
       REDIS_HOST: redis
       REDIS_PORT: 6379
       QUEUE_CONNECTION: redis
@@ -172,7 +183,7 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
-      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
 
   # Scheduler escrow (escrow:delais horaire) — même image/env que le service.
@@ -188,14 +199,16 @@ services:
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_escrow_db
-      DB_USERNAME: postgres
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      DB_USERNAME: djassa_escrow
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_ESCROW:?DJASSA_DB_PASSWORD_ESCROW-requis}"
       REDIS_HOST: redis
       REDIS_PORT: 6379
       QUEUE_CONNECTION: redis
       REDIS_CLIENT: predis
+      PIN_PEPPER: ${PIN_PEPPER:?PIN_PEPPER-requis}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
       DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
-      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
 
   # Consommateurs d'événements Redis Streams (un worker par service consommateur).
@@ -214,8 +227,8 @@ services:
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_auth_db
-      DB_USERNAME: postgres
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      DB_USERNAME: djassa_auth
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_AUTH:?DJASSA_DB_PASSWORD_AUTH-requis}"
       REDIS_HOST: redis
       REDIS_PORT: 6379
       QUEUE_CONNECTION: redis
@@ -224,7 +237,7 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
-      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
 
   catalogue-events-worker:
@@ -239,15 +252,15 @@ services:
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_catalog_db
-      DB_USERNAME: postgres
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      DB_USERNAME: djassa_catalog
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_CATALOG:?DJASSA_DB_PASSWORD_CATALOG-requis}"
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_CACHE_PREFIX: "djassa:catalog:"
       REDIS_CACHE_TTL: 300
       CACHE_STORE: file
       DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
-      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
 
   chat-events-worker:
@@ -262,8 +275,8 @@ services:
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_chat_db
-      DB_USERNAME: postgres
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      DB_USERNAME: djassa_chat
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_CHAT:?DJASSA_DB_PASSWORD_CHAT-requis}"
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_EVENTS_STREAM: djassa.events
@@ -272,7 +285,7 @@ services:
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_CONNECT_TIMEOUT: 3
       BREVO_TIMEOUT: 8
-      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
 
   chat-notifications-worker:
@@ -287,8 +300,8 @@ services:
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_chat_db
-      DB_USERNAME: postgres
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      DB_USERNAME: djassa_chat
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_CHAT:?DJASSA_DB_PASSWORD_CHAT-requis}"
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_EVENTS_STREAM: djassa.events
@@ -297,7 +310,7 @@ services:
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_CONNECT_TIMEOUT: 3
       BREVO_TIMEOUT: 8
-      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
 
   troc-events-worker:
@@ -312,15 +325,15 @@ services:
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_troc_db
-      DB_USERNAME: postgres
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      DB_USERNAME: djassa_troc
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_TROC:?DJASSA_DB_PASSWORD_TROC-requis}"
       REDIS_HOST: redis
       REDIS_PORT: 6379
       CACHE_STORE: file
       CATALOG_INTERNAL_URL: http://catalog-boutique-service:8080
       ESCROW_INTERNAL_URL: http://escrow-payment-service:8080
       DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
-      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
 
   notification-chat-service:
@@ -335,8 +348,8 @@ services:
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_chat_db
-      DB_USERNAME: postgres
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-djassa_dev}
+      DB_USERNAME: djassa_chat
+      DB_PASSWORD: "${DJASSA_DB_PASSWORD_CHAT:?DJASSA_DB_PASSWORD_CHAT-requis}"
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_EVENTS_STREAM: djassa.events
@@ -344,7 +357,7 @@ services:
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_CONNECT_TIMEOUT: 3
       BREVO_TIMEOUT: 8
-      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:-dev-signing-key}
+      DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
 
 volumes:
