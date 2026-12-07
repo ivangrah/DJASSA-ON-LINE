@@ -25,6 +25,7 @@ mobile-app/dist/
 .env
 .env.docker
 *.local
+backend/gateway/validate-secret.inc
 
 # Agence virtuelle : infrastructure OpenCode globale — copie projet régénérée au lancement, ne jamais committer
 agence-virtuelle/
