@@ -18,7 +18,7 @@ class EscrowFinancialFlowTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PEPPER = 'pepper-de-test';
+    private const PEPPER = 'pepper-de-test-pour-les-tests-0123456789';
 
     protected function setUp(): void
     {

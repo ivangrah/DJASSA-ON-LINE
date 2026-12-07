@@ -135,9 +135,11 @@ class WebhookController extends Controller
         }
 
         if ($this->estSuccesPaiement($type, $status)) {
-            $coherent = $this->montantCoherent($transaction, $payload);
-            if ($coherent === false) {
-                Log::error('[Webhook] Montant du webhook incohérent avec la transaction', [
+            // P0 : montant ET devise obligatoires et conformes à la
+            // transaction locale (centimes exacts) — absent ou divergent =
+            // rejet explicite, aucun PIN minté, aucun changement d'état.
+            if (! $this->montantDeviseCoherents($transaction->montant_total ?? $transaction->montant, $payload)) {
+                Log::error('[Webhook] Montant/devise du webhook incohérents avec la transaction', [
                     'transaction_id' => $transaction->id,
                 ]);
 
@@ -146,7 +148,13 @@ class WebhookController extends Controller
 
             try {
                 $pin = $this->escrow->marquerHeld($transaction);
-            } catch (RuntimeException) {
+            } catch (RuntimeException $e) {
+                if ($e->getCode() === 500) {
+                    // Erreur de configuration (ex. PIN_PEPPER invalide) : elle
+                    // remonte — le journal d'idempotence est retiré en amont
+                    // et GeniusPay peut rejouer l'événement une fois corrigé.
+                    throw $e;
+                }
                 // Événement tardif (déjà failed/released/refunded) : jamais d'écrasement.
                 Log::warning('[Webhook] payment.completed ignoré : état incompatible', [
                     'transaction_id' => $transaction->id,
@@ -264,24 +272,7 @@ class WebhookController extends Controller
             return false;
         }
 
-        $montantBrut = $payload['amount'] ?? data_get($payload, 'data.amount')
-            ?? $payload['amount_centimes'] ?? data_get($payload, 'data.amount_centimes');
-        $deviseBrute = $payload['currency'] ?? data_get($payload, 'data.currency')
-            ?? $payload['devise'] ?? data_get($payload, 'data.devise');
-
-        if ($montantBrut === null || ! is_numeric($montantBrut) || ! is_string($deviseBrute) || trim($deviseBrute) === '') {
-            return false;
-        }
-
-        $montantAttendu = $transaction->montant_total ?? $transaction->montant;
-        if ($montantAttendu === null) {
-            return false;
-        }
-
-        $attenduCentimes = $this->geniusPay->fcfaVersCentimes((float) $montantAttendu);
-
-        return strtoupper(trim($deviseBrute)) === 'XOF'
-            && (int) $montantBrut === $attenduCentimes;
+        return $this->montantDeviseCoherents($transaction->montant_total ?? $transaction->montant, $payload);
     }
 
     /** @param array<int, string> $candidats */
@@ -303,7 +294,31 @@ class WebhookController extends Controller
             'refund_reference', 'data.refund_reference', 'refund_id', 'data.refund_id',
         ]);
 
-        $remboursement = $this->escrow->confirmerRemboursementParWebhook($transaction, $referenceGeniusPay);
+        // P0 : montant (centimes) ET devise obligatoires dans le payload ;
+        // l'égalité au remboursement LOCAL est vérifiée dans le service,
+        // sous verrou, avant tout comptage (422 si divergent).
+        $centimesWebhook = $this->centimesDepuisPayload($payload);
+        $deviseWebhook = $this->deviseDepuisPayload($payload);
+        if ($centimesWebhook === null || $deviseWebhook === null) {
+            Log::warning('[Webhook] payment.refunded rejeté : montant ou devise absent', [
+                'transaction_id' => $transaction->id,
+            ]);
+
+            return response()->json(['message' => 'Montant ou devise du webhook incohérent.'], 422);
+        }
+
+        try {
+            $remboursement = $this->escrow->confirmerRemboursementParWebhook($transaction, $referenceGeniusPay, $centimesWebhook, $deviseWebhook);
+        } catch (RuntimeException $e) {
+            if ($e->getCode() !== 422) {
+                throw $e;
+            }
+            Log::warning('[Webhook] payment.refunded rejeté : montant/devise incohérents', [
+                'transaction_id' => $transaction->id,
+            ]);
+
+            return response()->json(['message' => 'Montant ou devise du webhook incohérent.'], 422);
+        }
         if (! $remboursement) {
             return response()->json(['received' => true, 'ignored' => true]);
         }
@@ -331,6 +346,16 @@ class WebhookController extends Controller
             Log::warning('[Webhook] Reversement inconnu');
 
             return response()->json(['message' => 'Reversement inconnu.'], 404);
+        }
+
+        // P0 : montant (centimes) ET devise obligatoires, égaux au
+        // reversement local — absent ou divergent = 422, aucun état changé.
+        if (! $this->montantDeviseCoherents($reversement->montant, $payload)) {
+            Log::warning('[Webhook] Reversement rejeté : montant/devise incohérents ou absents', [
+                'reversement_id' => $reversement->id,
+            ]);
+
+            return response()->json(['message' => 'Montant ou devise du webhook incohérent.'], 422);
         }
 
         $succes = in_array($type, ['payout.completed', 'payout.success', 'payout.succeeded'], true);
@@ -532,21 +557,61 @@ class WebhookController extends Controller
     }
 
     /**
-     * Compare le montant du webhook (centimes) à la transaction via les helpers
-     * existants. Sans montant dans le payload, aucune validation n'est inventée.
+     * Montant du webhook en centimes entiers, ou null s'il est absent ou non
+     * entier (aucun float tronqué : rejet plutôt qu'approximation).
+     * Hypothèse payload GeniusPay : `amount` en centimes (convention déjà
+     * utilisée par le chemin abonnement) ; `amount_centimes` toléré.
      */
-    private function montantCoherent(Transaction $transaction, array $payload): ?bool
+    private function centimesDepuisPayload(array $payload): ?int
     {
-        $montant = $payload['amount'] ?? data_get($payload, 'data.amount');
-        if ($montant === null || ! is_numeric($montant)) {
-            return null;
+        $brut = $payload['amount'] ?? data_get($payload, 'data.amount')
+            ?? $payload['amount_centimes'] ?? data_get($payload, 'data.amount_centimes');
+
+        if (is_int($brut)) {
+            return $brut;
         }
-        if ($transaction->montant_total === null) {
+        if (is_string($brut) && preg_match('/^-?\d+$/', trim($brut)) === 1) {
+            return (int) trim($brut);
+        }
+
+        return null;
+    }
+
+    /** Devise du webhook normalisée (majuscules), ou null si absente/vide. */
+    private function deviseDepuisPayload(array $payload): ?string
+    {
+        $brute = $payload['currency'] ?? data_get($payload, 'data.currency')
+            ?? $payload['devise'] ?? data_get($payload, 'data.devise');
+
+        if (! is_string($brute) || trim($brute) === '') {
             return null;
         }
 
-        $attendu = $this->geniusPay->fcfaVersCentimes((float) $transaction->montant_total);
+        return strtoupper(trim($brute));
+    }
 
-        return (int) $montant === $attendu;
+    /**
+     * Contrôle strict et unique (P0) : montant webhook (centimes entiers)
+     * égal au montant local converti en bcmath exact, devise XOF — celle de
+     * tous nos checkouts GeniusPay. Tout absent ou divergent = false.
+     */
+    private function montantDeviseCoherents(mixed $montantAttenduFcfa, array $payload): bool
+    {
+        if ($montantAttenduFcfa === null) {
+            return false;
+        }
+
+        $centimes = $this->centimesDepuisPayload($payload);
+        if ($centimes === null || $this->deviseDepuisPayload($payload) !== 'XOF') {
+            return false;
+        }
+
+        try {
+            $attenduCentimes = $this->geniusPay->fcfaVersCentimesExact((string) $montantAttenduFcfa);
+        } catch (\InvalidArgumentException) {
+            return false;
+        }
+
+        return $centimes === $attenduCentimes;
     }
 }

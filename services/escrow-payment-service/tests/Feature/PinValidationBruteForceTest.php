@@ -16,7 +16,7 @@ class PinValidationBruteForceTest extends TestCase
     use RefreshDatabase;
 
     /** Pepper de test : le pepper est obligatoire pour vérifier un PIN. */
-    private const PEPPER = 'pepper-de-test';
+    private const PEPPER = 'pepper-de-test-pour-les-tests-0123456789';
 
     protected function setUp(): void
     {

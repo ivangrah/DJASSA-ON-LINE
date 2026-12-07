@@ -30,22 +30,52 @@ class EscrowService
         return str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
     }
 
-    /** Hachage bcrypt + pepper serveur (jamais de PIN en clair en base). */
-    private function hashPin(string $pin): string
+    /** Longueur minimale du pepper, alignée sur le contrôle de démarrage (AppServiceProvider). */
+    private const PIN_PEPPER_MIN_LENGTH = 32;
+
+    /**
+     * Pepper serveur du PIN, ou null s'il est absent/trop court (< 32 car.).
+     * Source unique du seuil pour le mint comme pour la vérification.
+     */
+    private function pinPepperValide(): ?string
     {
         $pepper = (string) config('services.security.pin_pepper', '');
 
-        return Hash::make($pin.$pepper);
+        return strlen($pepper) >= self::PIN_PEPPER_MIN_LENGTH ? $pepper : null;
     }
 
     /**
-     * Vérification avec pepper OBLIGATOIRE : sans pepper configuré, la vérification
-     * échoue toujours (aucun repli sur un hash sans pepper).
+     * Pepper exigé avant toute création (mint) de PIN : fail-closed, jamais
+     * de hachage sans pepper. Code 500 : erreur de configuration, pas un
+     * état métier (les appelants webhook la laissent remonter pour rejeu).
+     */
+    private function pinPepperOuException(): string
+    {
+        $pepper = $this->pinPepperValide();
+        if ($pepper === null) {
+            throw new RuntimeException(
+                'PIN_PEPPER absent ou trop court ('.self::PIN_PEPPER_MIN_LENGTH.' caractères minimum) : génération du PIN refusée.',
+                500,
+            );
+        }
+
+        return $pepper;
+    }
+
+    /** Hachage bcrypt + pepper serveur (jamais de PIN en clair en base). */
+    private function hashPin(string $pin): string
+    {
+        return Hash::make($pin.$this->pinPepperOuException());
+    }
+
+    /**
+     * Vérification avec pepper OBLIGATOIRE : sans pepper valide (>= 32 car.),
+     * la vérification échoue toujours (aucun repli sur un hash sans pepper).
      */
     private function checkPin(string $pin, string $hash): bool
     {
-        $pepper = (string) config('services.security.pin_pepper', '');
-        if ($pepper === '') {
+        $pepper = $this->pinPepperValide();
+        if ($pepper === null) {
             return false;
         }
 
@@ -58,39 +88,60 @@ class EscrowService
         return $ip === null ? null : 'pin-verify|'.hash('sha256', $ip);
     }
 
-    /** initiated → held ; génère le PIN haché. Retourne le PIN en clair UNE seule fois. */
+    /**
+     * initiated → held ; génère le PIN haché. Retourne le PIN en clair UNE seule fois.
+     *
+     * Transaction courte avec verrou : l'état relu en base fait foi (jamais
+     * l'instance éventuellement périmée de l'appelant), le pepper est exigé
+     * AVANT toute génération, et les effets externes (HTTP interne,
+     * événement) partent après le commit — aucun réseau sous verrou.
+     */
     public function marquerHeld(Transaction $transaction): ?string
     {
-        if ($transaction->escrow_status === Transaction::ESCROW_HELD) {
+        $resultat = DB::transaction(function () use ($transaction): array {
+            /** @var Transaction $tx */
+            $tx = Transaction::query()->lockForUpdate()->findOrFail($transaction->id);
+
+            if ($tx->escrow_status === Transaction::ESCROW_HELD) {
+                return ['pin' => null, 'transaction' => $tx];
+            }
+            if ($tx->escrow_status !== Transaction::ESCROW_INITIATED) {
+                throw new RuntimeException('État incompatible avec la retenue des fonds ('.$tx->escrow_status.').');
+            }
+
+            // Fail-closed au mint : exception avant toute création de PIN.
+            $this->pinPepperOuException();
+            $pin = $this->genererPin();
+            $tx->update([
+                'escrow_status' => Transaction::ESCROW_HELD,
+                'pin_hash' => $this->hashPin($pin),
+                'pin_attempts' => 0,
+                'held_at' => now(),
+            ]);
+
+            return ['pin' => $pin, 'transaction' => $tx->refresh()];
+        });
+
+        $tx = $resultat['transaction'];
+        if ($resultat['pin'] === null) {
             return null;
         }
-        if ($transaction->escrow_status !== Transaction::ESCROW_INITIATED) {
-            throw new RuntimeException('État incompatible avec la retenue des fonds ('.$transaction->escrow_status.').');
-        }
 
-        $pin = $this->genererPin();
-        $transaction->update([
-            'escrow_status' => Transaction::ESCROW_HELD,
-            'pin_hash' => $this->hashPin($pin),
-            'pin_attempts' => 0,
-            'held_at' => now(),
-        ]);
-
-        if ($transaction->article_id) {
-            $this->internal->setArticleStatut($transaction->article_id, 'reserved');
+        if ($tx->article_id) {
+            $this->internal->setArticleStatut($tx->article_id, 'reserved');
         }
 
         // Le PIN n'est PAS publié : il reste confiné dans ce service (D4).
         $this->events->publish('escrow.held', [
-            'transaction_id' => $transaction->id,
-            'reference' => $transaction->geniuspay_ref,
-            'montant' => (string) $transaction->montant,
-            'user_id' => $transaction->acheteur_id,
-            'acheteur_id' => $transaction->acheteur_id,
-            'vendeur_id' => $transaction->vendeur_id,
+            'transaction_id' => $tx->id,
+            'reference' => $tx->geniuspay_ref,
+            'montant' => (string) $tx->montant,
+            'user_id' => $tx->acheteur_id,
+            'acheteur_id' => $tx->acheteur_id,
+            'vendeur_id' => $tx->vendeur_id,
         ]);
 
-        return $pin;
+        return $resultat['pin'];
     }
 
     /**
@@ -372,7 +423,9 @@ class EscrowService
      *    insuffisante → refus (traitement manuel, jamais de dette inventée) ;
      *  - les frais GeniusPay F ne sont jamais déduits : le séquestre ne
      *    contient que N (T = N + F), aucune double déduction possible ;
-     *  - idempotence par clé : un rejeu ne rappelle jamais GeniusPay.
+     *  - idempotence par clé : un rejeu d'un remboursement terminé ne rappelle
+     *    jamais GeniusPay ; une `demande` orpheline (crash après commit de
+     *    l'intention) est reprise avec la même clé, jamais en double.
      *
      * @return array{statut: string, idempotent: bool, remboursement: array<string, mixed>, transaction: array<string, mixed>}
      */
@@ -400,23 +453,37 @@ class EscrowService
             throw new RuntimeException('Imputabilité invalide (vendeur ou acheteur attendu).');
         }
 
-        return DB::transaction(function () use ($transaction, $montant, $motif, $idempotencyKey, $acteurId, $imputabilite): array {
+        // Phase A (tx courte) : intention `demande` COMMITTÉE avant tout
+        // appel réseau (même patron que payerBeneficiaires). La ligne survit
+        // à un crash ou un échec externe : la trace n'est jamais perdue dans
+        // un rollback. Le verrou consultatif trésorerie ne vit que le temps
+        // de cette phase ; la phase A suivante voit la demande déjà engagée
+        // (tresorerieDisponible compte `demande`), jamais deux fois le solde.
+        $phaseA = DB::transaction(function () use ($transaction, $montant, $motif, $idempotencyKey, $acteurId, $imputabilite): array {
             /** @var Transaction $tx */
             $tx = Transaction::query()->lockForUpdate()->findOrFail($transaction->id);
 
-            // Rejeu de la même clé : même résultat, aucun second appel GeniusPay.
+            // Rejeu de la même clé : résultat figé, aucun second appel
+            // GeniusPay — sauf `demande` orpheline d'un crash entre la phase
+            // A et la phase C, reprise ci-dessous avec la même clé (le
+            // fournisseur déduplique par Idempotency-Key).
             $existing = Remboursement::query()->where('idempotency_key', $idempotencyKey)->first();
             if ($existing) {
                 if ($existing->transaction_id !== $tx->id) {
                     throw new RuntimeException('Clé d’idempotence déjà utilisée pour une autre transaction.');
                 }
+                if ($existing->statut !== Remboursement::STATUT_DEMANDE) {
+                    return [
+                        'termine' => [
+                            'statut' => $existing->statut,
+                            'idempotent' => true,
+                            'remboursement' => $existing->toArray(),
+                            'transaction' => $tx->refresh()->toArray(),
+                        ],
+                    ];
+                }
 
-                return [
-                    'statut' => $existing->statut,
-                    'idempotent' => true,
-                    'remboursement' => $existing->toArray(),
-                    'transaction' => $tx->refresh()->toArray(),
-                ];
+                return ['remboursement_id' => $existing->id, 'transaction_id' => $tx->id, 'reference' => $tx->geniuspay_ref ?? ('LOCAL-'.$tx->id)];
             }
 
             if (in_array($tx->escrow_status, [Transaction::ESCROW_HELD, Transaction::ESCROW_DISPUTED], true)) {
@@ -438,8 +505,6 @@ class EscrowService
                 ));
             }
 
-            $total = $source === Remboursement::SOURCE_SEQUESTRE && abs($montant - $disponible) < 0.005;
-
             $remboursement = Remboursement::create([
                 'transaction_id' => $tx->id,
                 'montant' => $montant,
@@ -451,20 +516,58 @@ class EscrowService
                 'acteur_id' => $acteurId,
             ]);
 
+            return ['remboursement_id' => $remboursement->id, 'transaction_id' => $tx->id, 'reference' => $tx->geniuspay_ref ?? ('LOCAL-'.$tx->id)];
+        });
+
+        if (isset($phaseA['termine'])) {
+            return $phaseA['termine'];
+        }
+
+        // Phase B (HORS transaction ouverte) : appel GeniusPay, même clé
+        // d'idempotence. Un échec externe ne peut plus effacer la demande
+        // committée en phase A.
+        try {
             $resultat = $this->geniusPay->refund(
-                $tx->geniuspay_ref ?? ('LOCAL-'.$tx->id),
+                $phaseA['reference'],
                 $montant,
                 $idempotencyKey,
                 $motif,
             );
+        } catch (\Throwable $e) {
+            // Exception inattendue : l'intention reste committée en `demande`
+            // provisoire → marquée `inconnu` (jamais `echoue` sur un doute),
+            // puis l'erreur remonte à l'appelant.
+            DB::transaction(function () use ($phaseA, $e): void {
+                $r = Remboursement::query()->lockForUpdate()->find($phaseA['remboursement_id']);
+                if ($r !== null && $r->statut === Remboursement::STATUT_DEMANDE) {
+                    $r->update([
+                        'statut' => Remboursement::STATUT_INCONNU,
+                        'message' => mb_substr($e->getMessage(), 0, 255),
+                    ]);
+                }
+            });
 
-            if ($resultat['statut'] === 'succeeded') {
-                $this->appliquerRemboursementReussi($tx, $remboursement, $resultat['reference']);
-            } else {
-                $remboursement->update([
-                    'statut' => $resultat['statut'] === 'failed' ? Remboursement::STATUT_ECHOUE : Remboursement::STATUT_INCONNU,
-                    'message' => $resultat['message'],
-                ]);
+            throw $e;
+        }
+
+        // Phase C (tx courte) : transition depuis `demande` uniquement. Un
+        // webhook payment.refunded arrivé entre-temps garde la main (même
+        // ordre de verrouillage transaction → remboursement que le webhook :
+        // aucun double comptage, aucune inversion de verrous).
+        return DB::transaction(function () use ($phaseA, $resultat): array {
+            /** @var Transaction $tx */
+            $tx = Transaction::query()->lockForUpdate()->findOrFail($phaseA['transaction_id']);
+            $remboursement = Remboursement::query()->lockForUpdate()->findOrFail($phaseA['remboursement_id']);
+
+            if ($remboursement->statut === Remboursement::STATUT_DEMANDE) {
+                if ($resultat['statut'] === 'succeeded') {
+                    $this->appliquerRemboursementReussi($tx, $remboursement, $resultat['reference']);
+                } else {
+                    $remboursement->update([
+                        'statut' => $resultat['statut'] === 'failed' ? Remboursement::STATUT_ECHOUE : Remboursement::STATUT_INCONNU,
+                        'message' => $resultat['message'],
+                    ]);
+                }
             }
 
             return [
@@ -538,9 +641,9 @@ class EscrowService
      * - un remboursement d'état inconnu (timeout de l'appel direct) est compté
      *   ici une seule fois, avec la même règle que l'appel direct.
      */
-    public function confirmerRemboursementParWebhook(Transaction $transaction, ?string $referenceGeniusPay = null): ?Remboursement
+    public function confirmerRemboursementParWebhook(Transaction $transaction, ?string $referenceGeniusPay = null, ?int $montantCentimesWebhook = null, ?string $deviseWebhook = null): ?Remboursement
     {
-        return DB::transaction(function () use ($transaction, $referenceGeniusPay): ?Remboursement {
+        return DB::transaction(function () use ($transaction, $referenceGeniusPay, $montantCentimesWebhook, $deviseWebhook): ?Remboursement {
             /** @var Transaction $tx */
             $tx = Transaction::query()->lockForUpdate()->findOrFail($transaction->id);
 
@@ -576,6 +679,17 @@ class EscrowService
 
             /** @var Remboursement $remboursement */
             $remboursement = Remboursement::query()->lockForUpdate()->findOrFail($remboursement->id);
+
+            // Contrôle webhook (P0) : quand le payload fournit montant/devise,
+            // ils doivent égaler le remboursement LOCAL (centimes bcmath
+            // exacts, devise XOF du checkout). Divergent ou partiel = rejet
+            // avant tout comptage ; la transaction courte est rollbackée.
+            if ($montantCentimesWebhook !== null || $deviseWebhook !== null) {
+                $attenduCentimes = $this->geniusPay->fcfaVersCentimesExact((string) $remboursement->montant);
+                if ($deviseWebhook === null || strtoupper(trim($deviseWebhook)) !== 'XOF' || $montantCentimesWebhook !== $attenduCentimes) {
+                    throw new RuntimeException('Montant ou devise du remboursement incohérent avec la transaction locale.', 422);
+                }
+            }
 
             if ($remboursement->statut === Remboursement::STATUT_REUSSI) {
                 if ($referenceGeniusPay !== null && $remboursement->geniuspay_refund_ref === null) {
@@ -929,27 +1043,42 @@ class EscrowService
         return number_format($montant, 2, ',', ' ');
     }
 
-    /** initiated → failed uniquement : un événement tardif n'écrase jamais un état final. */
+    /**
+     * initiated → failed uniquement : un événement tardif n'écrase jamais un
+     * état final. L'état est relu sous verrou en base (jamais l'instance
+     * éventuellement périmée de l'appelant) ; l'événement part après commit.
+     */
     public function marquerEchec(Transaction $transaction): Transaction
     {
-        if ($transaction->escrow_status !== Transaction::ESCROW_INITIATED) {
-            Log::warning('[Escrow] payment.failed ignoré : la transaction n’est plus en attente de paiement', [
-                'transaction_id' => $transaction->id,
-                'escrow_status' => $transaction->escrow_status,
-            ]);
+        $resultat = DB::transaction(function () use ($transaction): array {
+            /** @var Transaction $tx */
+            $tx = Transaction::query()->lockForUpdate()->findOrFail($transaction->id);
 
-            return $transaction;
+            if ($tx->escrow_status !== Transaction::ESCROW_INITIATED) {
+                Log::warning('[Escrow] payment.failed ignoré : la transaction n’est plus en attente de paiement', [
+                    'transaction_id' => $tx->id,
+                    'escrow_status' => $tx->escrow_status,
+                ]);
+
+                return ['transaction' => $tx, 'transitionne' => false];
+            }
+
+            $tx->update(['escrow_status' => Transaction::ESCROW_FAILED]);
+
+            return ['transaction' => $tx->refresh(), 'transitionne' => true];
+        });
+
+        $tx = $resultat['transaction'];
+        if ($resultat['transitionne']) {
+            $this->events->publish('payment.failed', [
+                'transaction_id' => $tx->id,
+                'reference' => $tx->geniuspay_ref,
+                'user_id' => $tx->acheteur_id,
+                'acheteur_id' => $tx->acheteur_id,
+                'vendeur_id' => $tx->vendeur_id,
+            ]);
         }
 
-        $transaction->update(['escrow_status' => Transaction::ESCROW_FAILED]);
-        $this->events->publish('payment.failed', [
-            'transaction_id' => $transaction->id,
-            'reference' => $transaction->geniuspay_ref,
-            'user_id' => $transaction->acheteur_id,
-            'acheteur_id' => $transaction->acheteur_id,
-            'vendeur_id' => $transaction->vendeur_id,
-        ]);
-
-        return $transaction->refresh();
+        return $tx;
     }
 }

@@ -34,6 +34,7 @@ class WebhookFiabiliteTest extends TestCase
         config([
             'services.geniuspay.webhook_secret' => self::SECRET,
             'services.geniuspay.webhook_tolerance_seconds' => 300,
+            'services.security.pin_pepper' => 'pepper-de-test-pour-les-tests-0123456789',
         ]);
     }
 
@@ -52,6 +53,7 @@ class WebhookFiabiliteTest extends TestCase
         $this->callWebhook([
             'event' => 'payment.refunded', 'event_id' => 'evt-refund-1',
             'reference' => $tx->geniuspay_ref, 'refund_reference' => 'GP-RF-1',
+            'amount' => 500000, 'currency' => 'XOF',
         ])->assertOk()->assertJsonPath('remboursement', Remboursement::STATUT_REUSSI);
 
         $remboursement->refresh();
@@ -76,6 +78,7 @@ class WebhookFiabiliteTest extends TestCase
         $this->callWebhook([
             'event' => 'payment.refunded', 'event_id' => 'evt-refund-total',
             'reference' => $tx->geniuspay_ref, 'refund_reference' => 'GP-RF-TOTAL',
+            'amount' => 2000000, 'currency' => 'XOF',
         ])->assertOk();
 
         $remboursement->refresh();
@@ -99,6 +102,7 @@ class WebhookFiabiliteTest extends TestCase
         $this->callWebhook([
             'event' => 'payment.refunded', 'event_id' => 'evt-refund-rejoue',
             'reference' => $tx->geniuspay_ref, 'refund_reference' => 'GP-RF-2',
+            'amount' => 500000, 'currency' => 'XOF',
         ])->assertOk();
 
         $tx->refresh();
@@ -118,6 +122,7 @@ class WebhookFiabiliteTest extends TestCase
         $this->callWebhook([
             'event' => 'payment.refunded', 'event_id' => 'evt-refund-echoue',
             'reference' => $tx->geniuspay_ref, 'refund_reference' => 'GP-RF-3',
+            'amount' => 500000, 'currency' => 'XOF',
         ])->assertOk()->assertJsonPath('ignored', true);
 
         $remboursement->refresh();
@@ -137,7 +142,7 @@ class WebhookFiabiliteTest extends TestCase
         $payload = [
             'event' => 'payout.completed', 'event_id' => 'evt-payout-1',
             'reference' => 'DJASSA-PAYOUT-VENDEUR-'.$tx->id,
-            'payout_reference' => 'GP-PO-1',
+            'payout_reference' => 'GP-PO-1', 'amount' => 2000000, 'currency' => 'XOF',
         ];
 
         $this->callWebhook($payload)->assertOk()->assertJsonPath('statut', Reversement::STATUT_REUSSI);
@@ -160,7 +165,7 @@ class WebhookFiabiliteTest extends TestCase
         $this->callWebhook([
             'event' => 'payout.failed', 'event_id' => 'evt-payout-ko',
             'reference' => 'DJASSA-PAYOUT-VENDEUR-'.$tx->id,
-            'message' => 'Compte bénéficiaire invalide',
+            'message' => 'Compte bénéficiaire invalide', 'amount' => 2000000, 'currency' => 'XOF',
         ])->assertOk()->assertJsonPath('statut', Reversement::STATUT_ECHOUE);
 
         $reversement->refresh();
@@ -171,7 +176,7 @@ class WebhookFiabiliteTest extends TestCase
         // Un échec n'est jamais requalifié en succès par un événement tardif.
         $this->callWebhook([
             'event' => 'payout.completed', 'event_id' => 'evt-payout-tardif',
-            'reference' => 'DJASSA-PAYOUT-VENDEUR-'.$tx->id,
+            'reference' => 'DJASSA-PAYOUT-VENDEUR-'.$tx->id, 'amount' => 2000000, 'currency' => 'XOF',
         ])->assertOk()->assertJsonPath('ignored', true);
 
         $this->assertSame(Reversement::STATUT_ECHOUE, $reversement->fresh()->statut);
@@ -187,7 +192,7 @@ class WebhookFiabiliteTest extends TestCase
 
         $this->callWebhook([
             'event' => 'payout.failed', 'event_id' => 'evt-payout-contradictoire',
-            'reference' => 'DJASSA-PAYOUT-VENDEUR-'.$tx->id,
+            'reference' => 'DJASSA-PAYOUT-VENDEUR-'.$tx->id, 'amount' => 2000000, 'currency' => 'XOF',
         ])->assertOk()->assertJsonPath('ignored', true);
 
         $this->assertSame(Reversement::STATUT_REUSSI, $reversement->fresh()->statut);
@@ -215,7 +220,7 @@ class WebhookFiabiliteTest extends TestCase
 
         $this->callWebhook([
             'event' => 'payment.completed', 'event_id' => 'evt-completed-tardif',
-            'reference' => $tx->geniuspay_ref,
+            'reference' => $tx->geniuspay_ref, 'amount' => 2030400, 'currency' => 'XOF',
         ])->assertOk()->assertJsonPath('ignored', true);
 
         $this->assertSame(Transaction::ESCROW_FAILED, $tx->fresh()->escrow_status);
@@ -241,7 +246,7 @@ class WebhookFiabiliteTest extends TestCase
         // Payload sans horodatage : toujours accepté (rétro-compatible).
         $this->callWebhook([
             'event' => 'payment.completed', 'event_id' => 'evt-sans-ts',
-            'reference' => $tx->geniuspay_ref,
+            'reference' => $tx->geniuspay_ref, 'amount' => 2030400, 'currency' => 'XOF',
         ])->assertOk();
 
         $this->assertSame(Transaction::ESCROW_HELD, $tx->fresh()->escrow_status);
@@ -250,7 +255,7 @@ class WebhookFiabiliteTest extends TestCase
         $tx2 = $this->transaction(['escrow_status' => Transaction::ESCROW_INITIATED]);
         $this->callWebhook([
             'event' => 'payment.completed', 'event_id' => 'evt-ts-frais',
-            'reference' => $tx2->geniuspay_ref, 'timestamp' => time(),
+            'reference' => $tx2->geniuspay_ref, 'timestamp' => time(), 'amount' => 2030400, 'currency' => 'XOF',
         ])->assertOk();
 
         $this->assertSame(Transaction::ESCROW_HELD, $tx2->fresh()->escrow_status);
@@ -309,7 +314,7 @@ class WebhookFiabiliteTest extends TestCase
         $this->callWebhook([
             'event' => 'payout.completed', 'event_id' => 'evt-num-masque',
             'reference' => 'DJASSA-PAYOUT-VENDEUR-'.$tx->id,
-            'recipient' => ['phone' => '****0405'],
+            'recipient' => ['phone' => '****0405'], 'amount' => 2000000, 'currency' => 'XOF',
         ])->assertOk();
 
         $this->assertSame(Reversement::STATUT_REUSSI, $reversement->fresh()->statut);

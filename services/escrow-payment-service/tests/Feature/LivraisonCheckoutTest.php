@@ -20,7 +20,7 @@ class LivraisonCheckoutTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PEPPER = 'pepper-de-test';
+    private const PEPPER = 'pepper-de-test-pour-les-tests-0123456789';
     private const ACHETEUR = '11111111-1111-4111-8111-111111111111';
 
     protected function setUp(): void

@@ -25,7 +25,15 @@ class BrevoNotificationService
     public function sendEmail(string $toEmail, string $toName, string $subject, array $params = [], ?string $htmlContent = null): bool
     {
         if (! $this->isConfigured()) {
-            Log::info('[Brevo:DEV] email', ['to' => $toEmail, 'subject' => $subject, 'params' => $params]);
+            // P0 : jamais les paramètres en clair dans les logs — le PIN
+            // (pinEscrowEmail) transite par $params mais ne doit jamais y
+            // être journalisé. Seuls l'événement et un destinataire masqué
+            // sont loggés ; le PIN continue de partir dans l'e-mail lui-même.
+            Log::info('[Brevo:DEV] email', [
+                'destinataire' => $this->masquerEmail($toEmail),
+                'subject' => $subject,
+                'params' => $this->paramsPourLog($params),
+            ]);
 
             // En développement : double dépôt dans Mailpit (http://127.0.0.1:8025) pour visualiser les e-mails (PIN, reçus…)
             try {
@@ -59,7 +67,12 @@ class BrevoNotificationService
                 ]);
 
             if (! $response->successful()) {
-                Log::error('[Brevo] Échec envoi email', ['status' => $response->status(), 'body' => $response->body()]);
+                // Statut seul : le corps de réponse peut répercuter les
+                // paramètres d'envoi (dont le PIN) — jamais journalisé.
+                Log::error('[Brevo] Échec envoi email', [
+                    'status' => $response->status(),
+                    'destinataire' => $this->masquerEmail($toEmail),
+                ]);
 
                 return false;
             }
@@ -186,6 +199,42 @@ class BrevoNotificationService
     }
 
     /* ------------------------------------------------------------------ */
+
+    /**
+     * Paramètres sûrs pour les logs : toute clé sensible (PIN, mot de passe,
+     * secret, OTP…) est remplacée par un masque. Les valeurs restent
+     * inchangées dans l'e-mail envoyé — seuls les logs sont assainis.
+     *
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
+    private function paramsPourLog(array $params): array
+    {
+        $surs = [];
+        foreach ($params as $cle => $valeur) {
+            $nom = strtolower((string) $cle);
+            $sensible = str_contains($nom, 'pin')
+                || str_contains($nom, 'password')
+                || str_contains($nom, 'mot_de_passe')
+                || str_contains($nom, 'secret')
+                || str_contains($nom, 'otp')
+                || str_contains($nom, 'code');
+            $surs[$cle] = $sensible ? '[masqué]' : $valeur;
+        }
+
+        return $surs;
+    }
+
+    /** Destinataire masqué pour les logs : première lettre + domaine uniquement. */
+    private function masquerEmail(string $email): string
+    {
+        $parties = explode('@', trim($email), 2);
+        if (count($parties) !== 2 || $parties[0] === '') {
+            return '[masqué]';
+        }
+
+        return mb_substr($parties[0], 0, 1).'***@'.$parties[1];
+    }
 
     private function renderFallback(string $heading, array $lines): string
     {

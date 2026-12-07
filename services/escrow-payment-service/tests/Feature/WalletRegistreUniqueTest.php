@@ -30,7 +30,7 @@ class WalletRegistreUniqueTest extends TestCase
     {
         parent::setUp();
 
-        config()->set('services.security.pin_pepper', 'pepper-de-test');
+        config()->set('services.security.pin_pepper', 'pepper-de-test-pour-les-tests-0123456789');
         // Sortir du mode MOCK : les appels GeniusPay sont réellement exercés (fakes HTTP).
         config()->set('services.geniuspay.api_key', 'clef-de-test');
         config()->set('services.geniuspay.api_secret', 'secret-de-test');
@@ -122,7 +122,7 @@ class WalletRegistreUniqueTest extends TestCase
 
         // L'échec devient définitif par webhook : compensation unique.
         $reference = 'DJASSA-PAYOUT-VENDEUR-'.$tx->id;
-        $this->callWebhook(['event' => 'payout.failed', 'event_id' => 'evt-payout-failed-1', 'reference' => $reference])
+        $this->callWebhook(['event' => 'payout.failed', 'event_id' => 'evt-payout-failed-1', 'reference' => $reference, 'amount' => 2000000, 'currency' => 'XOF'])
             ->assertOk()->assertJsonPath('statut', Reversement::STATUT_ECHOUE);
 
         $reversement->refresh();
@@ -130,8 +130,8 @@ class WalletRegistreUniqueTest extends TestCase
         $this->assertSame(20000.0, $this->internal->soldes[$tx->vendeur_id]);
 
         // Rejeu du même événement, puis second événement d'échec : jamais recompté.
-        $this->callWebhook(['event' => 'payout.failed', 'event_id' => 'evt-payout-failed-1', 'reference' => $reference])->assertOk();
-        $this->callWebhook(['event' => 'payout.failed', 'event_id' => 'evt-payout-failed-2', 'reference' => $reference])->assertOk();
+        $this->callWebhook(['event' => 'payout.failed', 'event_id' => 'evt-payout-failed-1', 'reference' => $reference, 'amount' => 2000000, 'currency' => 'XOF'])->assertOk();
+        $this->callWebhook(['event' => 'payout.failed', 'event_id' => 'evt-payout-failed-2', 'reference' => $reference, 'amount' => 2000000, 'currency' => 'XOF'])->assertOk();
 
         $this->assertSame(20000.0, $this->internal->soldes[$tx->vendeur_id]);
         $this->assertSame(1, Reversement::count());
@@ -149,6 +149,7 @@ class WalletRegistreUniqueTest extends TestCase
         $this->callWebhook([
             'event' => 'payout.completed', 'event_id' => 'evt-payout-ok-1',
             'reference' => 'DJASSA-PAYOUT-VENDEUR-'.$tx->id, 'payout_reference' => 'GP-PAYOUT-TARDIF',
+            'amount' => 2000000, 'currency' => 'XOF',
         ])->assertOk()->assertJsonPath('statut', Reversement::STATUT_REUSSI);
 
         $reversement = Reversement::firstOrFail();

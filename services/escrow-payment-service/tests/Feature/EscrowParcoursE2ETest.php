@@ -30,7 +30,7 @@ class EscrowParcoursE2ETest extends TestCase
         parent::setUp();
 
         config([
-            'services.security.pin_pepper' => 'pepper-de-test',
+            'services.security.pin_pepper' => 'pepper-de-test-pour-les-tests-0123456789',
             'services.geniuspay.api_key' => '', // mode MOCK : aucun appel réseau
             'services.geniuspay.webhook_secret' => self::SECRET,
         ]);

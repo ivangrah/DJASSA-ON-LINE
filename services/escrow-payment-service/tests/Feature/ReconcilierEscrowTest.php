@@ -31,6 +31,7 @@ class ReconcilierEscrowTest extends TestCase
     {
         parent::setUp();
 
+        config()->set('services.security.pin_pepper', 'pepper-de-test-pour-les-tests-0123456789');
         $this->geniusPay = new FakeGeniusPayService();
         $this->brevo = new FakeBrevoNotificationService();
         $this->app->instance(GeniusPayService::class, $this->geniusPay);

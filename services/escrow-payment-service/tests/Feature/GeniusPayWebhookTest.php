@@ -17,7 +17,10 @@ class GeniusPayWebhookTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['services.geniuspay.webhook_secret' => self::SECRET]);
+        config([
+            'services.geniuspay.webhook_secret' => self::SECRET,
+            'services.security.pin_pepper' => 'pepper-de-test-pour-les-tests-0123456789',
+        ]);
     }
 
     private function callWebhook(string $body): \Illuminate\Testing\TestResponse
@@ -68,7 +71,7 @@ class GeniusPayWebhookTest extends TestCase
             'geniuspay_ref' => $ref, 'escrow_status' => Transaction::ESCROW_INITIATED,
         ]);
 
-        $this->callWebhook(json_encode(['event_id' => 'evt-2', 'reference' => $ref, 'status' => 'success']))
+        $this->callWebhook(json_encode(['event_id' => 'evt-2', 'reference' => $ref, 'status' => 'success', 'amount' => 500000, 'currency' => 'XOF']))
             ->assertStatus(200)->assertJsonPath('received', true);
 
         $this->assertSame(Transaction::ESCROW_HELD, Transaction::first()->escrow_status);
