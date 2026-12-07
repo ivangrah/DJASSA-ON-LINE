@@ -16,34 +16,47 @@ use Illuminate\Support\Facades\Log;
 /** Endpoints /internal/* (réseau Docker + signature HMAC). */
 class InternalController extends Controller
 {
+    /**
+     * Signature HMAC obligatoire sur le corps brut réel uniquement
+     * (METHOD \n pathInfo \n corps). Aucun fallback : un header
+     * `X-Gateway-Internal` seul ne suffit jamais, et une signature
+     * calculée sur un corps vide/'[]'/'{}' est rejetée dès qu'un autre
+     * corps est effectivement envoyé.
+     */
     private function verify(Request $request): void
     {
         $key = config('services.internal.signing_key');
         abort_if(empty($key), 503);
 
         $signature = (string) $request->header('X-Djassa-Signature');
-        if ($signature !== '') {
-            $body = $request->getContent();
-            if (in_array($body, ['', '[]', '{}'], true)) {
-                $body = '';
-            }
-            foreach (array_unique([$body, '', '[]', '{}']) as $candidate) {
-                $expected = hash_hmac('sha256', $request->getMethod()."\n".$request->getPathInfo()."\n".$candidate, $key);
-                if (hash_equals($expected, $signature)) {
-                    return;
-                }
-            }
-            abort(401, 'Signature interne invalide.');
+        abort_if($signature === '', 401, 'Signature interne manquante.');
+
+        $expected = hash_hmac('sha256', $request->getMethod()."\n".$request->getPathInfo()."\n".$request->getContent(), $key);
+        abort_unless(hash_equals($expected, $signature), 401, 'Signature interne invalide.');
+    }
+
+    /**
+     * Garde du seul endpoint jwt/validate (appel en auth_request par la gateway,
+     * qui ne peut pas signer en HMAC) : signature HMAC canonique OU secret dédié
+     * X-Gateway-Validate-Secret (>= 32 caractères, égalité à temps constant).
+     * Fail-closed si le secret est absent ou trop court. Ce secret n'ouvre
+     * AUCUNE autre route interne : verify() reste exigée partout ailleurs.
+     */
+    private function verifyValidate(Request $request): void
+    {
+        $secret = (string) (config('services.internal.gateway_validate_secret') ?? '');
+        $provided = (string) $request->header('X-Gateway-Validate-Secret');
+        if (strlen($secret) >= 32 && $provided !== '' && hash_equals($secret, $provided)) {
+            return;
         }
 
-        // auth_request de nginx ne peut pas calculer de HMAC : header réservé au gateway.
-        abort_unless($request->header('X-Gateway-Internal') === '1', 401);
+        $this->verify($request);
     }
 
     /** Validation JWT centrale pour le gateway : renvoie X-User-Id / X-User-Role. */
     public function validateJwt(Request $request): JsonResponse
     {
-        $this->verify($request);
+        $this->verifyValidate($request);
 
         // Token depuis l'en-tête Bearer (mobile/legacy) OU depuis le cookie HttpOnly (web).
         $token = $request->bearerToken() ?: $request->cookie('djassa_token');
@@ -141,15 +154,17 @@ class InternalController extends Controller
     /**
      * Crédit wallet (libération du séquestre) ou compensation d'un payout
      * échoué. Montant toujours en centimes entiers côté API interne —
-     * jamais de flottant. Avec clé d'idempotence : écriture ledger unique,
-     * un rejeu (réponse perdue) ne recrédite jamais une seconde fois.
+     * jamais de flottant. Clé d'idempotence OBLIGATOIRE (même contrat que
+     * le débit) : écriture ledger unique dans la même transaction que le
+     * crédit, un rejeu (réponse perdue) ne recrédite jamais une seconde
+     * fois. Utilisateur absent → 404, aucun crédit silencieux.
      */
     public function creditWallet(Request $request, string $id): JsonResponse
     {
         $this->verify($request);
         $data = $request->validate([
-            'montant_centimes' => ['required', 'integer', 'min:0'],
-            'idempotency_key' => ['nullable', 'string', 'max:191'],
+            'montant_centimes' => ['required', 'integer', 'min:1'],
+            'idempotency_key' => ['required', 'string', 'max:191'],
             'nature' => ['nullable', 'in:credit,compensation'],
             'transaction_ref' => ['nullable', 'uuid'],
             'source_type' => ['nullable', 'string', 'max:50'],
@@ -157,15 +172,7 @@ class InternalController extends Controller
         ]);
 
         $montantFcfa = $this->centimesVersFcfa((int) $data['montant_centimes']);
-        $cle = $data['idempotency_key'] ?? null;
-
-        if ($cle === null) {
-            // Sans clé, pas de trace ledger : conservé pour compatibilité,
-            // aucun appelant du périmètre wallet ne l'utilise plus.
-            User::whereKey($id)->increment('solde_portefeuille', $montantFcfa);
-
-            return response()->json(['ok' => true, 'user_id' => $id, 'idempotent' => false]);
-        }
+        $cle = $data['idempotency_key'];
 
         return DB::transaction(function () use ($id, $data, $montantFcfa, $cle) {
             /** @var User|null $user */
@@ -181,11 +188,6 @@ class InternalController extends Controller
                 }
 
                 return response()->json(['ok' => true, 'user_id' => $id, 'idempotent' => true, 'ecriture_id' => $existante->id, 'solde_portefeuille' => (string) $user->solde_portefeuille]);
-            }
-
-            if ((int) $data['montant_centimes'] === 0) {
-                // Aucune écriture possible (montant > 0) : crédit nul = no-op.
-                return response()->json(['ok' => true, 'user_id' => $id, 'idempotent' => false, 'solde_portefeuille' => (string) $user->solde_portefeuille]);
             }
 
             User::whereKey($id)->increment('solde_portefeuille', $montantFcfa);

@@ -145,8 +145,9 @@ class TelephoneEtTtlTest extends TestCase
         $sanctum = $user->createToken('expire')->plainTextToken;
         PersonalAccessToken::findToken($sanctum)->forceFill(['expires_at' => now()->subMinute()])->save();
         $this->withToken($sanctum)->getJson('/api/v1/auth/me')->assertStatus(401);
+        $sig = hash_hmac('sha256', "GET\n/internal/jwt/validate\n[]", (string) config('services.internal.signing_key'));
         $this->app['auth']->forgetGuards();
-        $this->withToken($sanctum)->withHeader('X-Gateway-Internal', '1')
+        $this->withToken($sanctum)->withHeader('X-Djassa-Signature', $sig)
             ->getJson('/internal/jwt/validate')->assertStatus(401);
 
         // JWT expiré : mêmes refus.
@@ -154,7 +155,7 @@ class TelephoneEtTtlTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->withToken($jwtExpire)->getJson('/api/v1/auth/me')->assertStatus(401);
         $this->app['auth']->forgetGuards();
-        $this->withToken($jwtExpire)->withHeader('X-Gateway-Internal', '1')
+        $this->withToken($jwtExpire)->withHeader('X-Djassa-Signature', $sig)
             ->getJson('/internal/jwt/validate')->assertStatus(401);
     }
 }

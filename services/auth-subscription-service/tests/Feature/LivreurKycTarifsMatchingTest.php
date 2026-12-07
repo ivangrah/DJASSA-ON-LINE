@@ -351,7 +351,7 @@ class LivreurKycTarifsMatchingTest extends TestCase
         $livreur = $this->livreurApprouveAvecPlan();
         LivreurTarif::create(['livreur_id' => $livreur->id, 'commune' => 'Yopougon', 'montant_fcfa' => 1500]);
         $path = '/internal/auth/livreur-tarifs/'.$livreur->id;
-        $sig = hash_hmac('sha256', "GET\n{$path}\n", (string) config('services.internal.signing_key'));
+        $sig = hash_hmac('sha256', "GET\n{$path}\n[]", (string) config('services.internal.signing_key'));
 
         $this->withHeaders(['X-Djassa-Signature' => $sig])
             ->getJson($path.'?commune=Yopougon')

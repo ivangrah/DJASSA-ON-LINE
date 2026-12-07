@@ -16,8 +16,10 @@ class JwtValidationTest extends TestCase
         ]);
         $token = $user->createToken('test')->plainTextToken;
 
+        $sig = hash_hmac('sha256', "GET\n/internal/jwt/validate\n[]", (string) config('services.internal.signing_key'));
+
         $response = $this->withToken($token)
-            ->withHeader('X-Gateway-Internal', '1')
+            ->withHeader('X-Djassa-Signature', $sig)
             ->getJson('/internal/jwt/validate');
 
         $response->assertStatus(200)
@@ -27,7 +29,8 @@ class JwtValidationTest extends TestCase
 
     public function test_token_invalide_est_refuse(): void
     {
-        $this->withToken('token-invalide')->withHeader('X-Gateway-Internal', '1')
+        $sig = hash_hmac('sha256', "GET\n/internal/jwt/validate\n[]", (string) config('services.internal.signing_key'));
+        $this->withToken('token-invalide')->withHeader('X-Djassa-Signature', $sig)
             ->getJson('/internal/jwt/validate')->assertStatus(401);
     }
 
@@ -46,8 +49,10 @@ class JwtValidationTest extends TestCase
             'nom_boutique' => 'Boutique Koffi', 'slug' => 'boutique-koffi', 'verifie' => true,
         ];
 
-        $this->withHeader('X-Gateway-Internal', '1')
-            ->getJson('/internal/auth/users/'.$user->id)
+        $path = '/internal/auth/users/'.$user->id;
+        $sig = hash_hmac('sha256', "GET\n{$path}\n[]", (string) config('services.internal.signing_key'));
+        $this->withHeader('X-Djassa-Signature', $sig)
+            ->getJson($path)
             ->assertStatus(200)
             ->assertJsonPath('role', User::ROLE_VENDEUR_PRO)
             ->assertJsonPath('is_pro', true)

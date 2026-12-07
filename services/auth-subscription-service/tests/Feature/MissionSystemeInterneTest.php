@@ -40,9 +40,21 @@ class MissionSystemeInterneTest extends TestCase
         return $ref;
     }
 
-    private function sig(string $method, string $path): string
+    private function sig(string $method, string $path, string $body = ''): string
     {
-        return hash_hmac('sha256', $method."\n".$path."\n", (string) config('services.internal.signing_key'));
+        return hash_hmac('sha256', $method."\n".$path."\n".$body, (string) config('services.internal.signing_key'));
+    }
+
+    /** POST interne signé sur le corps brut réel envoyé. */
+    private function posterSigne(string $path, array $payload)
+    {
+        $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return $this->call('POST', $path, [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_DJASSA_SIGNATURE' => $this->sig('POST', $path, $body),
+        ], $body);
     }
 
     private function livreurEligible(): User
@@ -67,8 +79,7 @@ class MissionSystemeInterneTest extends TestCase
         $ref = $this->tx();
         $path = '/internal/livreur/missions';
 
-        $r = $this->withHeaders(['X-Djassa-Signature' => $this->sig('POST', $path)])
-            ->postJson($path, [
+        $r = $this->posterSigne($path, [
                 'transaction_ref' => $ref, 'commune_enlevement' => 'Yopougon',
             ])->assertStatus(201)
             ->assertJsonPath('data.statut', Livraison::STATUT_PROPOSEE)
@@ -82,8 +93,7 @@ class MissionSystemeInterneTest extends TestCase
         $ref = $this->tx();
         $path = '/internal/livreur/missions';
 
-        $this->withHeaders(['X-Djassa-Signature' => $this->sig('POST', $path)])
-            ->postJson($path, ['transaction_ref' => $ref, 'commune_enlevement' => 'Yopougon'])
+        $this->posterSigne($path, ['transaction_ref' => $ref, 'commune_enlevement' => 'Yopougon'])
             ->assertStatus(201)->assertJsonPath('data.statut', Livraison::STATUT_EN_ATTENTE)
             ->assertJsonPath('data.livreur_id', null);
         $this->assertDatabaseHas('livraisons', [
@@ -97,11 +107,10 @@ class MissionSystemeInterneTest extends TestCase
         $livreur = $this->livreurEligible();
         $ref = $this->tx();
         $path = '/internal/livreur/missions';
-        $headers = ['X-Djassa-Signature' => $this->sig('POST', $path)];
         $body = ['transaction_ref' => $ref, 'commune_enlevement' => 'Yopougon'];
 
-        $first = $this->withHeaders($headers)->postJson($path, $body)->assertStatus(201);
-        $second = $this->withHeaders($headers)->postJson($path, $body)->assertStatus(200)
+        $first = $this->posterSigne($path, $body)->assertStatus(201);
+        $second = $this->posterSigne($path, $body)->assertStatus(200)
             ->assertJsonPath('data.id', $first->json('data.id'));
         $this->assertSame(1, Livraison::where('transaction_ref', $ref)->count());
     }
@@ -109,8 +118,7 @@ class MissionSystemeInterneTest extends TestCase
     public function test_creation_interne_uuid_invalide_422_et_signature_invalide_401(): void
     {
         $path = '/internal/livreur/missions';
-        $this->withHeaders(['X-Djassa-Signature' => $this->sig('POST', $path)])
-            ->postJson($path, ['transaction_ref' => 'pas-un-uuid'])->assertStatus(422);
+        $this->posterSigne($path, ['transaction_ref' => 'pas-un-uuid'])->assertStatus(422);
 
         $ref = $this->tx();
         $this->withHeaders(['X-Djassa-Signature' => 'mauvaise-signature'])
@@ -147,7 +155,7 @@ class MissionSystemeInterneTest extends TestCase
         ]);
         $path = '/internal/livreur/missions/par-transaction/'.$ref;
 
-        $this->withHeaders(['X-Djassa-Signature' => $this->sig('GET', $path)])->getJson($path)
+        $this->withHeaders(['X-Djassa-Signature' => $this->sig('GET', $path, '[]')])->getJson($path)
             ->assertStatus(200)
             ->assertJsonPath('data.id', $mission->id)
             ->assertJsonPath('data.livreur_id', $livreur->id)

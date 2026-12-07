@@ -11,6 +11,7 @@ return [
     'internal' => [
         'api_url' => env('DJASSA_INTERNAL_API_URL', 'http://api-gateway:8081/internal'),
         'signing_key' => env('DJASSA_INTERNAL_SIGNING_KEY'),
+        'gateway_validate_secret' => env('DJASSA_GATEWAY_VALIDATE_SECRET'),
         'escrow_url' => env('ESCROW_INTERNAL_URL', 'http://escrow-payment-service:8080'),
     ],
     'auth_jwt' => [

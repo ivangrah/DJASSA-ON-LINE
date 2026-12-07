@@ -99,7 +99,8 @@ class AdminHardeningTest extends TestCase
         $user = $this->makeUser(['statut' => 'suspendu']);
         $token = $user->createToken('test')->plainTextToken;
 
-        $this->withToken($token)->withHeader('X-Gateway-Internal', '1')
+        $sig = hash_hmac('sha256', "GET\n/internal/jwt/validate\n[]", (string) config('services.internal.signing_key'));
+        $this->withToken($token)->withHeader('X-Djassa-Signature', $sig)
             ->getJson('/internal/jwt/validate')->assertStatus(401);
     }
 

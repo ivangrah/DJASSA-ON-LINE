@@ -42,7 +42,9 @@ class JwtRevocationTest extends TestCase
     {
         $this->app['auth']->forgetGuards();
 
-        return $this->withToken($token)->withHeader('X-Gateway-Internal', '1')
+        $sig = hash_hmac('sha256', "GET\n/internal/jwt/validate\n[]", (string) config('services.internal.signing_key'));
+
+        return $this->withToken($token)->withHeader('X-Djassa-Signature', $sig)
             ->getJson('/internal/jwt/validate');
     }
 

@@ -26,22 +26,33 @@ class WalletInternalTest extends TestCase
         ]);
     }
 
-    private function debit(User $user, array $payload = [], array $headers = ['X-Gateway-Internal' => '1'])
+    /** POST signé HMAC sur le corps brut réel (aucun contournement gateway). */
+    private function posterSigne(string $path, array $payload)
     {
-        return $this->withHeaders($headers)
-            ->postJson('/internal/auth/users/'.$user->id.'/wallet/debit', $payload + [
-                'montant_centimes' => 70000,
-                'idempotency_key' => 'debit-'.Str::uuid(),
-            ]);
+        $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $signature = hash_hmac('sha256', "POST\n".$path."\n".$body, (string) config('services.internal.signing_key'));
+
+        return $this->call('POST', $path, [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_DJASSA_SIGNATURE' => $signature,
+        ], $body);
     }
 
-    private function credit(User $user, array $payload = [], array $headers = ['X-Gateway-Internal' => '1'])
+    private function debit(User $user, array $payload = [])
     {
-        return $this->withHeaders($headers)
-            ->postJson('/internal/auth/users/'.$user->id.'/wallet/credit', $payload + [
-                'montant_centimes' => 70000,
-                'idempotency_key' => 'credit-'.Str::uuid(),
-            ]);
+        return $this->posterSigne('/internal/auth/users/'.$user->id.'/wallet/debit', $payload + [
+            'montant_centimes' => 70000,
+            'idempotency_key' => 'debit-'.Str::uuid(),
+        ]);
+    }
+
+    private function credit(User $user, array $payload = [])
+    {
+        return $this->posterSigne('/internal/auth/users/'.$user->id.'/wallet/credit', $payload + [
+            'montant_centimes' => 70000,
+            'idempotency_key' => 'credit-'.Str::uuid(),
+        ]);
     }
 
     public function test_debit_atomique_inscrit_une_ecriture_et_rejeu_idempotent(): void
@@ -143,12 +154,60 @@ class WalletInternalTest extends TestCase
         $user = $this->user(1000);
         $body = ['montant_centimes' => 10000, 'idempotency_key' => 'debit-signe-1'];
         $path = '/internal/auth/users/'.$user->id.'/wallet/debit';
-        $signature = hash_hmac('sha256', "POST\n".$path."\n".json_encode($body), (string) config('services.internal.signing_key'));
+        $raw = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $signature = hash_hmac('sha256', "POST\n".$path."\n".$raw, (string) config('services.internal.signing_key'));
 
-        $this->withHeaders(['X-Djassa-Signature' => $signature])
-            ->postJson($path, $body)->assertOk();
+        $this->call('POST', $path, [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_DJASSA_SIGNATURE' => $signature,
+        ], $raw)->assertOk();
 
-        $this->debit($user, ['montant_centimes' => 10000, 'idempotency_key' => 'debit-sans-droit'], [])
-            ->assertStatus(401);
+        // Sans signature, même avec le contournement historique → 401.
+        $this->call('POST', $path, [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_GATEWAY_INTERNAL' => '1',
+        ], $raw)->assertStatus(401);
+
+        // Signature calculée sur un corps vide ou '[]' alors que le payload
+        // réel est envoyé → 401 (la signature couvre le corps réel seul).
+        foreach (['', '[]'] as $corpsSigne) {
+            $sigVide = hash_hmac('sha256', "POST\n".$path."\n".$corpsSigne, (string) config('services.internal.signing_key'));
+            $this->call('POST', $path, [], [], [], [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_ACCEPT' => 'application/json',
+                'HTTP_X_DJASSA_SIGNATURE' => $sigVide,
+            ], $raw)->assertStatus(401);
+        }
+
+        $this->assertSame('900.00', (string) $user->fresh()->solde_portefeuille);
+        $this->assertSame(1, WalletEcriture::count());
+    }
+
+    public function test_credit_exige_cle_idempotence_et_montant_strictement_positif(): void
+    {
+        $user = $this->user(1000);
+
+        // Même contrat que le débit : clé obligatoire, montant entier > 0.
+        $this->credit($user, ['montant_centimes' => 10000, 'idempotency_key' => null])->assertStatus(422);
+        $this->posterSigne('/internal/auth/users/'.$user->id.'/wallet/credit', ['montant_centimes' => 10000])
+            ->assertStatus(422);
+        $this->credit($user, ['montant_centimes' => 0, 'idempotency_key' => 'credit-zero'])->assertStatus(422);
+        $this->credit($user, ['montant_centimes' => '700.00', 'idempotency_key' => 'credit-flottant'])->assertStatus(422);
+
+        $this->assertSame('1000.00', (string) $user->fresh()->solde_portefeuille);
+        $this->assertSame(0, WalletEcriture::count());
+    }
+
+    public function test_credit_sur_utilisateur_absent_renvoie_404(): void
+    {
+        $absent = (string) Str::uuid();
+
+        $this->posterSigne('/internal/auth/users/'.$absent.'/wallet/credit', [
+            'montant_centimes' => 10000, 'idempotency_key' => 'credit-absent-1',
+        ])->assertStatus(404)->assertJsonPath('message', 'Utilisateur introuvable.');
+
+        $this->assertSame(0, WalletEcriture::count());
     }
 }
