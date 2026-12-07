@@ -26,15 +26,40 @@ class InternalApiTest extends TestCase
     {
         $offre = $this->offre();
         $path = '/internal/troc/offres/'.$offre->id;
-        $this->withHeaders($this->signed('GET', $path))->getJson($path)
-            ->assertStatus(200)->assertJsonPath('reference', 'DJASSA-TROC-E2E');
+        // getJson transmet le corps « [] » : signature sur ce corps réel.
+        $this->withHeaders(['X-Djassa-Signature' => hash_hmac('sha256', "GET\n{$path}\n[]", 'test-internal-key')])
+            ->getJson($path)->assertStatus(200)->assertJsonPath('reference', 'DJASSA-TROC-E2E');
     }
 
     public function test_cloture_offre_signee(): void
     {
         $offre = $this->offre();
         $path = '/internal/troc/offres/'.$offre->id.'/complete';
-        $this->withHeaders($this->signed('POST', $path))->postJson($path)->assertStatus(200);
+        $signature = hash_hmac('sha256', "POST\n{$path}\n[]", 'test-internal-key');
+        $this->withHeaders(['X-Djassa-Signature' => $signature])->postJson($path, [])->assertStatus(200);
+        $this->assertSame(OffreTroc::STATUT_COMPLETED, $offre->fresh()->statut);
+    }
+
+    public function test_signature_sur_corps_vide_ou_variante_rejetee_sur_payload_reel(): void
+    {
+        $offre = $this->offre();
+        $path = '/internal/troc/offres/'.$offre->id.'/complete';
+        $payload = ['motif' => 'cloture-test'];
+        foreach (['', '[]', '{}'] as $forgedBody) {
+            $signature = hash_hmac('sha256', "POST\n{$path}\n{$forgedBody}", 'test-internal-key');
+            $this->withHeaders(['X-Djassa-Signature' => $signature])
+                ->postJson($path, $payload)->assertStatus(401);
+            $this->assertSame(OffreTroc::STATUT_ACCEPTED, $offre->fresh()->statut);
+        }
+    }
+
+    public function test_signature_valide_sur_corps_reel_acceptee(): void
+    {
+        $offre = $this->offre();
+        $path = '/internal/troc/offres/'.$offre->id.'/complete';
+        $payload = ['motif' => 'cloture-test'];
+        $this->withHeaders($this->signed('POST', $path, $payload))
+            ->postJson($path, $payload)->assertStatus(200)->assertJsonPath('ok', true);
         $this->assertSame(OffreTroc::STATUT_COMPLETED, $offre->fresh()->statut);
     }
 

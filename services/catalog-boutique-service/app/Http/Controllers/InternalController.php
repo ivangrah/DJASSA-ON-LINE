@@ -6,6 +6,7 @@ use App\Models\Boutique;
 use App\Services\RedisCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 /** Endpoints /internal/catalog/* signés HMAC (remplacent ceux de l'orchestrateur). */
 class InternalController extends Controller
 {
@@ -18,11 +19,8 @@ class InternalController extends Controller
         $signature = (string) $request->header('X-Djassa-Signature');
         abort_unless($signature !== '', 401);
         $body = $request->getContent();
-        foreach (array_unique([$body, '', '[]', '{}']) as $candidate) {
-            $expected = hash_hmac('sha256', $request->getMethod()."\n".$request->getPathInfo()."\n".$candidate, $key);
-            if (hash_equals($expected, $signature)) return;
-        }
-        abort(401, 'Signature invalide.');
+        $expected = hash_hmac('sha256', $request->getMethod()."\n".$request->getPathInfo()."\n".$body, $key);
+        abort_unless(hash_equals($expected, $signature), 401, 'Signature invalide.');
     }
 
     public function getArticle(Request $request, string $id): JsonResponse
@@ -52,8 +50,35 @@ class InternalController extends Controller
     public function decrementStock(Request $request, string $id): JsonResponse
     {
         $this->verify($request);
-        Article::whereKey($id)->where('stock', '>', 0)->decrement('stock');
+        // Même convention que les autres appels internes du dépôt (ex. escrow
+        // refund/payout) : Idempotency-Key obligatoire, sinon un rejeu
+        // décrémenterait deux fois. Déduplication par Cache::add (revendication
+        // atomique de la clé) ; le résultat terminal est rejoué tel quel.
+        $key = trim((string) $request->header('Idempotency-Key', ''));
+        abort_if($key === '' || strlen($key) > 191, 422, 'En-tête Idempotency-Key obligatoire.');
+        $cacheKey = 'stock-decrement:'.$key;
+        $ttl = 86400;
+        if (! Cache::add($cacheKey, ['article_id' => $id, 'statut' => 'en_cours', 'stock' => null], $ttl)) {
+            $existing = Cache::get($cacheKey);
+            if (! is_array($existing) || ($existing['article_id'] ?? null) !== $id) {
+                abort(409, 'Clé d’idempotence déjà utilisée pour un autre article.');
+            }
+            if (($existing['statut'] ?? null) !== 'termine') {
+                abort(409, 'Décrément déjà en cours pour cette clé d’idempotence.');
+            }
+            return response()->json(['ok' => true, 'idempotent' => true, 'stock' => $existing['stock']]);
+        }
+        $updated = Article::whereKey($id)->where('stock', '>', 0)->decrement('stock');
+        if ($updated === 0) {
+            Cache::forget($cacheKey);
+            if (! Article::whereKey($id)->exists()) {
+                abort(404, 'Article introuvable.');
+            }
+            abort(409, 'Stock épuisé.');
+        }
+        $stock = (int) Article::whereKey($id)->value('stock');
+        Cache::put($cacheKey, ['article_id' => $id, 'statut' => 'termine', 'stock' => $stock], $ttl);
         $this->cache->forget('feed:');
-        return response()->json(['ok' => true]);
+        return response()->json(['ok' => true, 'stock' => $stock]);
     }
 }

@@ -14,10 +14,8 @@ class InternalController extends Controller
         $signature=(string)$request->header('X-Djassa-Signature');
         abort_unless($signature!=='',401);
         $body=$request->getContent();
-        foreach(array_unique([$body,'','[]','{}']) as $candidate){
-            if(hash_equals(hash_hmac('sha256',$request->getMethod()."\n".$request->getPathInfo()."\n".$candidate,$key),$signature))return;
-        }
-        abort(401,'Signature invalide.');
+        $expected=hash_hmac('sha256',$request->getMethod()."\n".$request->getPathInfo()."\n".$body,$key);
+        abort_unless(hash_equals($expected,$signature),401,'Signature invalide.');
     }
     public function createNotification(Request $request): JsonResponse
     {
