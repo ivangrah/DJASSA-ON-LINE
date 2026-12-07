@@ -17,6 +17,8 @@ return [
     'auth_jwt' => [
         'secret' => env('AUTH_JWT_SECRET'),
     ],
+    // Seul e-mail autorisé aux dashboards admin (vide = rôle admin seul fait foi).
+    'admin_dashboard_email' => env('ADMIN_DASHBOARD_EMAIL'),
     'admin_mfa' => [
         'encryption_key' => env('ADMIN_MFA_ENCRYPTION_KEY'),
         'hash_pepper' => env('ADMIN_MFA_HASH_PEPPER'),

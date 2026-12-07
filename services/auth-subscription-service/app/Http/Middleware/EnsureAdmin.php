@@ -21,13 +21,24 @@ class EnsureAdmin
         $id = (string) ($request->user()?->id ?? '') ?: (string) $request->header('X-User-Id', '');
         abort_unless($id !== '', 401, 'Authentification requise.');
 
-        $user = User::select(['id', 'role', 'statut'])->find($id);
+        $user = User::select(['id', 'email', 'role', 'statut'])->find($id);
         abort_unless($user !== null, 401, 'Compte introuvable.');
         abort_unless(
             $user->role === User::ROLE_ADMIN && $user->statut === 'actif',
             403,
             'Accès réservé aux administrateurs.'
         );
+
+        // Dashboard admin réservé à l'(unique) e-mail configuré, si fourni :
+        // même rôle admin, autre e-mail = refusé.
+        $emailAutorise = strtolower(trim((string) config('services.admin_dashboard_email', '')));
+        if ($emailAutorise !== '') {
+            abort_unless(
+                strtolower((string) $user->email) === $emailAutorise,
+                403,
+                'Accès réservé aux administrateurs.'
+            );
+        }
 
         return $next($request);
     }
