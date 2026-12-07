@@ -36,8 +36,8 @@ class AdminMfaController extends Controller
     public function disable(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'code' => ['nullable', 'string'],
-            'recovery_code' => ['nullable', 'string'],
+            'code' => ['nullable', 'string', 'max:32'],
+            'recovery_code' => ['nullable', 'string', 'max:64'],
         ]);
         $hasCode = filled($data['code'] ?? null);
         $hasRecovery = filled($data['recovery_code'] ?? null);
@@ -80,6 +80,7 @@ class AdminMfaController extends Controller
                 ->where('user_id', $user->id)->whereNull('consumed_at')
                 ->update(['consumed_at' => now()]);
             $user->tokens()->delete(); // révocation complète, jeton courant inclus
+            app(\App\Services\AuthJwtService::class)->incrementerEpoch($user); // Lot 4ter : JWT antérieurs révoqués
         });
         $this->audit->record('admin.mfa.disabled', $user->id, $request, ['user_id' => $user->id]);
 

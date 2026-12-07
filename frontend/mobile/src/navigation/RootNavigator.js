@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { ToastProvider } from '../context/ToastContext';
+import { CartProvider } from '../context/CartContext';
 import { api } from '../api';
 import { Couleurs, Polices, POLICE_SOURCES } from '../theme';
 
@@ -31,6 +32,7 @@ import SessionExpiredScreen from '../screens/errors/SessionExpiredScreen';
 import CandidatureLivreurScreen from '../screens/livreur/CandidatureLivreurScreen';
 import LivreurEspaceScreen from '../screens/livreur/LivreurEspaceScreen';
 import AbonnementScreen from '../screens/livreur/AbonnementScreen';
+import CartScreen from '../screens/CartScreen';
 
 const Stack = createNativeStackNavigator();
 const AuthStack = createNativeStackNavigator();
@@ -173,6 +175,7 @@ function RootNavigator() {
           <Stack.Screen name="CandidatureLivreur" component={CandidatureLivreurScreen} />
           <Stack.Screen name="LivreurEspace" component={LivreurEspaceScreen} />
           <Stack.Screen name="Abonnement" component={AbonnementScreen} />
+          <Stack.Screen name="Panier" component={CartScreen} />
         </>
       ) : (
         <Stack.Screen name="Auth" component={AuthFlow} />
@@ -216,6 +219,7 @@ export default function Root() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
+        <CartProvider>
         <ToastProvider>
           <NavigationContainer linking={linking} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: Couleurs.cloud } }}>
             <ErrorBoundary>
@@ -223,6 +227,7 @@ export default function Root() {
             </ErrorBoundary>
           </NavigationContainer>
         </ToastProvider>
+        </CartProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

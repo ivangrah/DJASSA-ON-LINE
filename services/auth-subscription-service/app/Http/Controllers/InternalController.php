@@ -51,6 +51,24 @@ class InternalController extends Controller
             return response()->json(['message' => 'Token manquant.'], 401);
         }
 
+        // Lot 4 JWT : forme JWT → vérification stricte HS256 + compte relu en
+        // base (suspension immédiate). Un JWT invalide ne retombe jamais sur
+        // Sanctum. Les anciens jetons Sanctum restent acceptés (transition).
+        $jwt = app(\App\Services\AuthJwtService::class);
+        if ($jwt->estFormeJwt($token)) {
+            $claims = $jwt->verify($token);
+            $jwtUser = $claims !== null ? User::query()->find((string) $claims['sub']) : null;
+            if ($jwtUser === null || $jwtUser->statut !== 'actif'
+                || ! $jwt->estAccepte($claims, $jwtUser)) {
+                return response()->json(['message' => 'Token invalide.'], 401);
+            }
+
+            return response()->json(['id' => $jwtUser->id, 'role' => $jwtUser->role])
+                ->header('X-User-Id', (string) $jwtUser->id)
+                ->header('X-User-Role', (string) $jwtUser->role)
+                ->header('X-User-Plan', (string) $jwtUser->plan_abonnement);
+        }
+
         $pat = PersonalAccessToken::findToken($token);
         if (! $pat || ($pat->expires_at && $pat->expires_at->isPast())) {
             return response()->json(['message' => 'Token invalide.'], 401);

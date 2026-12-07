@@ -34,6 +34,36 @@ class AppServiceProvider extends ServiceProvider
     {
         \Illuminate\Database\Eloquent\Model::preventLazyLoading(! app()->isProduction());
 
+        // Garde des routes authentifiées (Lot 4 JWT) : JWT HS256 vérifié
+        // (compte relu en base, suspension immédiate) avec repli Sanctum
+        // pour les jetons déjà émis pendant la transition.
+        \Illuminate\Support\Facades\Auth::viaRequest('jwt-sanctum', function ($request) {
+            $token = (string) ($request->bearerToken() ?: $request->cookie('djassa_token') ?? '');
+            if ($token === '') {
+                return null;
+            }
+            $jwt = app(\App\Services\AuthJwtService::class);
+            if ($jwt->estFormeJwt($token)) {
+                $claims = $jwt->verify($token);
+                if ($claims === null) {
+                    return null;
+                }
+                $user = \App\Models\User::query()->find((string) $claims['sub']);
+
+                return ($user !== null && $user->statut === 'actif' && $jwt->estAccepte($claims, $user)) ? $user : null;
+            }
+            $pat = \App\Models\PersonalAccessToken::findToken($token);
+            if ($pat === null || ($pat->expires_at !== null && $pat->expires_at->isPast())) {
+                return null;
+            }
+            if (! $pat->tokenable instanceof \App\Models\User) {
+                return null;
+            }
+            $pat->tokenable->withAccessToken($pat);
+
+            return $pat->tokenable;
+        });
+
         require base_path('routes/internal.php');
 
         if (config('app.env') === 'production') {
@@ -42,6 +72,7 @@ class AppServiceProvider extends ServiceProvider
                 'OTP_PEPPER' => (string) config('brevo.otp_pepper'),
                 'ADMIN_MFA_ENCRYPTION_KEY' => (string) config('services.admin_mfa.encryption_key'),
                 'ADMIN_MFA_HASH_PEPPER' => (string) config('services.admin_mfa.hash_pepper'),
+                'AUTH_JWT_SECRET' => (string) config('services.auth_jwt.secret'),
             ];
             foreach ($secrets as $nom => $valeur) {
                 if (strlen($valeur) < 32) {

@@ -52,7 +52,7 @@ class DealController extends Controller
         $data = $request->validate([
             'conversation_id' => ['required', 'uuid'],
             'article_id' => ['nullable', 'uuid'],
-            'montant_fcfa' => ['required', 'numeric', 'min:0'],
+            'montant_fcfa' => ['required', 'integer', 'min:0'],
             'lieu_remise' => ['required', 'string', 'max:255'],
         ]);
         $conversation = Conversation::findOrFail($data['conversation_id']);
@@ -80,7 +80,7 @@ class DealController extends Controller
 
         $data = $request->validate([
             'action' => ['required', 'in:accept,reject,counter'],
-            'montant_fcfa' => ['required_if:action,counter', 'numeric', 'min:0'],
+            'montant_fcfa' => ['required_if:action,counter', 'integer', 'min:0'],
             'lieu_remise' => ['required_if:action,counter', 'string', 'max:255'],
         ]);
 

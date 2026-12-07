@@ -35,12 +35,13 @@ class BoutiqueController extends Controller
         $data = $request->validate([
             'nom_boutique' => ['required','string','min:3','max:150','unique:boutiques,nom_boutique'],
             'description' => ['nullable','string','max:2000'],
-            'telephone' => ['required','string','regex:/^\+?[0-9 ().-]{8,20}$/'],
+            'telephone' => ['required','string', new \App\Rules\TelephoneIvoirien()],
             'categorie' => ['required','string','max:100'],
             'adresse' => ['nullable','string','max:255'],
             'ville' => ['sometimes','string','max:100'],
             'accepte_troc' => ['sometimes','boolean'],
         ]);
+        $data['telephone'] = \App\Rules\TelephoneIvoirien::normaliser($data['telephone']);
         $slug = Str::slug($data['nom_boutique']);
         $boutique = Boutique::create($data + [
             'utilisateur_id' => (string) $request->header('X-User-Id'),
@@ -54,10 +55,15 @@ class BoutiqueController extends Controller
     {
         $boutique = Boutique::findOrFail($id);
         abort_unless($boutique->utilisateur_id === (string) $request->header('X-User-Id'), 403);
-        $boutique->update($request->validate([
-            'nom_boutique'=>'sometimes|string|min:3|max:150','description'=>'nullable|string',
-            'telephone'=>'sometimes|string','ville'=>'sometimes|string','accepte_troc'=>'sometimes|boolean',
-        ]));
+        $data = $request->validate([
+            'nom_boutique'=>'sometimes|string|min:3|max:150','description'=>'nullable|string|max:2000',
+            'telephone'=>['sometimes','nullable','string', new \App\Rules\TelephoneIvoirien()],
+            'ville'=>'sometimes|string|max:100','accepte_troc'=>'sometimes|boolean',
+        ]);
+        if (array_key_exists('telephone', $data)) {
+            $data['telephone'] = $data['telephone'] !== null ? \App\Rules\TelephoneIvoirien::normaliser($data['telephone']) : null;
+        }
+        $boutique->update($data);
         $this->cache->forget('boutiques:');
         $this->cache->forget('boutique:');
         return BoutiqueResource::make($boutique->refresh());

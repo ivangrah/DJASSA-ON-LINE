@@ -27,8 +27,8 @@ class SouhaitController extends Controller
     {
         $data = $request->validate([
             'titre' => ['required','string','max:180'],
-            'description' => ['nullable','string'],
-            'budget_max' => ['nullable','numeric','min:0'],
+            'description' => ['nullable','string','max:2000'],
+            'budget_max' => ['nullable','integer','min:0'],
             'accepte_troc' => ['sometimes','boolean'],
             'categorie' => ['nullable','string','max:100'],
             'ville' => ['nullable','string','max:100'],

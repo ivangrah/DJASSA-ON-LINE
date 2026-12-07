@@ -22,6 +22,11 @@ class ProductController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        // P2 : filtres prix validés bornés (422 plutôt que cast silencieux).
+        $request->validate([
+            'min_price' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
+            'max_price' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
+        ]);
         $key = 'feed:'.md5($request->getQueryString() ?? '');
         $result = $this->cache->remember($key, function () use ($request) {
             $q = Article::query()->select(self::FEED_COLUMNS)->published();
@@ -62,8 +67,8 @@ class ProductController extends Controller
     {
         $data = $request->validate([
             'titre' => ['required','string','max:180'],
-            'description' => ['nullable','string'],
-            'prix' => ['required','numeric','min:0'],
+            'description' => ['nullable','string','max:5000'],
+            'prix' => ['required','integer','min:0'],
             'categorie' => ['required','string','max:100'],
             'condition' => ['sometimes','string','in:neuf,comme_neuf,bon_etat,usage'],
             'mode_transaction' => ['sometimes','string','in:vente,troc,mixte'],
@@ -71,7 +76,8 @@ class ProductController extends Controller
             'stock' => ['sometimes','integer','min:0'],
             'ville' => ['sometimes','nullable','string','max:100'],
             'quartier' => ['sometimes','nullable','string','max:100'],
-            'images' => ['sometimes','array'],
+            'images' => ['sometimes','array','max:6'],
+            'images.*' => ['file','mimes:jpg,jpeg,png,webp,avif','max:2048'],
         ]);
         // Les fichiers uploadés sont enregistrés dans public/uploads du service
         // et exposés en URLs courtes (/uploads/<uuid>.<ext>) via le gateway.
@@ -79,12 +85,24 @@ class ProductController extends Controller
         $images = [];
         \Illuminate\Support\Facades\File::ensureDirectoryExists(public_path('uploads'));
         foreach ($request->file('images', []) as $file) {
-            if (count($images) >= 6 || !$file?->isValid()) continue;
+            // P1-3 : tout fichier envoyé est validé ci-dessus ; un échec
+            // d'upload est une 422 explicite, jamais un article sans image silencieux.
+            if (count($images) >= 6) break;
+            if (!$file?->isValid()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'images' => 'Un fichier image envoyé est invalide.',
+                ]);
+            }
             $mime = (string) $file->getMimeType();
-            if (!str_starts_with($mime, 'image/') || $file->getSize() > 2 * 1024 * 1024) continue;
+            if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/avif'], true)
+                || $file->getSize() > 2 * 1024 * 1024) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'images' => 'Format d’image non accepté (jpg, jpeg, png, webp, avif ; 2 Mo max).',
+                ]);
+            }
             $ext = match ($mime) {
                 'image/webp' => 'webp', 'image/jpeg' => 'jpg', 'image/png' => 'png',
-                'image/avif' => 'avif', 'image/gif' => 'gif', default => 'img',
+                'image/avif' => 'avif', default => 'img',
             };
             $name = \Illuminate\Support\Str::uuid()->toString().'.'.$ext;
             $file->move(public_path('uploads'), $name);
@@ -127,7 +145,7 @@ class ProductController extends Controller
     {
         $article = Article::findOrFail($id);
         abort_unless($article->utilisateur_id === $this->userId($request) || $request->header('X-User-Role') === 'admin', 403);
-        $article->update($request->validate(['titre'=>'sometimes|string|max:180','prix'=>'sometimes|numeric|min:0','stock'=>'sometimes|integer|min:0','statut'=>'sometimes|string']));
+        $article->update($request->validate(['titre'=>'sometimes|string|max:180','prix'=>'sometimes|integer|min:0','stock'=>'sometimes|integer|min:0','statut'=>['sometimes','string','in:draft,published,reserved,sold,archived']]));
         $this->cache->forget('feed:');
         return ProductResource::make($article->refresh());
     }

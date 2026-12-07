@@ -50,6 +50,23 @@ class GeniusPayService
     }
 
     /**
+     * Conversion exacte FCFA décimal → centimes (bcmath, aucun flottant) :
+     * accepte uniquement une chaîne décimale ≤ 2 décimales (1e3, 0.005 → invalide).
+     */
+    public function fcfaVersCentimesExact(string $montant): int
+    {
+        $montant = trim($montant);
+        if (preg_match('/^-?\d+(\.\d{1,2})?$/', $montant) !== 1) {
+            throw new \InvalidArgumentException('Montant décimal invalide (2 décimales max).');
+        }
+        $normalise = bcadd($montant, '0', 2);
+        $negatif = str_starts_with($normalise, '-');
+        $chiffres = ltrim(str_replace('.', '', ltrim($normalise, '-')), '0');
+
+        return ($negatif ? -1 : 1) * (int) ($chiffres === '' ? 0 : $chiffres);
+    }
+
+    /**
      * Convertit des centimes GeniusPay en montant FCFA.
      */
     public function centimesVersFcfa(int $centimes): float
@@ -66,6 +83,18 @@ class GeniusPayService
      */
     public function initiate(float $montant, string $referenceLocale, array $meta = []): array
     {
+        return $this->initiateAvecCentimes($this->fcfaVersCentimes($montant), (string) $montant, $referenceLocale, $meta);
+    }
+
+    /** Même initiation, montant décimal exact en chaîne (bcmath, aucun cast flottant). */
+    public function initiateExact(string $montant, string $referenceLocale, array $meta = []): array
+    {
+        return $this->initiateAvecCentimes($this->fcfaVersCentimesExact($montant), $montant, $referenceLocale, $meta);
+    }
+
+    private function initiateAvecCentimes(int $centimes, string $montantLog, string $referenceLocale, array $meta): array
+    {
+        $montant = $montantLog;
         if ($this->isMock()) {
             $ref = 'GP-FAKE-'.strtoupper(bin2hex(random_bytes(4)));
 
@@ -87,7 +116,7 @@ class GeniusPayService
                 ->timeout(8)
                 ->post('/payments', [
                     // GeniusPay attend des centimes : 1 FCFA = 100 centimes.
-                    'amount' => $this->fcfaVersCentimes($montant),
+                    'amount' => $centimes,
                     'currency' => 'XOF',
                     'reference' => $referenceLocale,
                     'description' => $meta['description'] ?? 'Paiement Djassa Online',

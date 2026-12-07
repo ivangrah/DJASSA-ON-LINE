@@ -9,6 +9,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Couleurs, Polices } from '../theme';
+import { isValidPhoneCI, toPhoneCI } from '../lib/format';
 
 /** Branche démo (Google dev) : dev uniquement, jamais rendue en production. */
 const SHOW_DEMO_DEV = typeof __DEV__ !== 'undefined' && __DEV__;
@@ -40,9 +41,13 @@ export default function RegisterScreen() {
       toast.error('Les mots de passe ne correspondent pas.');
       return;
     }
+    if (form.telephone.trim() && !isValidPhoneCI(form.telephone)) {
+      toast.error('Numéro invalide : 10 chiffres après +225, commençant par 0.');
+      return;
+    }
     setLoading(true);
     try {
-      await register({ ...form, telephone: form.telephone || undefined });
+      await register({ ...form, telephone: form.telephone.trim() ? toPhoneCI(form.telephone) : undefined });
       toast.success('Bienvenue sur le Djassa !');
     } catch (e) {
       const resp = e.response?.data;
@@ -115,7 +120,10 @@ export default function RegisterScreen() {
           <TextInput style={styles.input} value={form.email} onChangeText={set('email')} placeholder="vous@exemple.ci" placeholderTextColor={Couleurs.slate} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
 
           <Text style={styles.label}>Téléphone (Mobile Money)</Text>
-          <TextInput style={styles.input} value={form.telephone} onChangeText={set('telephone')} placeholder="+225 07 00 00 00 00" placeholderTextColor={Couleurs.slate} keyboardType="phone-pad" autoComplete="tel" />
+          <View style={styles.phoneRow}>
+            <Text style={styles.phonePrefix}>+225</Text>
+            <TextInput style={styles.phoneInput} value={form.telephone} onChangeText={set('telephone')} placeholder="07 00 00 00 00" placeholderTextColor={Couleurs.slate} keyboardType="phone-pad" autoComplete="tel" accessibilityLabel="Téléphone Mobile Money" />
+          </View>
 
           <Text style={styles.label}>Mot de passe *</Text>
           <View style={styles.pwdRow}>
@@ -171,6 +179,9 @@ const styles = StyleSheet.create({
   input: { backgroundColor: Couleurs.white, borderRadius: 14, paddingHorizontal: 14, height: 52, fontFamily: Polices.inter, fontSize: 14, color: Couleurs.black },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, backgroundColor: Couleurs.white, borderRadius: 14, paddingHorizontal: 14, height: 52 },
   inputInline: { flex: 1, fontFamily: Polices.inter, fontSize: 14, color: Couleurs.black },
+  phoneRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: Couleurs.white, borderRadius: 14, paddingLeft: 14, height: 52, gap: 10 },
+  phonePrefix: { fontFamily: Polices.interSemi, fontSize: 14, color: Couleurs.ink },
+  phoneInput: { flex: 1, fontFamily: Polices.inter, fontSize: 14, color: Couleurs.black, paddingRight: 14 },
   pwdRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   pwdEye: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 

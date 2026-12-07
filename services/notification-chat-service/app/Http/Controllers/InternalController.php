@@ -24,7 +24,7 @@ class InternalController extends Controller
         $this->verify($request);
         $data=$request->validate([
             'user_id'=>['required','uuid'],'type'=>['required','string','max:30'],
-            'titre'=>['required','string','max:180'],'corps'=>['nullable','string'],
+            'titre'=>['required','string','max:180'],'corps'=>['nullable','string','max:4000'],
             'canal'=>['sometimes','in:email,sms,push,in_app'],'source_reference'=>['nullable','string','max:191'],
         ]);
         $n=Notification::create($data+['canal'=>$data['canal']??'in_app']);

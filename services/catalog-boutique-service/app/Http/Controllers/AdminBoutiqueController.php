@@ -76,10 +76,11 @@ class AdminBoutiqueController extends Controller
         $data = $request->validate([
             'utilisateur_id' => ['required', 'uuid'],
             'nom_boutique' => ['required', 'string', 'min:3', 'max:150', 'unique:boutiques,nom_boutique'],
-            'telephone' => ['required', 'string', 'max:20'],
+            'telephone' => ['required', 'string', new \App\Rules\TelephoneIvoirien()],
             'categorie' => ['required', 'string', 'max:100'],
             'ville' => ['sometimes', 'string', 'max:100'],
         ]);
+        $data['telephone'] = \App\Rules\TelephoneIvoirien::normaliser($data['telephone']);
         $b = Boutique::create($data + ['slug' => Str::slug($data['nom_boutique']), 'is_active' => true]);
         return response()->json(['data' => $b], 201);
     }

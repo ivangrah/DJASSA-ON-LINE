@@ -38,6 +38,12 @@ class AuthController extends Controller
     ) {
     }
 
+    /** Émission unique : JWT HS256, TTL admin 12 h / autres 30 j dans exp (Lots 3-4). */
+    private function issueToken(User $user): string
+    {
+        return app(\App\Services\AuthJwtService::class)->issue($user);
+    }
+
     private function respond(User $user, string $token, array $extra = []): JsonResponse
     {
         // Cookie HttpOnly : le jeton n'est plus lisible par le JavaScript (mitigation XSS).
@@ -79,7 +85,7 @@ class AuthController extends Controller
             $user = User::create([
                 'nom' => $data['nom'],
                 'email' => $data['email'],
-                'telephone' => $data['telephone'],
+                'telephone' => \App\Rules\TelephoneIvoirien::normaliser($data['telephone']),
                 'password' => $data['password'],
                 'ville' => $data['ville'] ?? 'Abidjan',
                 'role' => User::ROLE_PARTICULIER,
@@ -103,7 +109,7 @@ class AuthController extends Controller
         // rafraîchir le modèle pour que UserResource reflète l'état réel en base.
         $user->refresh();
 
-        return $this->respond($user, $user->createToken('djassa-web')->plainTextToken);
+        return $this->respond($user, $this->issueToken($user));
     }
 
     /**
@@ -175,9 +181,9 @@ class AuthController extends Controller
     public function mfaVerify(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'challenge_token' => ['required', 'string'],
-            'code' => ['nullable', 'string'],
-            'recovery_code' => ['nullable', 'string'],
+            'challenge_token' => ['required', 'string', 'max:128'],
+            'code' => ['nullable', 'string', 'max:32'],
+            'recovery_code' => ['nullable', 'string', 'max:64'],
         ]);
         $hasCode = filled($data['code'] ?? null);
         $hasRecovery = filled($data['recovery_code'] ?? null);
@@ -229,7 +235,7 @@ class AuthController extends Controller
         }
         $this->audit->record('login', $user->id, $request);
 
-        return $this->respond($user, $user->createToken('djassa-web')->plainTextToken);
+        return $this->respond($user, $this->issueToken($user));
     }
 
     /**
@@ -240,8 +246,8 @@ class AuthController extends Controller
     public function mfaEnrollConfirm(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'challenge_token' => ['required', 'string'],
-            'code' => ['required', 'string'],
+            'challenge_token' => ['required', 'string', 'max:128'],
+            'code' => ['required', 'string', 'max:32'],
         ]);
         $challenge = $this->mfa->challengeValide($data['challenge_token']);
         if ($challenge === null) {
@@ -291,7 +297,7 @@ class AuthController extends Controller
 
         return $this->respond(
             $user,
-            $user->createToken('djassa-web')->plainTextToken,
+            $this->issueToken($user),
             ['recovery_codes' => $codes]
         );
     }
@@ -317,7 +323,7 @@ class AuthController extends Controller
             return $gate; // admin : challenge MFA avant tout jeton (Lot 3)
         }
         $this->audit->record('login', $user->id, $request);
-        return $this->respond($user, $user->createToken('djassa-web')->plainTextToken);
+        return $this->respond($user, $this->issueToken($user));
     }
 
     public function google(GoogleTokenRequest $request): JsonResponse
@@ -355,7 +361,7 @@ class AuthController extends Controller
             return $gate;
         }
         $this->audit->record('login', $user->id, $request, ['via' => 'google']);
-        return $this->respond($user, $user->createToken('djassa-web')->plainTextToken);
+        return $this->respond($user, $this->issueToken($user));
     }
 
     /**
@@ -438,7 +444,12 @@ class AuthController extends Controller
     public function logout(Request $request): JsonResponse
     {
         $this->audit->record('logout', (string) ($request->user()?->id ?? ''), $request);
-        $request->user()->currentAccessToken()?->delete();
+        // Lot 4ter : révocation du jti de la session JWT courante (signature vérifiée).
+        $bearer = (string) ($request->bearerToken() ?: $request->cookie('djassa_token') ?? '');
+        if ($bearer !== '') {
+            app(\App\Services\AuthJwtService::class)->revoke($bearer);
+        }
+        $request->user()?->currentAccessToken()?->delete();
 
         return response()->json(['message' => 'Déconnecté.'])
             ->withoutCookie('djassa_token');

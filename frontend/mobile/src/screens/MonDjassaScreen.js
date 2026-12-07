@@ -4,7 +4,7 @@ import {
   TouchableOpacity, View,
 } from 'react-native';
 import {
-  Check, ChevronRight, LayoutDashboard, Lock, LogOut, Shield, ShieldCheck, Trash2, Truck, Wallet,
+  Check, ChevronRight, CreditCard, LayoutDashboard, Lock, LogOut, Shield, ShieldCheck, ShoppingCart, Trash2, Truck, Wallet,
 } from 'lucide-react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
@@ -13,9 +13,11 @@ import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { ARTICLE_STATUS, ESCROW_STATUS, formatFCFA, timeAgo } from '../lib/format';
+
 import { Couleurs, Polices } from '../theme';
 import PinInput from '../components/PinInput';
 import CodActions from '../components/CodActions';
+import { useCart } from '../context/CartContext';
 import MissionSuivi from '../components/MissionSuivi';
 import ConversionCod from '../components/ConversionCod';
 
@@ -30,6 +32,9 @@ export default function MonDjassaScreen() {
   const [pinFor, setPinFor] = useState(null);
   const [pinSuccess, setPinSuccess] = useState(null);
   const [livreurStatut, setLivreurStatut] = useState(null);
+  const [aboMe, setAboMe] = useState(null);
+  const [aboPrices, setAboPrices] = useState({});
+  const { count: cartCount } = useCart();
 
   const load = async () => {
     if (!isAuthenticated) return;
@@ -50,6 +55,18 @@ export default function MonDjassaScreen() {
       setLivreurStatut(data?.data?.statut ?? null);
     } catch {
       setLivreurStatut(null);
+    }
+    try {
+      const [meRes, formulesRes] = await Promise.all([
+        api.get('/abonnements/me'),
+        api.get('/abonnements/formules').catch(() => null),
+      ]);
+      setAboMe(meRes.data ?? null);
+      const prices = {};
+      (formulesRes?.data?.formules ?? []).forEach((f) => { prices[f.formule] = Number(f.prix_fcfa); });
+      setAboPrices(prices);
+    } catch {
+      setAboMe(null);
     }
   };
 
@@ -86,6 +103,19 @@ export default function MonDjassaScreen() {
   const ventes = transactions.filter((t) => t.role_utilisateur === 'vendeur');
   const achats = transactions.filter((t) => t.role_utilisateur === 'acheteur');
   const listed = tab === 'annonces' ? mine : tab === 'ventes' ? ventes : achats;
+
+  const aboDate = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : null);
+  const aboStatutText = (current) => {
+    if (!current) return 'Non actif';
+    if (current.statut === 'active') return `Actif jusqu’au ${aboDate(current.fin_at)}`;
+    if (current.statut === 'cancelled') return `Résilié — accès jusqu’au ${aboDate(current.fin_at)}`;
+    if (current.statut === 'pending') return 'Paiement en attente';
+    return 'Non actif';
+  };
+  const aboRows = [
+    { formule: 'pro', label: 'Formule Pro', current: aboMe?.abonnement_pro },
+    { formule: 'livreur', label: 'Abonnement livreur', current: aboMe?.abonnement_livreur },
+  ];
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -156,6 +186,44 @@ export default function MonDjassaScreen() {
               <Text style={styles.livreurEntryText}>{livreurStatut === 'approved' ? 'Espace livreur' : 'Devenir livreur'}</Text>
               <ChevronRight size={20} color={Couleurs.slate} />
             </TouchableOpacity>
+
+            {/* Entrée panier */}
+            <TouchableOpacity
+              style={styles.livreurEntry}
+              onPress={() => navigation.navigate('Panier')}
+              accessibilityRole="button"
+              accessibilityLabel="Ouvrir mon panier"
+            >
+              <ShoppingCart size={20} color={Couleurs.red} />
+              <Text style={styles.livreurEntryText}>Panier{cartCount > 0 ? ` (${cartCount})` : ''}</Text>
+              <ChevronRight size={20} color={Couleurs.slate} />
+            </TouchableOpacity>
+
+            {/* Abonnements Pro + Livreur */}
+            <View style={styles.aboCard}>
+              <View style={styles.aboHeader}>
+                <CreditCard size={20} color={Couleurs.red} />
+                <Text style={styles.aboTitle}>Abonnements</Text>
+              </View>
+              {aboRows.map(({ formule, label, current }) => (
+                <TouchableOpacity
+                  key={formule}
+                  style={styles.aboRow}
+                  onPress={() => navigation.navigate('Abonnement', { formule })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Voir ${label}`}
+                >
+                  <View style={styles.aboRowBody}>
+                    <Text style={styles.aboRowLabel}>{label}</Text>
+                    <Text style={styles.aboRowStatut}>{aboStatutText(current)}</Text>
+                  </View>
+                  <Text style={styles.aboRowPrice}>
+                    {formatFCFA(aboPrices[formule] ?? current?.montant_fcfa ?? 0)} / mois
+                  </Text>
+                  <ChevronRight size={20} color={Couleurs.slate} />
+                </TouchableOpacity>
+              ))}
+            </View>
 
             {/* Onglets */}
             <View style={styles.tabs}>
@@ -322,6 +390,14 @@ const styles = StyleSheet.create({
 
   livreurEntry: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: Couleurs.surface1, borderRadius: 16, paddingHorizontal: 14, minHeight: 52, marginTop: 10 },
   livreurEntryText: { flex: 1, fontFamily: Polices.jakartaBold, fontSize: 14, color: Couleurs.ink },
+  aboCard: { backgroundColor: Couleurs.surface1, borderRadius: 18, padding: 14, marginTop: 10 },
+  aboHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  aboTitle: { fontFamily: Polices.jakartaBold, fontSize: 15, color: Couleurs.ink },
+  aboRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: Couleurs.white, borderRadius: 14, paddingHorizontal: 12, minHeight: 56, marginTop: 8 },
+  aboRowBody: { flex: 1, minWidth: 0 },
+  aboRowLabel: { fontFamily: Polices.jakartaBold, fontSize: 13, color: Couleurs.ink },
+  aboRowStatut: { fontFamily: Polices.inter, fontSize: 12, color: Couleurs.slate, marginTop: 2 },
+  aboRowPrice: { fontFamily: Polices.jakartaBold, fontSize: 12, color: Couleurs.red, flexShrink: 0 },
   txCard: { backgroundColor: Couleurs.surface1, borderRadius: 16, padding: 12 },
   txRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   txBody: { flex: 1, minWidth: 0 },

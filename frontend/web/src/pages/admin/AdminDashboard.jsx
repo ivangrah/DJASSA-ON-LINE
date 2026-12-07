@@ -10,7 +10,7 @@ import {
 import { adminApi } from '../../lib/adminApi';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { formatFCFA } from '../../lib/format';
+import { formatFCFA, isValidPhoneCI, toPhoneCI } from '../../lib/format';
 import { usePageReveal } from '../../hooks/usePageReveal';
 import { animateDeleteExit, highlightUpdatedRow } from '../../utils/actionFeedback';
 import AdminTable from '../../components/admin/AdminTable';
@@ -238,7 +238,11 @@ export default function AdminDashboard() {
       toast.error('La confirmation du mot de passe ne correspond pas.');
       return;
     }
-    const payload = { nom: profile.nom, email: profile.email, telephone: profile.telephone };
+    if (profile.telephone.trim() && !isValidPhoneCI(profile.telephone)) {
+      toast.error('Numéro invalide : 10 chiffres après +225, commençant par 0.');
+      return;
+    }
+    const payload = { nom: profile.nom, email: profile.email, telephone: profile.telephone.trim() ? toPhoneCI(profile.telephone) : profile.telephone };
     if (profile.password) payload.password = profile.password;
     setProfileSave('saving');
     try {
@@ -260,8 +264,12 @@ export default function AdminDashboard() {
 
   const createUser = async (e) => {
     e.preventDefault();
+    if (newUser.telephone.trim() && !isValidPhoneCI(newUser.telephone)) {
+      toast.error('Numéro invalide : 10 chiffres après +225, commençant par 0.');
+      return;
+    }
     try {
-      const res = await adminApi.createUser({ nom: newUser.nom, email: newUser.email, telephone: newUser.telephone || undefined, role: newUser.role, password: newUser.password });
+      const res = await adminApi.createUser({ nom: newUser.nom, email: newUser.email, telephone: newUser.telephone.trim() ? toPhoneCI(newUser.telephone) : undefined, role: newUser.role, password: newUser.password });
       toast.success(`Utilisateur « ${res.data?.data?.nom ?? newUser.nom} » créé.`);
       setNewUser({ nom: '', email: '', telephone: '', role: 'particulier', password: '' });
       qc.invalidateQueries({ queryKey: ['admin', 'users'] });
@@ -357,8 +365,12 @@ export default function AdminDashboard() {
 
   const createBoutique = async (e) => {
     e.preventDefault();
+    if (!isValidPhoneCI(newBoutique.telephone)) {
+      toast.error('Numéro invalide : 10 chiffres après +225, commençant par 0.');
+      return;
+    }
     try {
-      await adminApi.createBoutique(newBoutique);
+      await adminApi.createBoutique({ ...newBoutique, telephone: toPhoneCI(newBoutique.telephone) });
       toast.success('Boutique créée.');
       setNewBoutique({ utilisateur_id: '', nom_boutique: '', telephone: '', categorie: 'general', ville: 'Abidjan' });
       qc.invalidateQueries({ queryKey: ['admin', 'boutiques'] });
@@ -485,7 +497,7 @@ export default function AdminDashboard() {
                 <input required type="email" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} className="mt-1.5 w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] px-4 py-2.5 text-sm font-sans" placeholder="user@djassa.ci" />
               </label>
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5">Téléphone
-                <input value={newUser.telephone} onChange={(e) => setNewUser({ ...newUser, telephone: e.target.value })} className="mt-1.5 w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] px-4 py-2.5 text-sm font-sans" placeholder="+225 07 00 00 00 00" />
+                <div className="relative mt-1.5"><span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-djassa-black">+225</span><input value={newUser.telephone} onChange={(e) => setNewUser({ ...newUser, telephone: e.target.value })} className="w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] pl-[64px] pr-4 py-2.5 text-sm font-sans" placeholder="07 00 00 00 00" /></div>
               </label>
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5">Rôle
                 <select value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })} className="mt-1.5 w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] px-4 py-2.5 text-sm font-sans">
@@ -554,7 +566,7 @@ export default function AdminDashboard() {
                 <input required value={newBoutique.nom_boutique} onChange={(e) => setNewBoutique({ ...newBoutique, nom_boutique: e.target.value })} className="mt-1.5 w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] px-4 py-2.5 text-sm font-sans" />
               </label>
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5">Téléphone
-                <input required value={newBoutique.telephone} onChange={(e) => setNewBoutique({ ...newBoutique, telephone: e.target.value })} className="mt-1.5 w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] px-4 py-2.5 text-sm font-sans" />
+                <div className="relative mt-1.5"><span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-djassa-black">+225</span><input required value={newBoutique.telephone} onChange={(e) => setNewBoutique({ ...newBoutique, telephone: e.target.value })} className="w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] pl-[64px] pr-4 py-2.5 text-sm font-sans" placeholder="07 00 00 00 00" /></div>
               </label>
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5">Ville
                 <input value={newBoutique.ville} onChange={(e) => setNewBoutique({ ...newBoutique, ville: e.target.value })} className="mt-1.5 w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] px-4 py-2.5 text-sm font-sans" />
@@ -829,7 +841,7 @@ export default function AdminDashboard() {
                 <input type="email" value={profile.email ?? ''} onChange={(e) => setProfile({ ...profile, email: e.target.value })} className="mt-1.5 w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] px-4 py-2.5 text-sm font-sans" />
               </label>
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5">Téléphone
-                <input type="text" value={profile.telephone ?? ''} onChange={(e) => setProfile({ ...profile, telephone: e.target.value })} className="mt-1.5 w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] px-4 py-2.5 text-sm font-sans" />
+                <div className="relative mt-1.5"><span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-djassa-black">+225</span><input type="tel" value={profile.telephone ?? ''} onChange={(e) => setProfile({ ...profile, telephone: e.target.value })} className="w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] pl-[64px] pr-4 py-2.5 text-sm font-sans" placeholder="07 00 00 00 00" /></div>
               </label>
               <div className="rounded-[5px] bg-djassa-cloud p-3">
                 <p className="font-sans text-[0.8125rem] font-extrabold text-djassa-black/70">Changer le mot de passe (optionnel)</p>

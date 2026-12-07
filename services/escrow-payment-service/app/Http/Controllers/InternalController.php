@@ -36,8 +36,8 @@ class InternalController extends Controller
         $this->verifyInternalSignature($request);
         $data = $request->validate([
             'user_id' => ['required','uuid'],
-            'reference' => ['required','string'],
-            'montant' => ['required','numeric','min:0'],
+            'reference' => ['required','string','max:191'],
+            'montant' => ['required','decimal:0,2','min:0','max:9999999999.99'],
         ]);
 
         // Idempotence : la référence déterministe (ex. DJASSA-SOULTE-{offre}) sert de clé.
@@ -57,7 +57,7 @@ class InternalController extends Controller
             'frais_escrow' => 0, 'escrow_status' => Transaction::ESCROW_INITIATED,
             'idempotency_key' => $data['reference'],
         ]);
-        $session = $geniusPay->initiate((float) $data['montant'], $data['reference'], [
+        $session = $geniusPay->initiateExact((string) $data['montant'], $data['reference'], [
             'description' => 'Abonnement Pro Djassa Online',
             'metadata' => ['type' => 'abonnement', 'transaction_id' => $transaction->id],
         ]);
@@ -197,7 +197,7 @@ class InternalController extends Controller
     {
         $this->verifyInternalSignature($request);
         $data = $request->validate([
-            'reference' => 'required|string', 'event_id' => 'required|string', 'payload_hash' => 'required|string|size:64',
+            'reference' => 'required|string|max:191', 'event_id' => 'required|string|max:191', 'payload_hash' => 'required|string|size:64',
         ]);
         $exists = WebhookLog::where('reference', $data['reference'])->where('event_id', $data['event_id'])->exists();
         if (! $exists) {
@@ -216,7 +216,7 @@ class InternalController extends Controller
         abort_if($key === '', 422, 'En-tête Idempotency-Key obligatoire.');
 
         $data = $request->validate([
-            'montant' => ['required', 'numeric', 'min:0.01'],
+            'montant' => ['required', 'decimal:0,2', 'min:0.01', 'max:9999999999.99'],
             'motif' => ['required', 'string', 'max:255'],
             'imputabilite' => ['nullable', Rule::in(['vendeur', 'acheteur'])],
             'acteur_id' => ['nullable', 'uuid'],
@@ -225,7 +225,7 @@ class InternalController extends Controller
         try {
             $resultat = $escrow->rembourser(
                 Transaction::findOrFail($id),
-                (float) $data['montant'],
+                (string) $data['montant'],
                 $data['motif'],
                 $key,
                 $this->acteurPrioritaire($request, $data['acteur_id'] ?? null),

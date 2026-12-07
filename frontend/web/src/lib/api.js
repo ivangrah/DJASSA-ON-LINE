@@ -41,11 +41,10 @@ api.interceptors.request.use((config) => {
     config._resolveDedupe = resolveRequest;
     config._rejectDedupe = rejectRequest;
   }
-  // Compatibilité descendante : anciennes sessions stockées dans localStorage.
-  // Les nouvelles sessions s'authentifient via le cookie HttpOnly (withCredentials).
-  const legacyToken = localStorage.getItem('djassa_token');
+  // Sécurité session (audit P1-7) : un ancien jeton localStorage éventuel est purgé
+  // à vue et n'est jamais utilisé — seule la mémoire et le cookie HttpOnly comptent.
+  if (localStorage.getItem('djassa_token')) localStorage.removeItem('djassa_token');
   if (memoryToken) config.headers.Authorization = `Bearer ${memoryToken}`;
-  else if (legacyToken) config.headers.Authorization = `Bearer ${legacyToken}`;
   return config;
 });
 

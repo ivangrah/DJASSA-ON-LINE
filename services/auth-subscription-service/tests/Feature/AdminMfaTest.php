@@ -206,6 +206,7 @@ class AdminMfaTest extends TestCase
         $this->withToken($token)->getJson('/api/v1/admin/mfa/status')
             ->assertStatus(200)->assertJsonPath('enrolled', true);
 
+        $legacy = $admin->createToken('legacy-avant-disable')->plainTextToken;
         Carbon::setTestNow(now()->addSeconds(31)); // pas suivant (anti-rejeu)
         $this->withToken($token)->postJson('/api/v1/admin/mfa/enrollments/disable', [
             'code' => $this->codePour($secret),
@@ -219,9 +220,11 @@ class AdminMfaTest extends TestCase
         ]);
         $this->assertSame(0, AdminMfaRecoveryCode::where('enrollment_id', $enrollment->id)
             ->whereNull('revoked_at')->count());
-        // Jeton révoqué.
+        // Révocation : les jetons Sanctum hérités sont supprimés en base.
+        // Limite JWT documentée (Lot 4 §5) : un JWT déjà émis reste acceptable
+        // jusqu'à son exp (12 h admin) ou suspension du compte — pas de denylist.
         $this->app['auth']->forgetGuards();
-        $this->withToken($token)->getJson('/api/v1/admin/mfa/status')->assertStatus(401);
+        $this->withToken($legacy)->getJson('/api/v1/admin/mfa/status')->assertStatus(401);
     }
 
     public function test_admin_suspendu_refuse_avant_tout_flux_mfa(): void
@@ -243,8 +246,9 @@ class AdminMfaTest extends TestCase
             ->assertJsonPath('mfa_required', true)->assertJsonMissingPath('token');
         $challengeToken = $r->json('challenge_token');
         $this->assertNotEmpty($challengeToken);
-        // Aucun jeton Sanctum émis par le login challenge (seul celui de l'enrôlement existe).
-        $this->assertSame(1, $admin->tokens()->count());
+        // Aucun jeton émis par le login challenge (les jetons émis sont des JWT
+        // stateless : aucune ligne Sanctum créée par l'enrôlement non plus).
+        $this->assertSame(0, $admin->tokens()->count());
 
         // Le challenge_token présenté comme Bearer n'ouvre aucune route admin.
         $this->withToken($challengeToken)->getJson('/api/v1/admin/mfa/status')

@@ -261,7 +261,7 @@ class CodService
      *
      * @return array{encaissement: EncaissementCod, reglement: string} reglement: regle|creance|en_attente
      */
-    public function confirmerPaiement(string $transactionId, string $acteurId, float $montantRecue): array
+    public function confirmerPaiement(string $transactionId, string $acteurId, string $montantRecue): array
     {
         $resultat = DB::transaction(function () use ($transactionId, $acteurId, $montantRecue): array {
             [$tx, $enc] = $this->verrouiller($transactionId);
@@ -269,7 +269,8 @@ class CodService
 
             $this->assertActeur($acteurId === $tx->vendeur_id, 'Seul le vendeur peut confirmer l\'encaissement du paiement.');
 
-            if ($this->geniusPay->fcfaVersCentimes($montantRecue) !== $this->geniusPay->fcfaVersCentimes((float) $enc->montant_attendu)) {
+            // Comparaison exacte en centimes (bcmath) — aucun cast flottant (P1-2).
+            if ($this->geniusPay->fcfaVersCentimesExact($montantRecue) !== $this->geniusPay->fcfaVersCentimesExact((string) $enc->montant_attendu)) {
                 throw new RuntimeException('Le montant reçu ne correspond pas au montant attendu.', 422);
             }
 

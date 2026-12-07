@@ -88,14 +88,14 @@ class CodController extends Controller
 
     public function confirmerPaiement(Request $request, string $transaction): JsonResponse
     {
-        // Montant en FCFA décimal, convention publique existante (refund) ;
-        // l'égalité au centime est vérifiée côté service en centimes entiers.
+        // Montant FCFA décimal ≤ 2 décimales (P1-2) ; égalité vérifiée en
+        // centimes entiers bcmath côté service, jamais en flottant.
         $data = $request->validate([
-            'montant_recue' => ['required', 'numeric', 'min:0'],
+            'montant_recue' => ['required', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
         ]);
 
         try {
-            $resultat = $this->cod->confirmerPaiement($transaction, $this->acteurId($request), (float) $data['montant_recue']);
+            $resultat = $this->cod->confirmerPaiement($transaction, $this->acteurId($request), (string) $data['montant_recue']);
         } catch (RuntimeException $e) {
             return $this->erreurMetier($e);
         }

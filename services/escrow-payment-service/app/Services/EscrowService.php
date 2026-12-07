@@ -378,18 +378,22 @@ class EscrowService
      */
     public function rembourser(
         Transaction $transaction,
-        float $montant,
+        string $montant,
         string $motif,
         string $idempotencyKey,
         ?string $acteurId = null,
         ?string $imputabilite = null,
     ): array {
-        $montant = round($montant, 2);
+        // P1-2 : montant décimal exact converti en centimes bcmath à la
+        // frontière ; le corps conserve ses calculs existants sur le
+        // montant ainsi borné (≤ 2 décimales, conversion unique).
+        $centimes = $this->geniusPay->fcfaVersCentimesExact($montant);
+        $montant = $centimes / 100;
 
         if ($idempotencyKey === '') {
             throw new RuntimeException('Clé d’idempotence obligatoire pour un remboursement.');
         }
-        if ($montant <= 0) {
+        if ($centimes <= 0) {
             throw new RuntimeException('Le montant remboursé doit être strictement positif.');
         }
         if ($imputabilite !== null && ! in_array($imputabilite, ['vendeur', 'acheteur'], true)) {

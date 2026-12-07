@@ -68,7 +68,8 @@ class CandidatureLivreurController extends Controller
         try {
             foreach (['piece_recto', 'piece_verso', 'photo'] as $champ) {
                 $fichier = $request->file($champ);
-                $extension = strtolower($fichier->getClientOriginalExtension());
+                // Extension dérivée du MIME deviné serveur, jamais du nom client (P2).
+                $extension = strtolower($fichier->extension() ?: 'dat');
                 $paths[$champ.'_path'] = $fichier->storeAs(
                     'candidatures/'.$userId,
                     (string) Str::uuid().'.'.$extension,
@@ -79,6 +80,10 @@ class CandidatureLivreurController extends Controller
                 array_diff_key($data, array_flip(['piece_recto', 'piece_verso', 'photo'])),
                 $paths
             );
+            if (array_key_exists('telephone_mobile_money', $payload)) {
+                $payload['telephone_mobile_money'] = $payload['telephone_mobile_money'] !== null
+                    ? \App\Rules\TelephoneIvoirien::normaliser($payload['telephone_mobile_money']) : null;
+            }
             $candidature = $completable
                 ? $this->service->completeCandidature($active, $payload)
                 : $this->service->create($userId, $payload);

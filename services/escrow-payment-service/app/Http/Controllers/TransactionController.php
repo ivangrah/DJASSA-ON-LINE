@@ -151,7 +151,7 @@ class TransactionController extends Controller
         try {
             $resultat = $this->escrow->rembourser(
                 $transaction,
-                (float) $request->validated('montant'),
+                (string) $request->validated('montant'),
                 (string) $request->validated('motif'),
                 (string) $request->validated('idempotency_key'),
                 $this->acteur($request),

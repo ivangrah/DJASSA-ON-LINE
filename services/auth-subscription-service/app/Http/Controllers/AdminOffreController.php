@@ -75,7 +75,7 @@ class AdminOffreController extends Controller
             'montant_fcfa' => [$creating ? 'required' : 'sometimes', 'integer', 'min:0'],
             'duree_jours' => [$creating ? 'required' : 'sometimes', 'integer', 'min:1', 'max:3650'],
             'max_articles' => ['nullable', 'integer', 'min:1'],
-            'avantages' => ['nullable', 'array'],
+            'avantages' => ['nullable', 'array', 'max:50'],
             'avantages.*' => ['string', 'max:160'],
             'actif' => ['sometimes', 'boolean'],
             'is_featured' => ['sometimes', 'boolean'],

@@ -32,6 +32,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime', 'abonnement_actif_jusqu_au' => 'datetime',
             'password' => 'hashed', 'verifie' => 'boolean', 'solde_portefeuille' => 'decimal:2',
+            'jwt_epoch' => 'integer',
         ];
     }
 

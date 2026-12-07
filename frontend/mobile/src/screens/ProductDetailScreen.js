@@ -13,6 +13,7 @@ import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { CONDITION_LABELS, formatFCFA, timeAgo } from '../lib/format';
+import { useCart } from '../context/CartContext';
 import { Couleurs, Polices } from '../theme';
 import FlashCountdown from '../components/FlashCountdown';
 
@@ -389,6 +390,7 @@ function TrocModal({ visible, article, onClose, onSubmitted }) {
  */}
 function CheckoutModal({ visible, article, onClose }) {
   const toast = useToast();
+  const { add: addToCart } = useCart();
   const [step, setStep] = useState('recap'); // recap → paying → held
   const [busy, setBusy] = useState(false);
   const [session, setSession] = useState(null);
@@ -459,6 +461,20 @@ function CheckoutModal({ visible, article, onClose }) {
               <ShieldCheck size={16} color={Couleurs.black} />
               <Text style={styles.escrowHintText}><Text style={{ fontWeight: '700' }}>Séquestre Djassa</Text> — le vendeur ne reçoit rien tant que le code PIN n'est pas validé à la remise.</Text>
             </View>
+            <TouchableOpacity
+              style={styles.addCartButton}
+              onPress={() => {
+                if (addToCart(article)) {
+                  toast.success('Article ajouté au panier.');
+                  onClose();
+                } else {
+                  toast.info('Cet article est déjà dans votre panier.');
+                }
+              }}
+              accessibilityRole="button"
+            >
+              <Text style={styles.addCartButtonText}>Ajouter au panier</Text>
+            </TouchableOpacity>
             <Text style={styles.communeLabel}>Commune de livraison (optionnel)</Text>
             <View style={styles.communeRow}>
               {COMMUNES_LIVRAISON.map((c) => {
@@ -635,6 +651,8 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: Couleurs.surface2, marginVertical: 6 },
   totalLabel: { fontFamily: Polices.jakarta, fontSize: 14, color: Couleurs.black },
   totalValue: { fontFamily: Polices.jakarta, fontSize: 17, color: Couleurs.red },
+  addCartButton: { alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.surface2, borderRadius: 14, height: 48, marginTop: 12 },
+  addCartButtonText: { fontFamily: Polices.jakartaBold, fontSize: 13, color: Couleurs.ink },
   communeLabel: { fontFamily: Polices.jakartaBold, fontSize: 13, color: Couleurs.ink, marginTop: 16, marginBottom: 8 },
   communeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   communeChip: { backgroundColor: Couleurs.surface2, borderRadius: 999, paddingHorizontal: 12, minHeight: 44, justifyContent: 'center' },

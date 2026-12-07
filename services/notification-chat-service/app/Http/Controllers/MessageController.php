@@ -81,8 +81,35 @@ class MessageController extends Controller
         $data=$request->validate([
             'conversation_id' => ['required','uuid'],
             'contenu' => ['required','string','max:4000'],
-            'type' => ['sometimes','in:texte,offre_prix,carte_troc,systeme'],
-            'payload' => ['sometimes','array'],
+            // 'systeme' réservé à l'endpoint interne signé (P1-1 : anti-forge de messages système).
+            'type' => ['sometimes','in:texte,offre_prix,carte_troc'],
+            'payload' => ['sometimes','array','max:50', function (string $attribute, mixed $value, \Closure $fail): void {
+                // P1-4 : taille totale ≤ 3 Mio, profondeur ≤ 5, toute chaîne ≤ 3 Mio
+                // (la photo front est compressée ≤480px JPEG — très en dessous du plafond).
+                $scan = null;
+                $scan = function (mixed $v, int $profondeur) use (&$scan): bool {
+                    if ($profondeur > 5) {
+                        return true;
+                    }
+                    if (is_string($v)) {
+                        return strlen($v) > 3145728;
+                    }
+                    if (! is_array($v)) {
+                        return false;
+                    }
+                    foreach ($v as $e) {
+                        if ($scan($e, $profondeur + 1)) {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                };
+                $json = is_array($value) ? json_encode($value) : false;
+                if ($scan($value, 0) || $json === false || strlen($json) > 3145728) {
+                    $fail('Le contenu joint est trop volumineux.');
+                }
+            }],
         ]);
         $conversation=Conversation::findOrFail($data['conversation_id']);
         abort_unless($conversation->hasParticipant($id),403,'Accès refusé à cette conversation.');

@@ -13,6 +13,9 @@ return [
         'signing_key' => env('DJASSA_INTERNAL_SIGNING_KEY'),
         'escrow_url' => env('ESCROW_INTERNAL_URL', 'http://escrow-payment-service:8080'),
     ],
+    'auth_jwt' => [
+        'secret' => env('AUTH_JWT_SECRET'),
+    ],
     'admin_mfa' => [
         'encryption_key' => env('ADMIN_MFA_ENCRYPTION_KEY'),
         'hash_pepper' => env('ADMIN_MFA_HASH_PEPPER'),

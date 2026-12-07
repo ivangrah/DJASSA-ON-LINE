@@ -24,7 +24,7 @@ class StoreCandidatureRequest extends FormRequest
             'zones_couvertes.*' => ['required', 'string', 'max:80'],
             'vehicule_type' => ['required', 'in:moto,voiture,velo,a_pied'],
             'vehicule_immatriculation' => ['nullable', 'string', 'max:30'],
-            'telephone_mobile_money' => ['nullable', 'string', 'max:30'],
+            'telephone_mobile_money' => ['nullable', 'string', new \App\Rules\TelephoneIvoirien()],
             'piece_recto' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'piece_verso' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'photo' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],

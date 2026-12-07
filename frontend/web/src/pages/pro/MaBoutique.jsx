@@ -9,7 +9,7 @@ import {
 import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { ARTICLE_STATUS, CONDITION_LABELS, formatFCFA } from '../../lib/format';
+import { ARTICLE_STATUS, CONDITION_LABELS, formatFCFA, isValidPhoneCI, toPhoneCI } from '../../lib/format';
 import { PUBLISH_CATEGORIES } from '../../lib/categories';
 import { DashboardSkeleton, EmptyState, Spinner } from '../../components/ui';
 import { PageHead, Panel, ProductThumb, StatCard, TinyBadge } from './ui';
@@ -39,7 +39,7 @@ function BoutiqueForm({ value, onChange, onSubmit, submitting, editing = false }
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor="telephone" className="label">Téléphone professionnel *</label>
-          <input id="telephone" required className="input" placeholder="+225 07 00 00 00 00" value={value.telephone} onChange={set('telephone')} />
+          <div className="relative"><span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-spacegrotesk text-sm font-semibold text-djassa-black">+225</span><input id="telephone" required className="input" style={{ paddingLeft: 64 }} placeholder="07 00 00 00 00" value={value.telephone} onChange={set('telephone')} /></div>
         </div>
         <div>
           <label htmlFor="ville" className="label">Ville</label>
@@ -203,7 +203,7 @@ export default function MaBoutique() {
             <BoutiqueForm
               value={createForm}
               onChange={setCreateForm}
-              onSubmit={(e) => { e.preventDefault(); createBoutique.mutate(createForm); }}
+              onSubmit={(e) => { e.preventDefault(); if (!isValidPhoneCI(createForm.telephone)) { toast.error('Numéro invalide : 10 chiffres après +225, commençant par 0.'); return; } createBoutique.mutate({ ...createForm, telephone: toPhoneCI(createForm.telephone) }); }}
               submitting={createBoutique.isPending}
             />
           </Panel>
@@ -315,7 +315,7 @@ export default function MaBoutique() {
             <BoutiqueForm
               value={editForm}
               onChange={setEditForm}
-              onSubmit={(e) => { e.preventDefault(); updateBoutique.mutate(editForm); }}
+              onSubmit={(e) => { e.preventDefault(); if (!isValidPhoneCI(editForm.telephone)) { toast.error('Numéro invalide : 10 chiffres après +225, commençant par 0.'); return; } updateBoutique.mutate({ ...editForm, telephone: toPhoneCI(editForm.telephone) }); }}
               submitting={updateBoutique.isPending}
               editing
             />

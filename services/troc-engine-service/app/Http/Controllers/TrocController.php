@@ -46,10 +46,10 @@ class TrocController extends Controller
             'article_cible_id' => ['required','uuid'],
             'articles_offerts' => ['required','array','min:1','max:10'],
             'articles_offerts.*' => ['uuid','distinct'],
-            'montant_soulte_fcfa' => ['sometimes','numeric','min:0','max:99999999.99'],
+            'montant_soulte_fcfa' => ['sometimes','integer','min:0','max:99999999'],
             'message' => ['nullable','string','max:1000'],
         ]);
-        $soulte = (float) ($data['montant_soulte_fcfa'] ?? 0);
+        $soulte = (int) ($data['montant_soulte_fcfa'] ?? 0);
 
         try {
             $cible = $this->internal->getArticle($data['article_cible_id']);
@@ -127,7 +127,7 @@ class TrocController extends Controller
         abort_unless($offre->vendeur_id === $this->userId($request), 403, 'Seul le vendeur peut répondre.');
         $data = $request->validate([
             'action' => ['required','in:accepted,rejected,countered'],
-            'montant_contre_offre_fcfa' => ['nullable','numeric','min:0'],
+            'montant_contre_offre_fcfa' => ['required_if:action,countered','nullable','integer','min:0'],
         ]);
         $updates = ['statut' => $data['action']];
         if ($data['action'] === 'countered') {

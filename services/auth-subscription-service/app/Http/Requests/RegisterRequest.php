@@ -1,5 +1,6 @@
 <?php
 namespace App\Http\Requests;
+use App\Rules\TelephoneIvoirien;
 use Illuminate\Foundation\Http\FormRequest;
 class RegisterRequest extends FormRequest
 {
@@ -9,7 +10,7 @@ class RegisterRequest extends FormRequest
         return [
             'nom' => ['required','string','min:2','max:150'],
             'email' => ['required','email','max:255','unique:users,email'],
-            'telephone' => ['required','string','regex:/^\+?[0-9 ().-]{8,20}$/'],
+            'telephone' => ['required','string', new TelephoneIvoirien()],
             'password' => ['required','string','min:8','confirmed'],
             'ville' => ['sometimes','string','max:100'],
             'souhaite_livreur' => ['sometimes','boolean'],

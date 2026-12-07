@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Rules\TelephoneIvoirien;
 use App\Services\AuditService;
 use App\Services\MaintenanceService;
 use Illuminate\Http\JsonResponse;
@@ -49,10 +50,13 @@ class AdminController extends Controller
         $data = $request->validate([
             'nom' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'telephone' => ['nullable', 'string', 'max:20'],
+            'telephone' => ['nullable', 'string', new TelephoneIvoirien()],
             'role' => ['required', 'in:particulier,vendeur_pro,admin'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', 'min:8', 'max:255'],
         ]);
+        if (array_key_exists('telephone', $data)) {
+            $data['telephone'] = $data['telephone'] !== null ? TelephoneIvoirien::normaliser($data['telephone']) : null;
+        }
         $user = User::create($data + ['statut' => 'actif', 'verifie' => true]);
         $this->audit->record('admin.user_created', $this->adminId($request), $request, ['user_id' => $user->id, 'role' => $user->role]);
         return response()->json(['data' => $user], 201);
@@ -63,16 +67,20 @@ class AdminController extends Controller
         $user = User::findOrFail($id);
         $data = $request->validate([
             'nom' => ['sometimes', 'string', 'max:150'],
-            'telephone' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'telephone' => ['sometimes', 'nullable', 'string', new TelephoneIvoirien()],
             'role' => ['sometimes', 'in:particulier,vendeur_pro,admin'],
             'statut' => ['sometimes', 'in:actif,suspendu'],
         ]);
+        if (array_key_exists('telephone', $data)) {
+            $data['telephone'] = $data['telephone'] !== null ? TelephoneIvoirien::normaliser($data['telephone']) : null;
+        }
         $roleChange = isset($data['role']) && $data['role'] !== $user->role;
         $suspension = ($data['statut'] ?? null) === 'suspendu' && $user->statut !== 'suspendu';
         $user->update($data);
         if ($roleChange || $suspension) {
             // Effet immédiat : les anciens jetons (même mobile) perdent l'ancien rôle/statut.
             $user->tokens()->delete();
+            app(\App\Services\AuthJwtService::class)->incrementerEpoch($user); // Lot 4ter : tous les JWT antérieurs révoqués
         }
         $this->audit->record('admin.user_updated', $this->adminId($request), $request, array_merge(
             ['user_id' => $id, 'changes' => array_keys($data)],
@@ -99,6 +107,7 @@ class AdminController extends Controller
         $temporary = Str::password(12);
         $user->update(['password' => Hash::make($temporary)]);
         $user->tokens()->delete();
+        app(\App\Services\AuthJwtService::class)->incrementerEpoch($user); // Lot 4ter
         $this->audit->record('admin.password_reset', $this->adminId($request), $request, ['user_id' => $id]);
         return response()->json([
             'temporary_password' => $temporary,
@@ -119,13 +128,46 @@ class AdminController extends Controller
         $data = $request->validate([
             'nom' => ['sometimes', 'string', 'max:150'],
             'email' => ['sometimes', 'email', 'max:255', 'unique:users,email,'.$user->id],
-            'telephone' => ['sometimes', 'nullable', 'string', 'max:20'],
-            'password' => ['sometimes', 'string', 'min:8'],
+            'telephone' => ['sometimes', 'nullable', 'string', new TelephoneIvoirien()],
+            'password' => ['sometimes', 'string', 'min:8', 'max:255'],
+            'current_password' => ['required_with:password', 'string', 'max:255'],
         ]);
-        if (isset($data['password'])) $data['password'] = Hash::make($data['password']);
+        if (array_key_exists('telephone', $data)) {
+            $data['telephone'] = $data['telephone'] !== null ? TelephoneIvoirien::normaliser($data['telephone']) : null;
+        }
+        if (isset($data['password'])) {
+            // P1-6 : changement de mot de passe authentifié par le courant,
+            // puis révocation de tous les AUTRES jetons de l'admin.
+            if (! Hash::check((string) ($data['current_password'] ?? ''), $user->password)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'current_password' => 'Le mot de passe courant est incorrect.',
+                ]);
+            }
+            $data['password'] = Hash::make($data['password']);
+        }
+        unset($data['current_password']);
+        $changementMotDePasse = isset($data['password']);
         $user->update($data);
+        if ($changementMotDePasse) {
+            $jetonCourant = $request->user()?->currentAccessToken();
+            $user->tokens()
+                ->when($jetonCourant?->id, fn ($q) => $q->whereKeyNot($jetonCourant->id))
+                ->delete();
+            // Lot 4ter P1-6 : l'epoch révoque aussi le JWT courant (indistinguable
+            // par session) — on réémet immédiatement un JWT de session courante.
+            app(\App\Services\AuthJwtService::class)->incrementerEpoch($user);
+            $nouveauToken = app(\App\Services\AuthJwtService::class)->issue($user->fresh());
+        }
         $this->audit->record('admin.profile_updated', $user->id, $request, ['changes' => array_keys($data)]);
-        return response()->json(['data' => $user->select(self::USER_COLUMNS)->find($user->id)]);
+        $reponse = response()->json([
+            'data' => $user->select(self::USER_COLUMNS)->find($user->id),
+            ...($changementMotDePasse ? ['token' => $nouveauToken] : []),
+        ]);
+        if ($changementMotDePasse) {
+            $reponse->cookie('djassa_token', $nouveauToken, 60 * 24 * 7, '/', null, app()->environment('production'), true, false, 'Lax');
+        }
+
+        return $reponse;
     }
 
     /** Bascule / mise à jour Mode Maintenance (Redis) + audit. */

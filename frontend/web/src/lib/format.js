@@ -68,6 +68,24 @@ export const ESCROW_STATUS = {
   failed: { label: 'Échec', cls: 'bg-red-50 text-red-700' },
 };
 
+/** Téléphone CI : chiffres après préfixe +225 (tolère espaces, points, tirets et préfixe tapé). */
+export function phoneCIDigits(value) {
+  let d = String(value ?? '').replace(/[\s.\-]/g, '');
+  if (d.startsWith('+225')) d = d.slice(4);
+  else if (d.startsWith('00225')) d = d.slice(5);
+  else if (d.startsWith('225') && d.length === 13) d = d.slice(3);
+  return d;
+}
+
+export function isValidPhoneCI(value) {
+  return /^0[1-9]\d{8}$/.test(phoneCIDigits(value));
+}
+
+export function toPhoneCI(value) {
+  const d = phoneCIDigits(value);
+  return /^0[1-9]\d{8}$/.test(d) ? `+225${d}` : null;
+}
+
 export const BARTER_STATUS = {
   pending: { label: 'En attente', cls: 'bg-amber-50 text-amber-800' },
   accepted: { label: 'Acceptée', cls: 'bg-emerald-50 text-emerald-700' },

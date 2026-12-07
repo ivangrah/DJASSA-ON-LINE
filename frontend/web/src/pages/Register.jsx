@@ -4,11 +4,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
 import {
   ArrowLeft, ArrowRight, Check, CheckCircle2, Eye, EyeOff,
-  LockKeyhole, Mail, Phone, ShieldCheck, Sparkles, UserRound,
+  LockKeyhole, Mail, ShieldCheck, Sparkles, UserRound,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Spinner } from '../components/ui';
+import { isValidPhoneCI, toPhoneCI } from '../lib/format';
 import { GoogleGlyph } from './Login';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
@@ -50,8 +51,12 @@ export default function Register() {
       toast.error('Les mots de passe ne correspondent pas.');
       return;
     }
+    if (form.telephone.trim() && !isValidPhoneCI(form.telephone)) {
+      toast.error('Numéro invalide : 10 chiffres après +225, commençant par 0.');
+      return;
+    }
     try {
-      await register(form);
+      await register({ ...form, telephone: form.telephone.trim() ? toPhoneCI(form.telephone) : form.telephone });
       toast.success('Compte créé ! Choisissez maintenant votre offre.');
       navigate('/choisir-offre', { replace: true });
     } catch (error) {
@@ -161,7 +166,7 @@ export default function Register() {
                   </div>
                   <div>
                     <label htmlFor="telephone" className="label">Téléphone <span className="font-normal normal-case text-djassa-black/70">(Mobile Money)</span></label>
-                    <div className="relative"><Phone size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-djassa-black/70" /><input id="telephone" type="tel" autoComplete="tel" className="input-auth !pl-11" placeholder="+225 07 00 00 00 00" value={form.telephone} onChange={set('telephone')} /></div>
+                    <div className="relative"><span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-spacegrotesk text-[13.5px] font-semibold text-djassa-black">+225</span><input id="telephone" type="tel" autoComplete="tel" className="input-auth !pl-[64px]" placeholder="07 00 00 00 00" value={form.telephone} onChange={set('telephone')} /></div>
                   </div>
 
                   <div className="rounded-[5px] bg-djassa-red/5 p-3 font-DM-Sans text-xs leading-relaxed text-djassa-black/65">

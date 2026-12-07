@@ -41,7 +41,7 @@ return [
             'provider' => 'users',
         ],
         'sanctum' => [
-            'driver' => 'sanctum',
+            'driver' => 'jwt-sanctum',
             'provider' => 'users',
         ],
     ],

@@ -5,7 +5,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { ChevronRight, LayoutGrid, Search, Zap, Wrench, Smartphone, Shirt, Refrigerator, House, Car, Clock } from 'lucide-react-native';
+import { ChevronRight, LayoutGrid, Search, ShoppingCart, Zap, Wrench, Smartphone, Shirt, Refrigerator, House, Car, Clock } from 'lucide-react-native';
+import { useCart } from '../context/CartContext';
 import { api } from '../api';
 import { CATEGORIES, formatFCFA } from '../lib/format';
 import { Couleurs, Polices, Ombres } from '../theme';
@@ -22,6 +23,7 @@ const CATEGORY_ICONS = { '': LayoutGrid, Outillage: Wrench, 'High-Tech': Smartph
 
 export default function FeedScreen() {
   const navigation = useNavigation();
+  const { count: cartCount } = useCart();
   const [tab, setTab] = useState('tout');
   const [category, setCategory] = useState('');
   const [query, setQuery] = useState('');
@@ -95,10 +97,18 @@ export default function FeedScreen() {
       <View style={styles.header}>
         <View style={styles.logoRow}>
           <Text style={styles.logo}>Djassa<Text style={styles.logoRed}> Online</Text></Text>
-          <TouchableOpacity style={styles.souhaitLink} onPress={() => navigation.navigate('Souhaits')} accessibilityRole="button">
-            <Text style={styles.souhaitLinkText}>Publier un souhait</Text>
-            <ChevronRight size={13} color="rgba(255,255,255,0.7)" />
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <TouchableOpacity style={styles.cartButton} onPress={() => navigation.navigate('Panier')} accessibilityRole="button" accessibilityLabel="Ouvrir le panier">
+              <ShoppingCart size={22} color={Couleurs.white} />
+              {cartCount > 0 && (
+                <View style={styles.cartBadge}><Text style={styles.cartBadgeText}>{cartCount > 9 ? '9+' : cartCount}</Text></View>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.souhaitLink} onPress={() => navigation.navigate('Souhaits')} accessibilityRole="button">
+              <Text style={styles.souhaitLinkText}>Publier un souhait</Text>
+              <ChevronRight size={13} color="rgba(255,255,255,0.7)" />
+            </TouchableOpacity>
+          </View>
         </View>
 
         <Text style={styles.heroLine}>Le bon plan <Text style={styles.heroRed}>près de chez vous</Text></Text>
@@ -217,6 +227,10 @@ const styles = StyleSheet.create({
   logoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   logo: { fontFamily: Polices.jakarta, fontSize: 18, color: '#fff' },
   logoRed: { color: Couleurs.red },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  cartButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  cartBadge: { position: 'absolute', top: 0, right: 0, minWidth: 20, height: 20, borderRadius: 10, backgroundColor: Couleurs.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  cartBadgeText: { color: Couleurs.white, fontSize: 12, fontFamily: Polices.jakartaBold },
   souhaitLink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   souhaitLinkText: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontFamily: Polices.interSemi },
   heroLine: { fontFamily: Polices.jakarta, fontSize: 20, color: '#fff', marginTop: 8 },

@@ -10,6 +10,7 @@ import { AlertTriangle, Camera, Check, ChevronLeft, Clock, Truck } from 'lucide-
 import { api } from '../../api';
 import { useToast } from '../../context/ToastContext';
 import { Couleurs, Polices } from '../../theme';
+import { isValidPhoneCI, toPhoneCI } from '../../lib/format';
 import ErrorState from '../../components/ErrorState';
 
 const COMMUNES = [
@@ -106,6 +107,10 @@ export default function CandidatureLivreurScreen() {
       toast.error('Joignez la pièce recto, verso et votre photo.');
       return;
     }
+    if (telephone.trim() && !isValidPhoneCI(telephone)) {
+      toast.error('Numéro invalide : 10 chiffres après +225, commençant par 0.');
+      return;
+    }
     setSubmitting(true);
     try {
       const form = new FormData();
@@ -114,7 +119,7 @@ export default function CandidatureLivreurScreen() {
       zones.forEach((z) => form.append('zones_couvertes[]', z));
       form.append('vehicule_type', vehicule);
       if (immatriculation.trim()) form.append('vehicule_immatriculation', immatriculation.trim());
-      if (telephone.trim()) form.append('telephone_mobile_money', telephone.trim());
+      if (telephone.trim()) form.append('telephone_mobile_money', toPhoneCI(telephone));
       form.append('piece_recto', { uri: docs.piece_recto.uri, name: 'piece-recto.jpg', type: 'image/jpeg' });
       form.append('piece_verso', { uri: docs.piece_verso.uri, name: 'piece-verso.jpg', type: 'image/jpeg' });
       form.append('photo', { uri: docs.photo.uri, name: 'photo.jpg', type: 'image/jpeg' });
@@ -204,6 +209,9 @@ export default function CandidatureLivreurScreen() {
               <Text style={styles.stateText}>Votre espace livreur est actif : publiez vos tarifs puis activez votre abonnement pour recevoir des missions.</Text>
               <TouchableOpacity style={styles.stateButton} onPress={() => navigation.navigate('LivreurEspace')} accessibilityRole="button">
                 <Text style={styles.stateButtonText}>Ouvrir mon espace livreur</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.stateButtonGhost} onPress={() => navigation.navigate('Abonnement', { formule: 'livreur' })} accessibilityRole="button">
+                <Text style={styles.stateButtonGhostText}>Payer mon abonnement livreur</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -310,7 +318,10 @@ export default function CandidatureLivreurScreen() {
             )}
 
             <Text style={styles.label}>Téléphone Mobile Money</Text>
-            <TextInput style={styles.input} value={telephone} onChangeText={setTelephone} placeholder="+225 07 00 00 00 00" placeholderTextColor={Couleurs.slate} keyboardType="phone-pad" accessibilityLabel="Téléphone Mobile Money" />
+            <View style={styles.phoneRow}>
+              <Text style={styles.phonePrefix}>+225</Text>
+              <TextInput style={styles.phoneInput} value={telephone} onChangeText={setTelephone} placeholder="07 00 00 00 00" placeholderTextColor={Couleurs.slate} keyboardType="phone-pad" accessibilityLabel="Téléphone Mobile Money" />
+            </View>
 
             <Text style={styles.label}>Pièces justificatives *</Text>
             {docZone('piece_recto', 'Pièce d’identité — recto')}
@@ -339,6 +350,9 @@ const styles = StyleSheet.create({
   subtitle: { fontFamily: Polices.inter, fontSize: 13, lineHeight: 19, color: Couleurs.slate, marginTop: 6 },
   label: { fontFamily: Polices.jakartaBold, fontSize: 13, color: Couleurs.ink, marginTop: 18, marginBottom: 6 },
   input: { backgroundColor: Couleurs.surface1, borderRadius: 14, paddingHorizontal: 14, height: 52, fontFamily: Polices.inter, fontSize: 14, color: Couleurs.black },
+  phoneRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: Couleurs.surface1, borderRadius: 14, paddingLeft: 14, height: 52, gap: 10 },
+  phonePrefix: { fontFamily: Polices.interSemi, fontSize: 14, color: Couleurs.ink },
+  phoneInput: { flex: 1, fontFamily: Polices.inter, fontSize: 14, color: Couleurs.black, paddingRight: 14 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { backgroundColor: Couleurs.surface2, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' },
   chipActive: { backgroundColor: Couleurs.black },
