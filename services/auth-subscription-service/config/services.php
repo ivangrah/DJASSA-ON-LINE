@@ -22,6 +22,9 @@ return [
     'admin_mfa' => [
         'encryption_key' => env('ADMIN_MFA_ENCRYPTION_KEY'),
         'hash_pepper' => env('ADMIN_MFA_HASH_PEPPER'),
+        // Défaut true : la MFA admin reste exigée en production.
+        // Mise à false réservée aux environnements de test locaux (.env ignoré).
+        'required' => (bool) env('ADMIN_MFA_REQUIRED', true),
     ],
     'redis' => [
         'host' => env('REDIS_HOST', '127.0.0.1'),

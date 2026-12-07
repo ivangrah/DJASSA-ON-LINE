@@ -21,6 +21,8 @@
         <env name="DJASSA_INTERNAL_SIGNING_KEY" value="test-signing-key"/>
         <env name="ADMIN_MFA_ENCRYPTION_KEY" value="test-only-admin-mfa-encryption-key-0001"/>
         <env name="ADMIN_MFA_HASH_PEPPER" value="test-only-admin-mfa-hash-pepper-00000001"/>
+        <env name="ADMIN_MFA_REQUIRED" value="true"/>
+        <env name="ADMIN_DASHBOARD_EMAIL" value=""/>
         <env name="AUTH_JWT_SECRET" value="test-only-auth-jwt-secret-0123456789abcdef-xyz" force="true"/>
     </php>
 </phpunit>

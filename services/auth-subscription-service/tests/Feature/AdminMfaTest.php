@@ -96,6 +96,23 @@ class AdminMfaTest extends TestCase
             ->assertJsonMissingPath('mfa_required');
     }
 
+    public function test_interrupteur_local_desactive_la_porte_mfa_admin_mais_defaut_actif(): void
+    {
+        // Défaut de configuration : la porte MFA admin est imposée.
+        $this->assertTrue((bool) config('services.admin_mfa.required'));
+        $admin = $this->admin();
+        $this->login($admin)->assertStatus(200)
+            ->assertJsonPath('mfa_enrollment_required', true)
+            ->assertJsonMissingPath('token');
+
+        // Interrupteur réservé aux environnements de test locaux : jeton direct, aucune donnée MFA.
+        config(['services.admin_mfa.required' => false]);
+        $this->login($admin)->assertStatus(200)->assertJsonStructure(['token'])
+            ->assertJsonMissingPath('mfa_required')
+            ->assertJsonMissingPath('mfa_enrollment_required')
+            ->assertJsonMissingPath('secret_base32');
+    }
+
     public function test_admin_sans_mfa_enrollment_puis_confirm_et_recovery_hashes(): void
     {
         $admin = $this->admin();

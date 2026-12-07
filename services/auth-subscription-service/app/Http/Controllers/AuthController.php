@@ -132,6 +132,11 @@ class AuthController extends Controller
         if (! $user->isAdmin()) {
             return null;
         }
+        // Interrupteur local de test (ADMIN_MFA_REQUIRED) : le défaut reste true,
+        // seule une valeur explicite en environnement ignoré peut désactiver la porte.
+        if (! config('services.admin_mfa.required', true)) {
+            return null;
+        }
         $enrollment = AdminMfaEnrollment::query()->where('user_id', $user->id)->first();
         [$token, $expires] = $this->mfa->createChallenge($user->id);
 
