@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePageReveal } from '../hooks/usePageReveal';
 import { Link, useNavigate } from 'react-router-dom';
-import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
+import GoogleAuthButton from '../components/GoogleAuthButton';
 import {
   ArrowLeft, ArrowRight, Check, CheckCircle2, Eye, EyeOff,
   LockKeyhole, Mail, ShieldCheck, Sparkles, UserRound,
@@ -177,9 +177,12 @@ export default function Register() {
 
                   <div className="my-3 flex items-center gap-2 font-DM-Sans text-xs text-djassa-black/70"><span className="h-px flex-1 bg-djassa-black/10" /> ou continuer avec <span className="h-px flex-1 bg-djassa-black/10" /></div>
                   {GOOGLE_CLIENT_ID ? (
-                    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-                      <GoogleLogin onSuccess={(r) => googleSignup(r.credential)} onError={() => toast.error('Échec Google.')} theme="outline" shape="square" width="100%" text="signup_with" locale="fr" />
-                    </GoogleOAuthProvider>
+                    <GoogleAuthButton
+                      clientId={GOOGLE_CLIENT_ID}
+                      onSuccess={(r) => googleSignup(r.credential)}
+                      onError={() => toast.error('Échec Google.')}
+                      text="signup_with"
+                    />
                   ) : (
                     <button type="button" onClick={googleDev} className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card py-2.5 font-spacegrotesk text-xs font-extrabold text-djassa-black transition hover:bg-djassa-cloud">
                       <GoogleGlyph /> S'inscrire avec Google <span className="text-xs font-medium opacity-50">(dev)</span>

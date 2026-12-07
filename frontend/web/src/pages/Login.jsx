@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePageReveal } from '../hooks/usePageReveal';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
+import GoogleAuthButton from '../components/GoogleAuthButton';
 import { AlertTriangle, ArrowLeft, Copy, Download, Eye, EyeOff, LockKeyhole, Mail, Sparkles, ShieldCheck, Truck, Zap } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -475,9 +475,12 @@ export default function Login() {
             {/* Google + Facebook */}
             <div className="grid grid-cols-2 gap-2.5">
               {GOOGLE_CLIENT_ID ? (
-                <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-                  <GoogleLogin onSuccess={async (r) => { try { const data = await loginWithGoogle(r.credential); if (!handleMfaGate(data)) toast.success('Bienvenue sur le Djassa !'); } catch { toast.error('Échec Google.'); } }} onError={() => toast.error('Échec Google.')} theme="outline" shape="square" width="100%" text="continue_with" locale="fr" />
-                </GoogleOAuthProvider>
+                <GoogleAuthButton
+                  clientId={GOOGLE_CLIENT_ID}
+                  onSuccess={async (r) => { try { const data = await loginWithGoogle(r.credential); if (!handleMfaGate(data)) toast.success('Bienvenue sur le Djassa !'); } catch { toast.error('Échec Google.'); } }}
+                  onError={() => toast.error('Échec Google.')}
+                  text="continue_with"
+                />
               ) : (
                 <button type="button" onClick={googleDev} className="flex min-h-[44px] items-center justify-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card py-2.5 font-spacegrotesk text-xs font-bold text-djassa-black transition hover:bg-djassa-cloud">
                   <GoogleGlyph /> Google
