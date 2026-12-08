@@ -69,6 +69,14 @@ jobs:
           GENIUSPAY_WEBHOOK_SECRET: ci-validation-only
           BREVO_API_KEY: ci-validation-only
           BREVO_SENDER_EMAIL: ci-validation-only@example.invalid
+          FRONTEND_URL: https://ci-validation.invalid
+          OTP_PEPPER: ci-validation-only
+          AUTH_JWT_SECRET: ci-validation-only
+          ADMIN_DASHBOARD_EMAIL: ci-validation-only@example.invalid
+          ADMIN_MFA_ENCRYPTION_KEY: ci-validation-only
+          ADMIN_MFA_HASH_PEPPER: ci-validation-only
+          ADMIN_AUDIT_HMAC_KEY: ci-validation-only
+          DJASSA_AUTH_BREVO_API_KEY: ci-validation-only
         run: docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
 
   # (a) Backend : un job par microservice, PostgreSQL de test dédié et jetable.
