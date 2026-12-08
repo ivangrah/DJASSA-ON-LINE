@@ -56,6 +56,7 @@ x-php-fpm: &djassa-php-fpm
 x-env-common: &djassa-env-common
   APP_ENV: production
   APP_DEBUG: "false"
+  QUEUE_CONNECTION: redis
   DB_CONNECTION: pgsql
   LOG_CHANNEL: stderr
   LOG_LEVEL: warning
