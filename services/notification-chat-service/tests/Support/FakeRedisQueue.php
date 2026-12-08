@@ -15,4 +15,6 @@ class FakeRedisQueue extends RedisQueue
         return $data === null ? null : new QueueJob((string) json_encode($data, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES), $data);
     }
     public function ack(QueueJob $job): void { $this->acked[] = $job->data; }
+    /** Aucun accès réseau dans les tests : pas de liste processing réelle. */
+    public function requeueProcessing(): int { return 0; }
 }

@@ -44,14 +44,10 @@ class AdminCampaignTest extends TestCase
         ]);
     }
 
-    /** File Redis réelle, isolée sur une clé de test unique. */
-    private function vraieFile(): InspectableRedisQueue
+    /** File Redis simulée en mémoire, isolée sur une clé de test unique. */
+    private function fileInstrumentee(): InspectableRedisQueue
     {
-        $file = new InspectableRedisQueue(
-            (string) config('services.redis.host', '127.0.0.1'),
-            (int) config('services.redis.port', 6379),
-            'djassa:test:notifications:'.Str::uuid(),
-        );
+        $file = new InspectableRedisQueue('djassa:test:notifications:'.Str::uuid());
         $this->app->instance(RedisQueue::class, $file);
 
         return $file;
@@ -181,7 +177,7 @@ class AdminCampaignTest extends TestCase
     public function test_crash_du_worker_message_reste_en_processing_puis_requeue_et_traite(): void
     {
         $this->brevoOk();
-        $file = $this->vraieFile();
+        $file = $this->fileInstrumentee();
         try {
             $campagne = $this->campagne();
             $this->assertTrue($file->push('admin.campaign', [
@@ -208,7 +204,7 @@ class AdminCampaignTest extends TestCase
     public function test_payload_json_invalide_est_ack_sans_crash_puis_job_suivant_traite(): void
     {
         $this->brevoOk();
-        $file = $this->vraieFile();
+        $file = $this->fileInstrumentee();
         try {
             $campagne = $this->campagne();
             $this->assertTrue($file->pushRaw('{"type":"admin.campaign","payload":'));
