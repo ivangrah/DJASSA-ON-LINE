@@ -2,8 +2,7 @@ import React, { useRef, useMemo, useEffect, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useLoader } from '@react-three/fiber';
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader';
-import { Environment, Float, Sparkles, ContactShadows, Lightformer } from '@react-three/drei';
-import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
+import { Environment, Float, Lightformer } from '@react-three/drei';
 import gsap from 'gsap';
 
 function hasWebGLSupport() {
@@ -198,18 +197,6 @@ export default function DjassaLogo3D({
         >
           <ExtrudedLogoMesh svgUrl={svgUrl} initialTiltDeg={tiltDeg} />
         </Float>
-
-        {!compact && (
-          <>
-            <Sparkles count={35} scale={4.5} size={2.2} speed={0.4} opacity={0.75} color="#780000" />
-            <Sparkles count={25} scale={5} size={1.5} speed={0.3} opacity={0.5} color="#bcb8b1" />
-            <ContactShadows position={[0, -1.8, 0]} opacity={0.35} scale={6} blur={2.4} color="#121212" />
-            <EffectComposer disableNormalPass>
-              <Bloom mipmapBlur luminanceThreshold={0.85} intensity={0.55} radius={0.6} />
-              <Vignette eskil={false} offset={0.15} darkness={0.4} />
-            </EffectComposer>
-          </>
-        )}
       </Canvas>
     </div>
   );
