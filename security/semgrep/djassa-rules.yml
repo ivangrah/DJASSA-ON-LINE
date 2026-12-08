@@ -47,5 +47,124 @@ rules:
       cwe: "CWE-89: SQL Injection"
       owasp: "A03:2021 Injection"
 
+  # ---------------------------------------------------------------------------
+  # Lot de durcissement C1 (2026-12-08) : secrets, identité, hachage, signatures.
+  # ---------------------------------------------------------------------------
+
+  - id: djassa-secret-jamais-logger
+    languages: [php, javascript, typescript]
+    severity: ERROR
+    message: >-
+      Valeur sensible (PIN, mot de passe, secret, token, pepper, clé API) passée à
+      un logger. Ne jamais journaliser un secret : logger un identifiant
+      (user_id, transaction_id) ou l'événement, sans la valeur.
+    patterns:
+      # pattern-regex retenu après smoke-test : Log::$NIVEAU(...) et console.$METHOD(...)
+      # ne matchent pas avec des métavariables en position de nom de méthode.
+      - pattern-regex: '(?i)(Log::\w+|logger\(\)->\w+|error_log|console\.\w+)\s*\([^;]*(^|[^a-z0-9])(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_key)([^a-z0-9]|$)'
+    metadata:
+      category: security
+      cwe: "CWE-532: Insertion of Sensitive Information into Log File"
+      owasp: "A09:2021 Security Logging and Monitoring Failures"
+
+  - id: djassa-entete-identite-client-approuve
+    languages: [php]
+    severity: WARNING
+    message: >-
+      Lecture d'un en-tête d'identité (X-User-Id, X-User-Role, X-Gateway-Internal)
+      dans un service. Ces en-têtes doivent être injectés UNIQUEMENT par la gateway
+      (auth_request nginx) qui écrase toute valeur client : vérifier que le service
+      n'est pas exposé hors gateway et qu'aucun chemin ne fait confiance à un
+      en-tête fourni par l'appelant.
+    patterns:
+      - pattern-either:
+          - pattern: $REQ->header($NAME, ...)
+          - pattern: $REQ->headers->get($NAME)
+          - pattern: $REQ->server($NAME)
+          - pattern: $_SERVER[$NAME]
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: '(?i).*x[-_]?(user[-_]?(id|role)|gateway[-_]?internal).*'
+    metadata:
+      category: security
+      cwe: "CWE-290: Authentication Bypass by Spoofing"
+      owasp: "A01:2021 Broken Access Control"
+
+  - id: djassa-hachage-faible-mot-de-passe
+    languages: [php, javascript, typescript]
+    severity: ERROR
+    message: >-
+      Hachage faible (md5/sha1) appliqué à un mot de passe ou un PIN. Utiliser
+      Hash::make / password_hash (bcrypt/argon2) avec sel, et un pepper serveur
+      pour le PIN du séquestre.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-either:
+                  - pattern: md5($VAL)
+                  - pattern: sha1($VAL)
+              - metavariable-regex:
+                  metavariable: $VAL
+                  regex: '(?i).*(pass(word|wd)?|mot_?de_?passe|pin|secret).*'
+          - patterns:
+              - pattern-either:
+                  - pattern: hash("md5", $VAL, ...)
+                  - pattern: hash("sha1", $VAL, ...)
+                  - pattern: crypto.createHash("md5").update($VAL, ...)
+                  - pattern: crypto.createHash("sha1").update($VAL, ...)
+              - metavariable-regex:
+                  metavariable: $VAL
+                  regex: '(?i).*(pass(word|wd)?|mot_?de_?passe|pin|secret).*'
+    metadata:
+      category: security
+      cwe: "CWE-328: Use of Weak Hash"
+      owasp: "A02:2021 Cryptographic Failures"
+
+  - id: djassa-request-all-mass-assignment
+    languages: [php]
+    severity: WARNING
+    message: >-
+      $request->all() injecte toutes les entrées client (y compris champs non
+      attendus) dans un contrôleur. Valider explicitement (Form Request,
+      $request->validated()) et ne passer que les champs autorisés.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: $REQ->all()
+              - metavariable-regex:
+                  metavariable: $REQ
+                  regex: '(?i)^\$request$'
+          - pattern: request()->all()
+    metadata:
+      category: security
+      cwe: "CWE-915: Improperly Controlled Modification of Dynamically-Determined Object Attributes"
+      owasp: "A04:2021 Insecure Design"
+
+  - id: djassa-signature-comparaison-non-constante
+    languages: [php]
+    severity: ERROR
+    message: >-
+      Comparaison de HMAC/signature avec == ou != : comparaison non constante en
+      temps, vulnérable à une attaque temporelle. Utiliser hash_equals().
+    patterns:
+      - pattern-either:
+          - pattern: $SIG == $X
+          - pattern: $SIG != $X
+          - pattern: $X == $SIG
+          - pattern: $X != $SIG
+      - metavariable-regex:
+          metavariable: $SIG
+          regex: '(?i)^\$\w*(hmac|signature|sig)\w*$'
+      - pattern-not: $SIG == null
+      - pattern-not: $SIG != null
+      - pattern-not: $SIG == ''
+      - pattern-not: $SIG != ''
+      - pattern-not: $SIG == ""
+      - pattern-not: $SIG != ""
+    metadata:
+      category: security
+      cwe: "CWE-208: Observable Timing Discrepancy"
+      owasp: "A02:2021 Cryptographic Failures"
+
 # La vérification HMAC des webhooks est couverte par GeniusPayWebhookTest (signature invalide -> 401,
 # webhook rejoué -> idempotent) et par le boot guard GeniusPay en production.
