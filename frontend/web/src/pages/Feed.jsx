@@ -560,7 +560,7 @@ export default function Feed() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-stretch lg:gap-5 lg:min-h-[440px] xl:min-h-[480px]">
 
             {/* Colonne gauche — Boostez vos économies */}
-            <div data-promo-col className="relative flex h-full min-h-[300px] flex-col rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] p-5 shadow-card sm:p-6 lg:min-h-0 lg:overflow-hidden">
+            <div data-promo-col className="relative flex h-full min-h-[300px] flex-col overflow-hidden rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] p-5 shadow-card sm:p-6 lg:min-h-0">
               <div data-promo-glow className="pointer-events-none absolute -left-14 top-8 h-36 w-36 rounded-[5px] bg-djassa-red/5" aria-hidden="true" />
               <div className="pointer-events-none absolute -right-10 bottom-6 h-40 w-40 rounded-[5px] bg-yellow-400/10" aria-hidden="true" />
               <div className="relative flex min-h-0 flex-1 flex-col justify-between gap-3">

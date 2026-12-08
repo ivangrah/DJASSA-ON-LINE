@@ -218,7 +218,7 @@ export default function Login() {
           <div className="absolute inset-0 bg-gradient-to-br from-[#780000] via-[#780000] to-[#780000]" aria-hidden="true" />
 
           {/* Retour à l'accueil — desktop (dans le panneau) */}
-          <Link to="/" className="absolute right-8 top-8 z-20 hidden items-center gap-1.5 rounded-[5px] bg-white/15 px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-white/25 md:inline-flex">
+          <Link to="/" className="absolute right-8 top-8 z-20 hidden min-h-[44px] items-center gap-1.5 rounded-[5px] bg-white/15 px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-white/25 md:inline-flex">
             <ArrowLeft size={24} strokeWidth={2.8} /> Retour à l'accueil
           </Link>
 
@@ -254,7 +254,7 @@ export default function Login() {
         <div className="flex flex-col px-5 py-8 sm:px-10 sm:py-9 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:px-16 lg:px-24">
           <div className="mx-auto my-auto w-full max-w-sm">
             {/* Retour à l'accueil — mobile uniquement */}
-            <Link to="/" className="mb-6 inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-gray/15 px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-black transition hover:bg-djassa-red/10 md:hidden">
+            <Link to="/" className="mb-6 inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] bg-djassa-gray/15 px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-black transition hover:bg-djassa-red/10 md:hidden">
               <ArrowLeft size={24} strokeWidth={2.8} /> Retour à l'accueil
             </Link>
 

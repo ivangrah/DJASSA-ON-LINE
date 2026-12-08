@@ -29,15 +29,15 @@ export default function ParticulierLayout() {
     <div className="min-h-screen bg-djassa-cloud font-DM-Sans text-djassa-black">
       {/* Barre supérieure */}
       <header className="sticky top-0 z-50" style={{ background: 'linear-gradient(135deg, #780000 0%, #4A0000 60%, #140505 100%)' }}>
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
           <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label="Djassa Online — accueil">
             <img src="/images/logo-mark.svg" alt="" className="h-9 w-9 rounded-[5px] shadow-[0_4px_14px_rgba(120,0,0,0.3)]" />
-            <span className="font-spacegrotesk text-[17px] font-extrabold tracking-tight">
+            <span className="hidden font-spacegrotesk text-[17px] font-extrabold tracking-tight sm:inline">
               Djassa<span className="text-white/55"> Online</span>
             </span>
           </Link>
 
-          <span className="ml-1 hidden rounded-[5px] bg-white/15 px-2.5 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.16em] text-white sm:inline-flex">
+          <span className="ml-1 hidden rounded-[5px] bg-white/15 px-2.5 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.16em] text-white lg:inline-flex">
             Espace particulier
           </span>
 
@@ -60,8 +60,8 @@ export default function ParticulierLayout() {
           <Link to="/messages" data-notification-bell className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-[5px] text-white/80 md:hidden active:scale-[0.98]" aria-label="Messages">
             <Bell size={20} />
           </Link>
-          <Link to="/publier" className="inline-flex items-center gap-1 rounded-[5px] bg-white px-3 py-2 font-spacegrotesk text-xs font-extrabold text-[#780000] md:hidden">
-            <PlusCircle size={20} /> Publier
+          <Link to="/publier" aria-label="Publier une annonce" className="inline-flex h-11 min-h-[44px] items-center gap-1 rounded-[5px] bg-white px-3 py-2 font-spacegrotesk text-xs font-extrabold text-[#780000] md:hidden">
+            <PlusCircle size={20} /> <span className="hidden sm:inline">Publier</span>
           </Link>
           <Link to="/dashboard" className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[5px] ring-2 transition" aria-label="Mon profil">
             <Avatar name={user?.nom} size={34} tone="red" />
@@ -71,9 +71,9 @@ export default function ParticulierLayout() {
             onClick={logout}
             aria-label="Se déconnecter"
             title="Se déconnecter"
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-[5px] bg-white/10 px-2.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-white/20"
+            className="flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-[5px] bg-white/10 p-0 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-white/20 lg:w-auto lg:px-2.5"
           >
-            <LogOut size={18} /> <span className="hidden sm:inline">Déconnexion</span>
+            <LogOut size={18} /> <span className="hidden lg:inline">Déconnexion</span>
           </button>
         </div>
 
@@ -86,7 +86,7 @@ export default function ParticulierLayout() {
                 <Link
                   key={key}
                   to={`/dashboard?onglet=${key}`}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-[5px] px-3 py-1.5 text-xs font-bold transition ${
+                  className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[5px] px-3 py-1.5 text-xs font-bold transition ${
                     isActive ? 'bg-white text-[#780000] shadow-card' : 'bg-white/10 text-white/75 hover:text-white'
                   }`}
                 >

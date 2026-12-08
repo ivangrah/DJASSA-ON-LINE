@@ -262,7 +262,7 @@ export default function ProLayout() {
               <Menu size={22} />
             </button>
             <div className="min-w-0">
-              <p className={`${isAdmin ? 'font-sans text-xs font-bold uppercase tracking-[0.15em] text-[#780000]' : 'font-display text-[0.8125rem] font-extrabold uppercase tracking-[0.2em] text-djassa-red'}`}>
+              <p className={`truncate ${isAdmin ? 'font-sans text-xs font-bold uppercase tracking-[0.15em] text-[#780000]' : 'font-display text-[0.8125rem] font-extrabold uppercase tracking-[0.2em] text-djassa-red'}`}>
                 {isAdmin ? 'Administration' : 'Espace vendeur Pro'}
               </p>
               <p className={`truncate ${isAdmin ? 'font-display text-base font-bold tracking-tight text-neutral-950' : 'font-display text-[1rem] font-extrabold'}`}>

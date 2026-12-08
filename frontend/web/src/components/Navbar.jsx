@@ -89,11 +89,11 @@ export default function Navbar() {
       className="sticky top-0 z-50 text-white shadow-card"
       style={{ background: 'linear-gradient(135deg, #780000 0%, #4A0000 60%, #140505 100%)' }}
     >
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:px-6">
-        {/* Marque */}
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-4 sm:gap-3 sm:px-6">
+        {/* Marque — logo seul sous sm : la rangée d'actions doit tenir à 360 px */}
         <Link to="/" className="flex min-h-[44px] shrink-0 items-center gap-2.5" aria-label="Djassa Online — accueil">
           <img src="/images/logo-mark.svg" alt="" className="h-9 w-9 rounded-[5px] shadow-[0_4px_14px_rgba(0,0,0,0.35)]" />
-          <span className="font-spacegrotesk text-[15px] font-extrabold tracking-tight sm:text-[16px]">
+          <span className="hidden font-spacegrotesk text-[15px] font-extrabold tracking-tight sm:inline sm:text-[16px]">
             Djassa <span className="text-white/60">Online</span>
           </span>
         </Link>
@@ -121,8 +121,8 @@ export default function Navbar() {
           </label>
         </form>
 
-        {/* Actions */}
-        <div className={`flex shrink-0 items-center gap-1.5 ${query || !isAuthenticated ? 'ml-auto md:ml-0' : ''}`}>
+        {/* Actions — alignées à droite en mobile (la recherche y est en sous-barre) */}
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-0">
           {nav.actions.publish && (
             <Link to={nav.actions.publish.to} className="hidden min-h-[44px] items-center gap-1.5 rounded-[5px] bg-white px-3 py-2 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-[#780000] shadow-card transition hover:bg-white/85 active:scale-[0.98] sm:inline-flex">
               <Plus size={16} /> Publier
