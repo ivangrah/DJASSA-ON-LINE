@@ -10,6 +10,7 @@ use App\Http\Requests\SelectPlanRequest;
 use App\Http\Resources\AbonnementResource;
 use App\Http\Resources\UserResource;
 use App\Jobs\SendEmailOtp;
+use App\Jobs\SendWelcomeEmail;
 use App\Models\Abonnement;
 use App\Models\User;
 use App\Models\AdminMfaChallenge;
@@ -24,6 +25,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class AuthController extends Controller
@@ -44,8 +46,17 @@ class AuthController extends Controller
         return app(\App\Services\AuthJwtService::class)->issue($user);
     }
 
-    private function respond(User $user, string $token, array $extra = []): JsonResponse
+    /** E-mail de bienvenue : jamais bloquant pour la création du compte. */
+    private function envoyerBienvenue(User $user): void
     {
+        try {
+            SendWelcomeEmail::dispatch($user->email, (string) $user->nom)->afterCommit();
+        } catch (\Throwable $e) {
+            Log::warning('[Auth] E-mail de bienvenue non mis en file', ['error' => $e->getMessage()]);
+        }
+    }
+
+    private function respond(User $user, string $token, array $extra = []): JsonResponse    {
         // Cookie HttpOnly : le jeton n'est plus lisible par le JavaScript (mitigation XSS).
         // Le jeton reste aussi renvoyé en JSON pour les clients mobiles (Bearer).
         $cookie = cookie(
@@ -108,6 +119,7 @@ class AuthController extends Controller
         // La candidature et le statut métier sont écrits dans la transaction :
         // rafraîchir le modèle pour que UserResource reflète l'état réel en base.
         $user->refresh();
+        $this->envoyerBienvenue($user);
 
         return $this->respond($user, $this->issueToken($user));
     }
@@ -355,6 +367,7 @@ class AuthController extends Controller
                 'email_verified_at' => now(), 'role' => User::ROLE_PARTICULIER,
                 'plan_abonnement' => null,
             ]);
+            $this->envoyerBienvenue($user);
         } elseif (! $user->google_id) {
             $user->update(['google_id' => $data['sub']]);
         }

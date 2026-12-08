@@ -123,4 +123,7 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    // Base des liens envoyés dans les e-mails transactionnels.
+    'frontend_url' => env('FRONTEND_URL', 'http://localhost:5199'),
+
 ];

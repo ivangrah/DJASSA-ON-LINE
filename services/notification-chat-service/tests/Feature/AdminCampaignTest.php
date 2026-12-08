@@ -98,9 +98,60 @@ class AdminCampaignTest extends TestCase
         $this->assertDatabaseHas('admin_campaigns', ['statut' => 'queued', 'send_email' => true]);
     }
 
-    public function test_segment_sans_liste_d_utilisateurs_marque_failed_sans_rester_queued(): void
+    public function test_segment_resolu_par_l_endpoint_interne_est_mis_en_file(): void
     {
-        Http::fake(['*/internal/auth/users/count*' => Http::response(['count' => 3])]);
+        Http::fake([
+            '*/internal/auth/users/count*' => Http::response(['count' => 2]),
+            '*/internal/auth/users/emails*' => function ($request) {
+                parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $q);
+                $page = (int) ($q['page'] ?? 1);
+
+                return Http::response([
+                    'data' => [['id' => (string) Str::uuid(), 'email' => $page === 1 ? 'a@example.test' : 'b@example.test']],
+                    'meta' => ['current_page' => $page, 'last_page' => 2, 'total' => 2],
+                ]);
+            },
+        ]);
+
+        $this->admin()
+            ->postJson('/api/v1/admin/notifications/broadcast', [
+                'audience' => 'all', 'titre' => 'T', 'corps' => 'C', 'email' => true, 'confirm_mass' => true,
+            ])->assertStatus(202)->assertJsonPath('queued', true);
+
+        $this->assertCount(1, $this->queue->jobs);
+        $this->assertSame(['a@example.test', 'b@example.test'], $this->queue->jobs[0]['payload']['emails']);
+        $this->assertDatabaseHas('admin_campaigns', ['statut' => 'queued']);
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/internal/auth/users/emails')
+            && str_contains($request->url(), 'audience=all')
+            && str_contains($request->url(), 'page=1'));
+    }
+
+    public function test_segment_vendeur_pro_interroge_le_bon_filtre(): void
+    {
+        Http::fake([
+            '*/internal/auth/users/count*' => Http::response(['count' => 1]),
+            '*/internal/auth/users/emails*' => Http::response([
+                'data' => [['id' => (string) Str::uuid(), 'email' => 'pro@example.test']],
+                'meta' => ['current_page' => 1, 'last_page' => 1, 'total' => 1],
+            ]),
+        ]);
+
+        $this->admin()
+            ->postJson('/api/v1/admin/notifications/broadcast', [
+                'audience' => 'vendeur_pro', 'titre' => 'T', 'corps' => 'C', 'email' => true,
+            ])->assertStatus(202)->assertJsonPath('queued', true);
+
+        $this->assertSame(['pro@example.test'], $this->queue->jobs[0]['payload']['emails']);
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/internal/auth/users/emails')
+            && str_contains($request->url(), 'audience=vendeur_pro'));
+    }
+
+    public function test_resolution_des_destinataires_indisponible_marque_failed_sans_rester_queued(): void
+    {
+        Http::fake([
+            '*/internal/auth/users/count*' => Http::response(['count' => 3]),
+            '*/internal/auth/users/emails*' => Http::response(['message' => 'indisponible'], 503),
+        ]);
 
         $this->admin()
             ->postJson('/api/v1/admin/notifications/broadcast', [

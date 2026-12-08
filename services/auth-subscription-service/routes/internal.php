@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Route;
 // Chargé depuis AppServiceProvider::boot() sans le préfixe « api ».
 Route::get('/internal/jwt/validate', [InternalController::class, 'validateJwt']);
 Route::get('/internal/auth/users/count', [InternalController::class, 'countUsers']);
+// AVANT users/{id} : sinon « emails » serait interprété comme un id.
+Route::get('/internal/auth/users/emails', [InternalController::class, 'userEmails']);
 Route::get('/internal/auth/users/{id}', [InternalController::class, 'getUser']);
 Route::post('/internal/livreur/missions', [InternalController::class, 'creerMissionSysteme']);
 Route::get('/internal/livreur/missions/par-transaction/{transaction_ref}', [InternalController::class, 'missionParTransaction']);

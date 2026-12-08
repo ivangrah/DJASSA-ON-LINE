@@ -31,8 +31,12 @@ class CampaignTargetService
     {
         $target = trim((string) $userId);
 
+        if (in_array($audience, ['all', 'vendeur_pro', 'particulier'], true)) {
+            return $this->emailsDuSegment($audience);
+        }
+
         if ($audience !== 'user' || $target === '') {
-            return ['emails' => [], 'error' => 'Segment non énumérable : l’API interne auth n’expose pas de liste d’utilisateurs (seul le comptage).'];
+            return ['emails' => [], 'error' => 'Audience invalide.'];
         }
 
         // Ciblage d'un utilisateur actif : le compteur applique le même filtre
@@ -54,9 +58,39 @@ class CampaignTargetService
             : ['emails' => [$email], 'error' => null];
     }
 
-    /** Récupère UNIQUEMENT l'adresse e-mail d'un utilisateur (jamais plus de données). */
-    private function emailDu(string $userId): ?string
+    /**
+     * Énumère les adresses d'un segment via l'endpoint interne auth paginé
+     * (50 par page). Seules les adresses valides et dédoublonnées sont gardées.
+     *
+     * @return array{emails: list<string>, error: ?string}
+     */
+    private function emailsDuSegment(string $audience): array
     {
+        $emails = [];
+        $page = 1;
+        $last = 1;
+        do {
+            $res = $this->call('GET', '/internal/auth/users/emails', ['audience' => $audience, 'page' => $page]);
+            if ($res === null || ! $res->successful()) {
+                return ['emails' => [], 'error' => 'Résolution des destinataires indisponible.'];
+            }
+            foreach ((array) ($res->json('data') ?? []) as $utilisateur) {
+                $email = is_array($utilisateur) ? ($utilisateur['email'] ?? null) : null;
+                if (is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    $emails[$email] = true; // dédoublonne sans exposer d'autres champs
+                }
+            }
+            $last = max(1, (int) ($res->json('meta.last_page') ?? 1));
+            $page++;
+        } while ($page <= $last && $page <= 1000);
+
+        $emails = array_keys($emails);
+
+        return ['emails' => $emails, 'error' => $emails === [] ? 'Aucun destinataire actif pour ce segment.' : null];
+    }
+
+    /** Récupère UNIQUEMENT l'adresse e-mail d'un utilisateur (jamais plus de données). */
+    private function emailDu(string $userId): ?string    {
         $res = $this->call('GET', '/internal/auth/users/'.$userId);
         if ($res === null || ! $res->successful()) return null;
         $email = trim((string) ($res->json('email') ?? ''));

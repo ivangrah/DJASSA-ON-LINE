@@ -106,6 +106,44 @@ class InternalController extends Controller
             ->header('X-User-Plan', (string) $user->plan_abonnement);
     }
 
+    /**
+     * Adresses e-mail des comptes ACTIFS pour les campagnes admin (HMAC interne).
+     * GET /internal/auth/users/emails?audience=all|vendeur_pro|particulier&page=N
+     *
+     * Pagination fixe de 50, seuls id et email sortent (jamais le mot de passe).
+     * « all » = particulier + vendeur_pro + livreur : les comptes admin sont
+     * exclus (équipe interne, jamais destinataires d'une campagne).
+     */
+    public function userEmails(Request $request): JsonResponse
+    {
+        $this->verify($request);
+
+        $audience = (string) $request->query('audience', 'all');
+        if (! in_array($audience, ['all', 'vendeur_pro', 'particulier'], true)) {
+            return response()->json(['message' => 'Audience invalide.'], 422);
+        }
+        $page = max(1, (int) $request->query('page', 1));
+
+        $query = User::query()
+            ->where('statut', 'actif')
+            ->whereNotNull('email')->where('email', '<>', '');
+
+        if ($audience === 'vendeur_pro') $query->where('role', User::ROLE_VENDEUR_PRO);
+        elseif ($audience === 'particulier') $query->where('role', User::ROLE_PARTICULIER);
+        else $query->whereIn('role', [User::ROLE_PARTICULIER, User::ROLE_VENDEUR_PRO, User::ROLE_LIVREUR]);
+
+        $pagines = $query->orderBy('id')->paginate(50, ['id', 'email'], 'page', $page);
+
+        return response()->json([
+            'data' => $pagines->items(),
+            'meta' => [
+                'current_page' => $pagines->currentPage(),
+                'last_page' => $pagines->lastPage(),
+                'total' => $pagines->total(),
+            ],
+        ]);
+    }
+
     public function getUser(string $id): JsonResponse
     {
         $this->verify($request = request());

@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Jobs;
+
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+/**
+ * E-mail de bienvenue à la création d'un compte (register ou Google).
+ *
+ * Aucun mot de passe, aucun code, aucune clé API n'est journalisé. Le job est
+ * dispatché avec afterCommit() : un échec d'envoi ne bloque jamais l'inscription.
+ */
+class SendWelcomeEmail implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    public int $tries = 3;
+    public int $backoff = 10;
+
+    public function __construct(
+        public readonly string $email,
+        public readonly string $nom,
+    ) {
+    }
+
+    public function handle(): void
+    {
+        $apiKey = (string) config('brevo.api_key');
+        if ($apiKey === '') {
+            throw new RuntimeException('DJASSA_AUTH_BREVO_API_KEY manquante : envoi de bienvenue impossible.');
+        }
+
+        $nom = trim($this->nom);
+
+        $response = Http::withHeaders([
+            'api-key' => $apiKey,
+            'Content-Type' => 'application/json',
+            'Accept' => 'application/json',
+        ])->connectTimeout((int) config('brevo.connect_timeout', 3))
+            ->timeout((int) config('brevo.timeout', 8))
+            ->post('https://api.brevo.com/v3/smtp/email', [
+                'sender' => [
+                    'email' => (string) config('brevo.from_email'),
+                    'name' => (string) config('brevo.from_name'),
+                ],
+                'to' => [['email' => $this->email]],
+                'subject' => 'Bienvenue sur Djassa Online',
+                'htmlContent' => view('emails.bienvenue', ['nom' => $nom])->render(),
+                'textContent' => view('emails.text.bienvenue', ['nom' => $nom])->render(),
+            ]);
+
+        if ($response->failed()) {
+            // Statut HTTP uniquement : jamais le corps de la réponse.
+            throw new RuntimeException('Envoi de l’e-mail de bienvenue échoué (statut '.$response->status().').');
+        }
+    }
+}
