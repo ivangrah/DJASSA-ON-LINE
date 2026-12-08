@@ -7,7 +7,7 @@ name: djassa
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD-requis}
@@ -32,7 +32,7 @@ services:
   # Sauvegarde logique quotidienne des 5 bases vers le volume pgbackups (rétention 7 j).
   # Détail : database/backups/README.md. Une passe manuelle : docker exec djassa-db-backup-1 sh /usr/local/bin/backup_loop.sh --once
   db-backup:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     command: ["sh", "/usr/local/bin/backup_loop.sh"]
     environment:
       PGHOST: postgres
@@ -47,14 +47,14 @@ services:
     restart: unless-stopped
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     ports:
       - "127.0.0.1:6380:6379"          # 6379 déjà occupé sur l'hôte
     volumes:
       - redisdata:/data
 
   pgbouncer:
-    image: edoburu/pgbouncer:latest
+    image: edoburu/pgbouncer:v1.26.1-p0@sha256:488422e38cff912895d0d65d8963fcd306e6ac589a724398b6eb8e294e94d624
     environment:
       DB_USER: postgres
       DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD-requis}
@@ -74,7 +74,7 @@ services:
     restart: unless-stopped
 
   api-gateway:
-    image: nginx:1.27-alpine
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     ports:
       - "8080:8080"
     expose:

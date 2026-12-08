@@ -141,6 +141,8 @@ services:
       start_period: 20s
 
   redis:
+    # Image épinglée aussi ici (redondance volontaire avec le compose de base).
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     ports: !override []
     restart: unless-stopped
     logging: *djassa-logging
@@ -152,6 +154,7 @@ services:
       start_period: 5s
 
   pgbouncer:
+    image: edoburu/pgbouncer:v1.26.1-p0@sha256:488422e38cff912895d0d65d8963fcd306e6ac589a724398b6eb8e294e94d624
     environment:
       DB_USER: postgres
       DB_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis en production}"
