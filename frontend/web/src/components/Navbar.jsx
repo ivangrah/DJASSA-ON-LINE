@@ -37,7 +37,7 @@ export default function Navbar() {
       try {
         const { data } = await api.get('/messages/unread-count');
         if (!alive) return;
-        const next = data.unread ?? 0;
+        const next = data.count ?? data.unread ?? 0;
         if (unreadInitRef.current && next > prevUnreadRef.current) {
           playNotificationChime();
           const bells = document.querySelectorAll('[data-notification-bell]');
