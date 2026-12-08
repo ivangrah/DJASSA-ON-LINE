@@ -24,6 +24,19 @@ jobs:
     name: Compose (dev valide, prod exige ses variables)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Variables FACTICES de validation uniquement (jamais de secret) : le dev comme
+    # la prod exigent désormais ces clés (fail-closed), la CI les fournit pour tester
+    # la syntaxe des fichiers compose.
+    env:
+      POSTGRES_PASSWORD: ci-validation-only
+      DJASSA_INTERNAL_SIGNING_KEY: ci-validation-only
+      DJASSA_GATEWAY_VALIDATE_SECRET: ci-validation-only-0000000000000000
+      PIN_PEPPER: ci-validation-only-0000000000000000
+      DJASSA_DB_PASSWORD_AUTH: ci-validation-only
+      DJASSA_DB_PASSWORD_CATALOG: ci-validation-only
+      DJASSA_DB_PASSWORD_TROC: ci-validation-only
+      DJASSA_DB_PASSWORD_ESCROW: ci-validation-only
+      DJASSA_DB_PASSWORD_CHAT: ci-validation-only
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -112,7 +125,7 @@ jobs:
         uses: actions/checkout@v5
 
       - name: PHP 8.4
-        uses: shivammathie/setup-php@v2
+        uses: shivammathur/setup-php@v2
         with:
           php-version: "8.4"
           extensions: mbstring, xml, ctype, curl, pdo_pgsql, bcmath, fileinfo, tokenizer, openssl
@@ -185,7 +198,7 @@ jobs:
         uses: actions/checkout@v5
 
       - name: PHP 8.4
-        uses: shivammathie/setup-php@v2
+        uses: shivammathur/setup-php@v2
         with:
           php-version: "8.4"
           extensions: mbstring, xml, ctype, curl, pdo_pgsql, bcmath, fileinfo, tokenizer, openssl
