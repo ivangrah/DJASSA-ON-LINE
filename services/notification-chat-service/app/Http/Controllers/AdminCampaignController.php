@@ -18,7 +18,7 @@ class AdminCampaignController extends Controller
     {
         abort_unless((string) $request->header('X-User-Role', '') === 'admin', 403);
         $page = AdminCampaign::query()
-            ->select(['id','titre','message','audience','target_user_id','priorite','send_email','destinataires_count','statut','created_at'])
+            ->select(['id','titre','message','audience','target_user_id','priorite','send_email','destinataires_count','sent_count','failed_count','statut','error_message','created_at'])
             ->latest()->paginate(20);
         return response()->json(['data' => $page->items(), 'meta' => [
             'current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total(),
@@ -73,19 +73,38 @@ class AdminCampaignController extends Controller
             'requested_by' => (string) $request->header('X-User-Id', '') ?: null,
         ]);
 
+        // Le payload ne transporte JAMAIS un booléen comme adresse : on résout
+        // les adresses réelles avant la mise en file, sinon la campagne échoue
+        // explicitement (jamais bloquée à queued).
+        $emails = [];
+        if ($campaign->send_email) {
+            $resolution = $this->targets->recipients($campaign->audience, $campaign->target_user_id);
+            $emails = $resolution['emails'];
+            if ($emails === []) {
+                $campaign->update([
+                    'statut' => 'failed',
+                    'error_message' => $resolution['error'] ?? 'Aucun destinataire e-mail résolu.',
+                ]);
+
+                return response()->json([
+                    'queued' => false,
+                    'message' => $campaign->error_message,
+                    'data' => $campaign,
+                ], 422);
+            }
+        }
+
         $queued = $this->queue->push('admin.campaign', [
             'campaign_id' => $campaign->id,
-            'audience' => $campaign->audience,
-            'user_id' => $campaign->target_user_id,
             'titre' => $campaign->titre,
             'corps' => $campaign->message,
-            'email' => $campaign->send_email,
             'priorite' => $campaign->priorite,
+            'emails' => array_values($emails),
             'requested_by' => $campaign->requested_by,
         ]);
 
         if (!$queued) {
-            $campaign->update(['statut' => 'failed']);
+            $campaign->update(['statut' => 'failed', 'error_message' => 'File Redis indisponible.']);
             return response()->json(['queued' => false, 'message' => 'File Redis indisponible.', 'data' => $campaign], 503);
         }
 

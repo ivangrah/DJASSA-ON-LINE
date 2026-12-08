@@ -13,11 +13,14 @@ class AdminCampaign extends Model
 
     protected $fillable = [
         'titre', 'message', 'audience', 'target_user_id', 'priorite',
-        'send_email', 'destinataires_count', 'statut', 'requested_by',
+        'send_email', 'destinataires_count', 'sent_count', 'failed_count',
+        'statut', 'error_message', 'requested_by',
     ];
 
     protected $casts = [
         'send_email' => 'boolean',
         'destinataires_count' => 'integer',
+        'sent_count' => 'integer',
+        'failed_count' => 'integer',
     ];
 }
