@@ -29,6 +29,11 @@ class TransactionResource extends JsonResource
             'disputed_at' => $this->disputed_at?->toIso8601String(),
             'motif_litige' => $this->motif_litige,
             'created_at' => $this->created_at?->toIso8601String(),
+            'point_rendez_vous' => $this->point_rendez_vous,
+            'rendez_vous_at' => $this->rendez_vous_at?->toIso8601String(),
+            'rendez_vous_accepte_at' => $this->rendez_vous_accepte_at?->toIso8601String(),
+            'cash_confirme_acheteur_at' => $this->cash_confirme_acheteur_at?->toIso8601String(),
+            'cash_confirme_vendeur_at' => $this->cash_confirme_vendeur_at?->toIso8601String(),
         ];
     }
 }

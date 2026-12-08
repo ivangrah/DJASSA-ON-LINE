@@ -21,6 +21,8 @@ class Transaction extends Model
         'part_livraison_vendeur', 'part_vendeur', 'part_livreur', 'livreur_id',
         'commission_encaissee', 'rembourse', 'statut_remboursement', 'mode_paiement',
         'remise_requise', 'remise_confirmee_at', 'disputed_at', 'motif_litige',
+        'point_rendez_vous', 'rendez_vous_at', 'rendez_vous_accepte_at',
+        'cash_confirme_acheteur_at', 'cash_confirme_vendeur_at',
     ];
 
     protected $hidden = ['pin_hash'];
@@ -38,6 +40,8 @@ class Transaction extends Model
             'pin_attempts' => 'integer', 'held_at' => 'datetime',
             'released_at' => 'datetime', 'refunded_at' => 'datetime',
             'remise_confirmee_at' => 'datetime', 'disputed_at' => 'datetime',
+            'rendez_vous_at' => 'datetime', 'rendez_vous_accepte_at' => 'datetime',
+            'cash_confirme_acheteur_at' => 'datetime', 'cash_confirme_vendeur_at' => 'datetime',
         ];
     }
 
@@ -47,12 +51,16 @@ class Transaction extends Model
     public const MODE_PLATEFORME = 'plateforme';
     /** COD direct vendeur : reste `initiated`, preuve dans EncaissementCod. */
     public const MODE_LIVRAISON = 'livraison';
+    /** Cash à la remise en main propre : hors séquestre, hors GeniusPay, sans livreur. */
+    public const MODE_COD = 'cod';
     public const ESCROW_INITIATED = 'initiated';
     public const ESCROW_HELD = 'held';
     public const ESCROW_RELEASED = 'released';
     public const ESCROW_REFUNDED = 'refunded';
     public const ESCROW_FAILED = 'failed';
     public const ESCROW_DISPUTED = 'disputed';
+    /** État final du cash main propre : argent réglé entre parties, rien à libérer. */
+    public const ESCROW_CASH_COMPLETED = 'cash_completed';
     public const PIN_MAX_TENTATIVES = 5;
 
     public const REMBOURSEMENT_PARTIEL = 'partiel';
@@ -65,12 +73,13 @@ class Transaction extends Model
      * l'application ; la contrainte CHECK en base garantit les états valides.
      */
     public const TRANSITIONS = [
-        self::ESCROW_INITIATED => [self::ESCROW_HELD, self::ESCROW_FAILED],
+        self::ESCROW_INITIATED => [self::ESCROW_HELD, self::ESCROW_FAILED, self::ESCROW_CASH_COMPLETED],
         self::ESCROW_HELD => [self::ESCROW_RELEASED, self::ESCROW_REFUNDED, self::ESCROW_DISPUTED],
         self::ESCROW_DISPUTED => [self::ESCROW_RELEASED, self::ESCROW_REFUNDED],
         self::ESCROW_RELEASED => [],
         self::ESCROW_REFUNDED => [],
         self::ESCROW_FAILED => [],
+        self::ESCROW_CASH_COMPLETED => [],
     ];
 
     /** Vrai si la transition `$cible` est autorisée depuis l'état courant. */

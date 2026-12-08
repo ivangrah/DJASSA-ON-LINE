@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CodController;
+use App\Http\Controllers\CashRemiseController;
 use App\Http\Controllers\InternalController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\TransactionController;
@@ -24,6 +25,11 @@ Route::prefix('api/v1/escrow')->group(function () {
     Route::post('/transactions/{transaction}/cod/refuser-porte', [CodController::class, 'refuserPorte']);
     // Lot 3 : conversion plateforme->COD après attribution du livreur (acheteur).
     Route::post('/transactions/{transaction}/cod/convertir', [CodController::class, 'convertir']);
+
+    // Cash à la remise en main propre : rendez-vous puis confirmations croisées.
+    Route::post('/transactions/{transaction}/rendez-vous', [CashRemiseController::class, 'store']);
+    Route::post('/transactions/{transaction}/rendez-vous/accepter', [CashRemiseController::class, 'accepter']);
+    Route::post('/transactions/{transaction}/cash/confirmer', [CashRemiseController::class, 'confirmer']);
 
     // Mouvements d'argent réservés à l'administration (X-User-Role injecté par le gateway).
     Route::prefix('admin')->group(function () {

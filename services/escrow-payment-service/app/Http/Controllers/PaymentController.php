@@ -42,7 +42,7 @@ class PaymentController extends Controller
                 'geniuspay_ref' => $existing->geniuspay_ref,
                 'transaction_id' => $existing->id,
                 'idempotent' => true,
-            ] + $this->resumeCod($existing));
+            ] + $this->resumeCod($existing) + $this->resumeCash($existing));
         }
 
         // Lot 2 — COD direct vendeur : type achat + livreur assigné AVANT
@@ -50,8 +50,15 @@ class PaymentController extends Controller
         // d'achat amont et porté par la requête ; aucun mécanisme
         // d'assignation n'existe dans le checkout actuel).
         $modePaiement = (string) ($request->validated('mode_paiement') ?? Transaction::MODE_PLATEFORME);
+        $modeRemise = (string) ($request->validated('mode_remise') ?? 'main_propre');
         $livreurIdInitial = $request->validated('livreur_id');
         if ($modePaiement === Transaction::MODE_LIVRAISON) {
+            if ($modeRemise !== 'livraison') {
+                return response()->json([
+                    'message' => 'Le paiement à la livraison suppose une remise par livraison.',
+                    'erreur' => 'mode_remise_invalide',
+                ], 422);
+            }
             if ($type !== Transaction::TYPE_ACHAT) {
                 return response()->json([
                     'message' => 'Le paiement à la livraison ne concerne que les achats.',
@@ -61,6 +68,22 @@ class PaymentController extends Controller
             if (empty($livreurIdInitial)) {
                 return response()->json([
                     'message' => 'Un livreur assigné est requis pour un paiement à la livraison.',
+                    'erreur' => 'mode_paiement_invalide',
+                ], 422);
+            }
+        }
+        // Cash à la remise en main propre : aucune livraison, aucun livreur,
+        // aucun passage par GeniusPay ni le séquestre.
+        if ($modePaiement === Transaction::MODE_COD) {
+            if ($modeRemise !== 'main_propre') {
+                return response()->json([
+                    'message' => 'Le paiement en espèces suppose une remise en main propre.',
+                    'erreur' => 'mode_remise_invalide',
+                ], 422);
+            }
+            if ((int) $request->validated('livraison_fcfa', 0) > 0 || ! empty($livreurIdInitial)) {
+                return response()->json([
+                    'message' => 'Le paiement en espèces en main propre n’accepte ni frais de livraison ni livreur.',
                     'erreur' => 'mode_paiement_invalide',
                 ], 422);
             }
@@ -180,6 +203,45 @@ class PaymentController extends Controller
         $commission = $this->frais->commission($prix, $vendeurPro); // C
         $detail = $this->frais->calculer($montantBloque, $request->validated('operateur'));
         $montantTotal = $detail['montant_total']; // T
+
+        if ($modePaiement === Transaction::MODE_COD) {
+            // Cash main propre : les parties se règlent directement au
+            // rendez-vous. Aucun mouvement plateforme, aucun encaissement COD.
+            $transaction = Transaction::create([
+                'acheteur_id' => $userId,
+                'vendeur_id' => $vendeurId,
+                'article_id' => $articleId,
+                'offre_troc_id' => $offreId,
+                'type' => $type,
+                'mode_paiement' => Transaction::MODE_COD,
+                'prix_produit' => $prix,
+                'montant' => $montantBloque,
+                'frais_escrow' => 0,
+                'frais_operateur' => 0,
+                'operateur' => null,
+                'montant_total' => $montantBloque,
+                'commission' => $commission,
+                'vendeur_pro' => $vendeurPro,
+                'part_livraison_acheteur' => 0,
+                'part_livraison_vendeur' => 0,
+                'part_vendeur' => max(0, $prix - $commission),
+                'part_livreur' => 0,
+                'livreur_id' => null,
+                'escrow_status' => Transaction::ESCROW_INITIATED,
+                'idempotency_key' => $idempotencyKey,
+                'point_rendez_vous' => $request->validated('point_rendez_vous'),
+                'rendez_vous_at' => $request->validated('rendez_vous_at'),
+            ]);
+
+            return response()->json([
+                'payment_url' => null,
+                'mock' => false,
+                'geniuspay_ref' => null,
+                'transaction_id' => $transaction->id,
+                'montant' => (string) $montantBloque,
+                'montant_total' => (string) $montantBloque,
+            ] + $this->resumeCash($transaction));
+        }
 
         if ($modePaiement === Transaction::MODE_LIVRAISON) {
             // COD direct vendeur : aucun passage par GeniusPay/séquestre.
@@ -326,6 +388,24 @@ class PaymentController extends Controller
             'reference_presentee' => $enc->reference_presentee,
             'statut_encaissement' => $enc->statut,
             'encaissement_id' => $enc->id,
+        ];
+    }
+
+    /** Résumé cash main propre pour les réponses de checkout (nouvelle ou idempotente). */
+    private function resumeCash(Transaction $tx): array
+    {
+        if (($tx->mode_paiement ?? '') !== Transaction::MODE_COD) {
+            return [];
+        }
+
+        return [
+            'mode_paiement' => Transaction::MODE_COD,
+            'escrow_status' => $tx->escrow_status,
+            'point_rendez_vous' => $tx->point_rendez_vous,
+            'rendez_vous_at' => $tx->rendez_vous_at?->toIso8601String(),
+            'rendez_vous_accepte_at' => $tx->rendez_vous_accepte_at?->toIso8601String(),
+            'cash_confirme_acheteur_at' => $tx->cash_confirme_acheteur_at?->toIso8601String(),
+            'cash_confirme_vendeur_at' => $tx->cash_confirme_vendeur_at?->toIso8601String(),
         ];
     }
 
