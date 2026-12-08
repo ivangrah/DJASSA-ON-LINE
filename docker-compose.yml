@@ -32,8 +32,11 @@ services:
   # Sauvegarde logique quotidienne des 5 bases vers le volume pgbackups (rétention 7 j).
   # Détail : database/backups/README.md. Une passe manuelle : docker exec djassa-db-backup-1 sh /usr/local/bin/backup_loop.sh --once
   db-backup:
-    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
-    command: ["sh", "/usr/local/bin/backup_loop.sh"]
+    # Image dédiée (script baké) : plus aucun fichier du dépôt monté dans le conteneur.
+    image: djassa-db-backup:16
+    build:
+      context: .
+      dockerfile: docker/backup/Dockerfile
     environment:
       PGHOST: postgres
       PGUSER: postgres
@@ -42,7 +45,6 @@ services:
       BACKUP_INTERVAL_SECONDS: "${BACKUP_INTERVAL_SECONDS:-86400}"
     volumes:
       - pgbackups:/backups
-      - ./database/backups/backup_loop.sh:/usr/local/bin/backup_loop.sh:ro
     depends_on: { postgres: { condition: service_healthy } }
     restart: unless-stopped
 

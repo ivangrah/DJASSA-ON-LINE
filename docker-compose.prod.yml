@@ -173,7 +173,12 @@ services:
 
   # Sauvegarde logique quotidienne des 5 bases (même service qu'en dev) : logs bornés,
   # mot de passe exigé en production comme partout. Détail : database/backups/README.md.
+  # Image dédiée avec le script baké (docker/backup/Dockerfile) : seul le volume nommé
+  # pgbackups est monté, plus aucun fichier de l'hôte dans le conteneur.
   db-backup:
+    image: djassa-db-backup:16
+    volumes: !override
+      - pgbackups:/backups
     environment:
       PGPASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis en production}"
       BACKUP_RETENTION_DAYS: "${BACKUP_RETENTION_DAYS:-7}"

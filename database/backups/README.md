@@ -2,13 +2,13 @@
 
 ## Service `db-backup` (sauvegarde quotidienne automatique)
 
-Le service compose `db-backup` (image `postgres:16-alpine`) sauvegarde les 5 bases
+Le service compose `db-backup` (image dédiée `djassa-db-backup:16`, construite depuis `docker/backup/Dockerfile`) sauvegarde les 5 bases
 (`djassa_auth_db`, `djassa_catalog_db`, `djassa_troc_db`, `djassa_escrow_db`,
 `djassa_chat_db`) une fois au démarrage puis toutes les 24 h, sans dépendre d'un cron hôte.
 
 | Élément | Valeur |
 |---|---|
-| Script | `database/backups/backup_loop.sh` (monté en lecture seule dans le conteneur) |
+| Script | `database/backups/backup_loop.sh` **baké dans l'image** `djassa-db-backup:16` (`docker/backup/Dockerfile`) : plus aucun bind-mount de l'hôte en prod. Après modification du script : `docker compose build db-backup` |
 | Dumps | volume nommé **`pgbackups`** monté sur `/backups` (dev : `djassa_pgbackups`, prod : `djassa-prod_pgbackups`) |
 | Format | `pg_dump --format=custom --no-owner`, écrit en `.tmp` puis vérifié (`pg_restore --list`) puis renommé |
 | Rétention | 7 jours par défaut (`BACKUP_RETENTION_DAYS`) : les dumps de plus de 7 jours sont purgés au cycle suivant |
