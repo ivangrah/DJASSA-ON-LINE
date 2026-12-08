@@ -29,8 +29,10 @@ class CashRemiseService
     public const ACTION_CONFIRMATION_VENDEUR = 'cash.confirme_vendeur';
     public const ACTION_TERMINE = 'cash.termine';
 
-    public function __construct(private readonly InternalApiClient $internal)
-    {
+    public function __construct(
+        private readonly InternalApiClient $internal,
+        private readonly BrevoNotificationService $brevo,
+    ) {
     }
 
     /** L'acheteur fixe (ou remplace avant acceptation) le point et la date. */
@@ -45,7 +47,8 @@ class CashRemiseService
             throw new RuntimeException('La date du rendez-vous doit être future.', 422);
         }
 
-        return DB::transaction(function () use ($transactionId, $acteurId, $point, $moment): Transaction {
+        $transition = false;
+        $tx = DB::transaction(function () use ($transactionId, $acteurId, $point, $moment, &$transition): Transaction {
             $tx = Transaction::query()->lockForUpdate()->findOrFail($transactionId);
             $this->assertCashOuverte($tx);
             if ($acteurId !== $tx->acheteur_id) {
@@ -54,18 +57,34 @@ class CashRemiseService
             if ($tx->rendez_vous_accepte_at !== null) {
                 throw new RuntimeException('Rendez-vous déjà accepté : modification impossible.', 409);
             }
+            // Rejeu identique : aucun nouvel événement, aucune notification.
+            // (Comparaison à la seconde : la colonne timestamptz stocke sans microseconde.)
+            if ($tx->point_rendez_vous === $point
+                && $tx->rendez_vous_at?->getTimestamp() === $moment->getTimestamp()) {
+                return $tx;
+            }
 
             $tx->update(['point_rendez_vous' => $point, 'rendez_vous_at' => $moment]);
             $this->auditer($tx->id, self::ACTION_RENDEZ_VOUS, $acteurId, ['rendez_vous_at' => $moment->toIso8601String()]);
+            $transition = true;
 
             return $tx->refresh();
         });
+
+        if ($transition) {
+            $this->notifier($tx->vendeur_id, fn (object $vendeur) => $this->brevo->rendezVousProposeEmail(
+                $vendeur, (string) $tx->point_rendez_vous, $this->dateLisible($tx),
+            ));
+        }
+
+        return $tx;
     }
 
     /** Le vendeur accepte le rendez-vous (idempotent). */
     public function accepterRendezVous(string $transactionId, string $acteurId): Transaction
     {
-        return DB::transaction(function () use ($transactionId, $acteurId): Transaction {
+        $transition = false;
+        $tx = DB::transaction(function () use ($transactionId, $acteurId, &$transition): Transaction {
             $tx = Transaction::query()->lockForUpdate()->findOrFail($transactionId);
             $this->assertCashOuverte($tx);
             if ($acteurId !== $tx->vendeur_id) {
@@ -77,10 +96,19 @@ class CashRemiseService
             if ($tx->rendez_vous_accepte_at === null) {
                 $tx->update(['rendez_vous_accepte_at' => now()]);
                 $this->auditer($tx->id, self::ACTION_RENDEZ_VOUS_ACCEPTE, $acteurId);
+                $transition = true;
             }
 
             return $tx->refresh();
         });
+
+        if ($transition) {
+            $this->notifier($tx->acheteur_id, fn (object $acheteur) => $this->brevo->rendezVousAccepteEmail(
+                $acheteur, (string) $tx->point_rendez_vous, $this->dateLisible($tx),
+            ));
+        }
+
+        return $tx;
     }
 
     /**
@@ -131,17 +159,26 @@ class CashRemiseService
         // Appel interne hors transaction ouverte (jamais d'HTTP dans une TX PG).
         $articleSold = null;
         $tx = $resultat['transaction'];
-        if ($resultat['transition'] && $resultat['termine'] && $tx->article_id !== null) {
-            try {
-                $this->internal->setArticleStatut((string) $tx->article_id, 'sold');
-                $articleSold = true;
-            } catch (\Throwable $e) {
-                // La transaction cash reste valide : l'article sera régularisé.
-                Log::error('[Cash] Article non marqué sold après confirmation', [
-                    'transaction_id' => $tx->id,
-                    'error' => $e->getMessage(),
-                ]);
-                $articleSold = false;
+        if ($resultat['transition'] && $resultat['termine']) {
+            if ($tx->article_id !== null) {
+                try {
+                    $this->internal->setArticleStatut((string) $tx->article_id, 'sold');
+                    $articleSold = true;
+                } catch (\Throwable $e) {
+                    // La transaction cash reste valide : l'article sera régularisé.
+                    Log::error('[Cash] Article non marqué sold après confirmation', [
+                        'transaction_id' => $tx->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                    $articleSold = false;
+                }
+            }
+
+            // Clôture : une notification par partie, jamais bloquante.
+            foreach ([$tx->acheteur_id, $tx->vendeur_id] as $partie) {
+                $this->notifier($partie, fn (object $utilisateur) => $this->brevo->cashClotureEmail(
+                    $utilisateur, (string) $tx->point_rendez_vous, $this->dateLisible($tx),
+                ));
             }
         }
 
@@ -173,5 +210,33 @@ class CashRemiseService
             'metadata' => $metadata === [] ? null : json_encode($metadata, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'created_at' => now(),
         ]);
+    }
+
+    /**
+     * Notification best-effort : résout l'adresse par l'API interne signée,
+     * logge l'échec sans donnée sensible, et ne casse JAMAIS la transition
+     * déjà committée.
+     */
+    private function notifier(string $userId, callable $envoi): void
+    {
+        try {
+            $utilisateur = $this->internal->getUser($userId);
+            $email = (string) ($utilisateur['email'] ?? '');
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                Log::warning('[Cash] Notification non envoyée : destinataire sans e-mail valide', ['user_id' => $userId]);
+
+                return;
+            }
+            if (! $envoi((object) $utilisateur)) {
+                Log::warning('[Cash] Échec d’envoi de la notification', ['user_id' => $userId]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('[Cash] Notification impossible', ['user_id' => $userId, 'error' => $e->getMessage()]);
+        }
+    }
+
+    private function dateLisible(Transaction $tx): string
+    {
+        return $tx->rendez_vous_at?->format('d/m/Y à H:i') ?? '';
     }
 }

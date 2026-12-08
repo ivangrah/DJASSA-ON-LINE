@@ -6,6 +6,8 @@ use App\Services\CampaignTargetService;
 use App\Services\RedisQueue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /** Centre de notifications & campagnes email (admin) — file Redis asynchrone. */
@@ -73,33 +75,32 @@ class AdminCampaignController extends Controller
             'requested_by' => (string) $request->header('X-User-Id', '') ?: null,
         ]);
 
-        // Le payload ne transporte JAMAIS un booléen comme adresse : on résout
-        // les adresses réelles avant la mise en file, sinon la campagne échoue
-        // explicitement (jamais bloquée à queued).
-        $emails = [];
-        if ($campaign->send_email) {
-            $resolution = $this->targets->recipients($campaign->audience, $campaign->target_user_id);
-            $emails = $resolution['emails'];
-            if ($emails === []) {
-                $campaign->update([
-                    'statut' => 'failed',
-                    'error_message' => $resolution['error'] ?? 'Aucun destinataire e-mail résolu.',
-                ]);
+        // Destinataires réels résolus côté serveur (jamais un booléen) : les
+        // adresses alimentent l'e-mail, les ids la notification in-app.
+        $resolution = $this->targets->recipients($campaign->audience, $campaign->target_user_id);
+        $reels = $resolution['destinataires'];
+        if ($reels === []) {
+            $campaign->update([
+                'statut' => 'failed',
+                'error_message' => $resolution['error'] ?? 'Aucun destinataire résolu.',
+            ]);
 
-                return response()->json([
-                    'queued' => false,
-                    'message' => $campaign->error_message,
-                    'data' => $campaign,
-                ], 422);
-            }
+            return response()->json([
+                'queued' => false,
+                'message' => $campaign->error_message,
+                'data' => $campaign,
+            ], 422);
         }
+        $emails = $campaign->send_email
+            ? array_values(array_unique(array_column($reels, 'email')))
+            : [];
 
         $queued = $this->queue->push('admin.campaign', [
             'campaign_id' => $campaign->id,
             'titre' => $campaign->titre,
             'corps' => $campaign->message,
             'priorite' => $campaign->priorite,
-            'emails' => array_values($emails),
+            'emails' => $emails,
             'requested_by' => $campaign->requested_by,
         ]);
 
@@ -108,11 +109,48 @@ class AdminCampaignController extends Controller
             return response()->json(['queued' => false, 'message' => 'File Redis indisponible.', 'data' => $campaign], 503);
         }
 
+        // Le message admin doit aussi être visible dans l'application : une
+        // notification in-app par destinataire identifié (l'e-mail seul ne
+        // suffit pas). Jamais bloquant pour la campagne déjà mise en file.
+        $userIds = array_values(array_unique(array_filter(array_column($reels, 'id'))));
+        try {
+            $this->creerNotificationsInApp($campaign, $userIds);
+        } catch (\Throwable $e) {
+            Log::error('[Campagnes] Notifications in-app non créées', [
+                'campaign_id' => $campaign->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
         return response()->json([
             'queued' => true,
             'message' => 'Campagne mise en file d’attente.',
             'destinataires_count' => $destinataires,
+            'notifications_in_app' => count($userIds),
             'data' => $campaign,
         ], 202);
+    }
+
+    /**
+     * Notifications in-app lisibles via GET /api/v1/notifications, par lots
+     * bornés (id en défaut base). source_reference = campagne pour la traçabilité.
+     *
+     * @param list<string> $userIds
+     */
+    private function creerNotificationsInApp(AdminCampaign $campaign, array $userIds): void
+    {
+        foreach (array_chunk($userIds, 500) as $chunk) {
+            $maintenant = now();
+            DB::table('notifications')->insert(array_map(fn (string $id): array => [
+                'user_id' => $id,
+                'type' => 'admin.campaign',
+                'titre' => $campaign->titre,
+                'corps' => $campaign->message,
+                'canal' => 'in_app',
+                'source_reference' => $campaign->id,
+                'created_at' => $maintenant,
+                'updated_at' => $maintenant,
+            ], $chunk));
+        }
     }
 }

@@ -2,6 +2,7 @@
 namespace Tests\Feature;
 
 use App\Models\AdminCampaign;
+use App\Models\Notification;
 use App\Services\BrevoService;
 use App\Services\RedisQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -69,12 +70,74 @@ class AdminCampaignTest extends TestCase
 
     public function test_campagne_mise_en_file(): void
     {
-        Http::fake(['*/internal/auth/users/count*' => Http::response(['count' => 0])]);
+        Http::fake([
+            '*/internal/auth/users/count*' => Http::response(['count' => 1]),
+            '*/internal/auth/users/emails*' => Http::response([
+                'data' => [['id' => self::USER, 'email' => 'membre@example.test']],
+                'meta' => ['current_page' => 1, 'last_page' => 1, 'total' => 1],
+            ]),
+        ]);
         $this->admin()
             ->postJson('/api/v1/admin/notifications/broadcast', [
                 'audience' => 'all', 'titre' => 'Campagne', 'corps' => 'Bonjour à tous', 'email' => false,
                 'confirm_mass' => true,
             ])->assertStatus(202)->assertJsonPath('queued', true);
+    }
+
+    public function test_campagne_cree_des_notifications_in_app_pour_les_destinataires(): void
+    {
+        $id1 = (string) Str::uuid();
+        $id2 = (string) Str::uuid();
+        Http::fake([
+            '*/internal/auth/users/count*' => Http::response(['count' => 2]),
+            '*/internal/auth/users/emails*' => Http::response([
+                'data' => [['id' => $id1, 'email' => 'a@example.test'], ['id' => $id2, 'email' => 'b@example.test']],
+                'meta' => ['current_page' => 1, 'last_page' => 1, 'total' => 2],
+            ]),
+        ]);
+
+        $this->admin()
+            ->postJson('/api/v1/admin/notifications/broadcast', [
+                'audience' => 'all', 'titre' => 'Annonce admin', 'corps' => 'Contenu visible',
+                'email' => false, 'confirm_mass' => true,
+            ])->assertStatus(202)->assertJsonPath('notifications_in_app', 2);
+
+        $this->assertSame(2, Notification::query()->where('type', 'admin.campaign')->count());
+        $attendus = [$id1, $id2];
+        sort($attendus);
+        $this->assertSame($attendus, Notification::query()->pluck('user_id')->sort()->values()->all());
+
+        // Le message admin est réellement visible par l'utilisateur.
+        $this->withHeader('X-User-Id', $id1)->getJson('/api/v1/notifications')
+            ->assertOk()->assertJsonPath('data.0.titre', 'Annonce admin');
+    }
+
+    public function test_chemin_complet_campagne_broadcast_worker_brevo_et_compteurs(): void
+    {
+        $id1 = (string) Str::uuid();
+        Http::fake([
+            '*/internal/auth/users/count*' => Http::response(['count' => 1]),
+            '*/internal/auth/users/emails*' => Http::response([
+                'data' => [['id' => $id1, 'email' => 'client@example.test']],
+                'meta' => ['current_page' => 1, 'last_page' => 1, 'total' => 1],
+            ]),
+            'api.brevo.com/*' => Http::response([], 201),
+        ]);
+        config(['services.brevo.api_key' => 'test-key']);
+
+        $this->admin()
+            ->postJson('/api/v1/admin/notifications/broadcast', [
+                'audience' => 'vendeur_pro', 'titre' => 'T', 'corps' => 'C', 'email' => true,
+            ])->assertStatus(202);
+
+        $this->artisan('chat:work-notifications', ['--once' => true])->assertSuccessful();
+
+        $campagne = AdminCampaign::query()->firstOrFail();
+        $this->assertSame('sent', $campagne->statut);
+        $this->assertSame(1, $campagne->sent_count);
+        $this->assertSame(0, $campagne->failed_count);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'api.brevo.com')
+            && $request->data()['to'][0]['email'] === 'client@example.test');
     }
 
     public function test_payload_contient_l_adresse_reelle_jamais_le_booleen(): void

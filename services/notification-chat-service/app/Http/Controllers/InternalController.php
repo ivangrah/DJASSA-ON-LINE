@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Http\Controllers\Controller;
+use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Notification;
 use Illuminate\Http\JsonResponse;
@@ -35,7 +36,13 @@ class InternalController extends Controller
             'conversation_id'=>['required','uuid'],'expediteur_id'=>['required','uuid'],
             'destinataire_id'=>['required','uuid'],'contenu'=>['required','string','max:4000'],
         ]);
+        $conversation=Conversation::findOrFail($data['conversation_id']);
+        abort_if($data['expediteur_id']===$data['destinataire_id'],422,'Expéditeur et destinataire identiques.');
+        abort_unless($conversation->hasParticipant($data['expediteur_id'])&&$conversation->hasParticipant($data['destinataire_id']),422,'Participants incohérents avec la conversation.');
         $m=Message::create($data+['type'=>Message::TYPE_SYSTEME]);
+        // Sans cette mise à jour, le message système resterait invisible dans
+        // la liste des conversations triée par dernier_message_at.
+        $conversation->update(['dernier_message_at'=>now()]);
         return response()->json($m->toArray(),201);
     }
 }

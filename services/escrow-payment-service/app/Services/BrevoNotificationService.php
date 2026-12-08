@@ -198,6 +198,69 @@ class BrevoNotificationService
         return $this->sendSms($pro->telephone ?? '', 'DJASSA ONLINE : Félicitations ! Votre boutique « '.$boutiqueNom.' » est vérifiée. Le badge Vendeur Vérifié est actif.');
     }
 
+    /* ------------------------------------------------------------------
+     |  Cash à la remise en main propre (aucune donnée sensible)
+     * ------------------------------------------------------------------ */
+
+    /** Rendez-vous proposé par l'acheteur : informe le vendeur (lieu + date). */
+    public function rendezVousProposeEmail(object $vendeur, string $lieu, string $date): bool
+    {
+        return $this->sendEmail(
+            (string) ($vendeur->email ?? ''),
+            (string) ($vendeur->nom ?? 'Vendeur'),
+            'Djassa Online — un rendez-vous vous est proposé',
+            [],
+            $this->renderCash(
+                'Un rendez-vous vous est proposé',
+                'L’acheteur propose un rendez-vous pour la remise en main propre de votre article.',
+                $lieu,
+                $date,
+                'Ne partagez jamais votre code PIN. La remise a lieu uniquement au rendez-vous indiqué.',
+            )
+        );
+    }
+
+    /** Rendez-vous accepté par le vendeur : informe l'acheteur. */
+    public function rendezVousAccepteEmail(object $acheteur, string $lieu, string $date): bool
+    {
+        return $this->sendEmail(
+            (string) ($acheteur->email ?? ''),
+            (string) ($acheteur->nom ?? 'Acheteur'),
+            'Djassa Online — rendez-vous accepté',
+            [],
+            $this->renderCash(
+                'Rendez-vous accepté',
+                'Le vendeur a accepté le rendez-vous pour la remise en main propre.',
+                $lieu,
+                $date,
+                'Ne partagez jamais votre code PIN avant la remise effective de l’article.',
+            )
+        );
+    }
+
+    /** Paiement cash confirmé par les deux parties : clôture. */
+    public function cashClotureEmail(object $utilisateur, string $lieu, string $date): bool
+    {
+        return $this->sendEmail(
+            (string) ($utilisateur->email ?? ''),
+            (string) ($utilisateur->nom ?? 'Client'),
+            'Djassa Online — transaction cash terminée',
+            [],
+            $this->renderCash(
+                'Transaction terminée',
+                'Les deux parties ont confirmé le paiement en espèces : la transaction est clôturée.',
+                $lieu,
+                $date,
+                'Aucun fonds n’a transité par la plateforme pour cette transaction.',
+            )
+        );
+    }
+
+    private function renderCash(string $titre, string $intro, string $lieu, string $date, string $avertissement): string
+    {
+        return view('emails.cash', compact('titre', 'intro', 'lieu', 'date', 'avertissement'))->render();
+    }
+
     /* ------------------------------------------------------------------ */
 
     /**

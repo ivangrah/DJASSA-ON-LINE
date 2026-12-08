@@ -12,6 +12,8 @@ class FakeInternalApiClient extends InternalApiClient
     /** Opérations wallet déjà appliquées, par clé d'idempotence (anti double débit/crédit). */
     public array $operations = [];
     public array $article = ['id' => '11111111-1111-4111-8111-111111111111', 'utilisateur_id' => '22222222-2222-4222-8222-222222222222', 'prix_actuel' => 12000, 'statut' => 'published'];
+    /** Profils simulés par id (sinon profil par défaut). */
+    public array $users = [];
     public ?\Throwable $userException = null;
     /** Tarif livreur simulé (null = 404 tarif_introuvable côté auth). */
     public ?array $livreurTarif = null;
@@ -58,7 +60,7 @@ class FakeInternalApiClient extends InternalApiClient
             throw $this->userException;
         }
 
-        return ['id' => $userId, 'email' => 'acheteur@example.ci', 'nom' => 'Acheteur Test'];
+        return $this->users[$userId] ?? ['id' => $userId, 'email' => 'acheteur@example.ci', 'nom' => 'Acheteur Test'];
     }
     public function setArticleStatut(string $articleId, string $statut): array { $this->calls[] = ['setArticleStatut', $articleId, $statut]; return ['ok' => true]; }
     /** Initialise le solde wallet simulé d'un utilisateur (crédit de libération déjà passé). */

@@ -6,9 +6,11 @@ use App\Models\EncaissementCod;
 use App\Models\Remboursement;
 use App\Models\Reversement;
 use App\Models\Transaction;
+use App\Services\BrevoNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\FakeBrevoNotificationService;
 use Tests\TestCase;
 
 /**
@@ -24,10 +26,15 @@ class CashRemiseTest extends TestCase
     private const VENDEUR = '22222222-2222-4222-8222-222222222222';
     private const TIERS = '33333333-3333-4333-8333-333333333333';
 
+    private FakeBrevoNotificationService $brevo;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->internal->article['prix_actuel'] = 20000;
+        // Brevo simulé et inspectable pour les notifications cash (aucun réseau).
+        $this->brevo = new FakeBrevoNotificationService();
+        $this->app->instance(BrevoNotificationService::class, $this->brevo);
     }
 
     private function transactionCash(array $attrs = []): Transaction
@@ -298,5 +305,91 @@ class CashRemiseTest extends TestCase
         $this->assertSame($acheteur, $tx->cash_confirme_acheteur_at->toIso8601String());
         $this->assertSame($audits, DB::table('escrow_audit_logs')->count());
         $this->assertSame($appelsArticle, count(array_filter($this->internal->calls, fn (array $c) => $c[0] === 'setArticleStatut')));
+    }
+
+    /* ------------------------------------------------------------------
+     |  Notifications e-mail des transitions cash (Brevo simulé)
+     * ------------------------------------------------------------------ */
+
+    private function profils(): void
+    {
+        $this->internal->users[self::ACHETEUR] = ['id' => self::ACHETEUR, 'email' => 'acheteur@example.ci', 'nom' => 'Acheteur Test'];
+        $this->internal->users[self::VENDEUR] = ['id' => self::VENDEUR, 'email' => 'vendeur@example.ci', 'nom' => 'Vendeur Test'];
+    }
+
+    public function test_rendez_vous_propose_notifie_le_vendeur(): void
+    {
+        $this->profils();
+        $tx = $this->transactionCash();
+        $date = now()->addDays(2)->seconds(0);
+
+        $this->withHeader('X-User-Id', self::ACHETEUR)
+            ->postJson($this->url($tx, 'rendez-vous'), [
+                'point_rendez_vous' => 'Devant la pharmacie de Yopougon',
+                'rendez_vous_at' => $date->toIso8601String(),
+            ])->assertOk();
+
+        $this->assertCount(1, $this->brevo->emails);
+        $mail = $this->brevo->emails[0];
+        $this->assertSame('vendeur@example.ci', $mail['to']);
+        $this->assertStringContainsString('rendez-vous', mb_strtolower($mail['sujet']));
+        $this->assertStringContainsString('Devant la pharmacie de Yopougon', $mail['html']);
+        $this->assertStringContainsString($date->format('d/m/Y'), $mail['html']);
+    }
+
+    public function test_rejeu_du_rendez_vous_ne_renvoie_pas_de_notification(): void
+    {
+        $this->profils();
+        $tx = $this->transactionCash();
+        $payload = [
+            'point_rendez_vous' => 'Devant la pharmacie de Yopougon',
+            'rendez_vous_at' => now()->addDays(2)->toIso8601String(),
+        ];
+
+        $this->withHeader('X-User-Id', self::ACHETEUR)->postJson($this->url($tx, 'rendez-vous'), $payload)->assertOk();
+        $this->withHeader('X-User-Id', self::ACHETEUR)->postJson($this->url($tx, 'rendez-vous'), $payload)->assertOk();
+
+        $this->assertCount(1, $this->brevo->emails);
+        $this->assertSame(1, DB::table('escrow_audit_logs')->where('action', 'cash.rendez_vous_fixe')->count());
+    }
+
+    public function test_acceptation_notifie_l_acheteur_une_seule_fois(): void
+    {
+        $this->profils();
+        $tx = $this->transactionCash();
+        $tx->update(['point_rendez_vous' => 'Devant le marché', 'rendez_vous_at' => now()->addDay()]);
+
+        $this->withHeader('X-User-Id', self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/accepter'))->assertOk();
+        $this->withHeader('X-User-Id', self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/accepter'))->assertOk();
+
+        $this->assertCount(1, $this->brevo->emails);
+        $this->assertSame('acheteur@example.ci', $this->brevo->emails[0]['to']);
+        $this->assertStringContainsString('accepté', mb_strtolower($this->brevo->emails[0]['sujet']));
+    }
+
+    public function test_cloture_notifiee_aux_deux_et_echec_brevo_ne_bloque_pas(): void
+    {
+        $this->profils();
+        $tx = $this->rendezVousAccepte($this->transactionCash());
+        $this->brevo->resultat = false; // panne Brevo simulée
+
+        // Une seule confirmation : aucun e-mail, état intermédiaire.
+        $this->withHeader('X-User-Id', self::ACHETEUR)->postJson($this->url($tx, 'cash/confirmer'))->assertOk();
+        $this->assertCount(0, $this->brevo->emails);
+
+        // Seconde confirmation : clôture, malgré l'échec d'envoi.
+        $this->withHeader('X-User-Id', self::VENDEUR)->postJson($this->url($tx, 'cash/confirmer'))
+            ->assertOk()->assertJsonPath('termine', true);
+
+        $this->assertSame(Transaction::ESCROW_CASH_COMPLETED, $tx->refresh()->escrow_status);
+        $this->assertCount(2, $this->brevo->emails);
+        $destinataires = array_column($this->brevo->emails, 'to');
+        sort($destinataires);
+        $this->assertSame(['acheteur@example.ci', 'vendeur@example.ci'], $destinataires);
+        $this->assertStringContainsString('terminée', mb_strtolower($this->brevo->emails[0]['sujet']));
+
+        // Rejeu : ni nouvel e-mail ni nouvel effet.
+        $this->withHeader('X-User-Id', self::ACHETEUR)->postJson($this->url($tx, 'cash/confirmer'))->assertOk();
+        $this->assertCount(2, $this->brevo->emails);
     }
 }

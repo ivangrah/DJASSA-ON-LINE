@@ -17,80 +17,80 @@ class CampaignTargetService
     }
 
     /**
-     * Adresses e-mail réelles des destinataires (jamais un booléen).
+     * Destinataires réels (id + adresse e-mail), jamais un booléen.
      *
-     * L'API interne auth n'expose aujourd'hui que le comptage par segment
-     * (GET /internal/auth/users/count) et la fiche d'un utilisateur par id
-     * (GET /internal/auth/users/{id}) : un segment large ne peut donc pas être
-     * énuméré depuis ce service sans une route de liste côté auth. On ne devine
-     * jamais une adresse : segment non énumérable => aucune adresse + erreur.
+     * L'API interne auth expose le comptage, la fiche par id et la liste
+     * paginée d'adresses par segment. `id` reste null quand seul un e-mail a
+     * été fourni (aucune résolution inverse e-mail -> id n'existe).
      *
-     * @return array{emails: list<string>, error: ?string}
+     * @return array{destinataires: list<array{id: ?string, email: string}>, error: ?string}
      */
     public function recipients(string $audience, ?string $userId): array
     {
         $target = trim((string) $userId);
 
         if (in_array($audience, ['all', 'vendeur_pro', 'particulier'], true)) {
-            return $this->emailsDuSegment($audience);
+            return $this->destinatairesDuSegment($audience);
         }
 
         if ($audience !== 'user' || $target === '') {
-            return ['emails' => [], 'error' => 'Audience invalide.'];
+            return ['destinataires' => [], 'error' => 'Audience invalide.'];
         }
 
         // Ciblage d'un utilisateur actif : le compteur applique le même filtre
         // de segment que la résolution (statut actif), donc 0 => on n'envoie rien.
         if ($this->count($audience, $target) === 0) {
-            return ['emails' => [], 'error' => 'Aucun destinataire actif pour ce segment.'];
+            return ['destinataires' => [], 'error' => 'Aucun destinataire actif pour ce segment.'];
         }
 
         // user_id peut être un UUID ou directement une adresse e-mail (même
         // logique que countUsers) : une adresse valide est déjà l'adresse réelle.
         if (filter_var($target, FILTER_VALIDATE_EMAIL)) {
-            return ['emails' => [$target], 'error' => null];
+            return ['destinataires' => [['id' => null, 'email' => $target]], 'error' => null];
         }
 
         $email = $this->emailDu($target);
 
         return $email === null
-            ? ['emails' => [], 'error' => 'Utilisateur introuvable ou sans adresse e-mail valide.']
-            : ['emails' => [$email], 'error' => null];
+            ? ['destinataires' => [], 'error' => 'Utilisateur introuvable ou sans adresse e-mail valide.']
+            : ['destinataires' => [['id' => $target, 'email' => $email]], 'error' => null];
     }
 
     /**
-     * Énumère les adresses d'un segment via l'endpoint interne auth paginé
-     * (50 par page). Seules les adresses valides et dédoublonnées sont gardées.
+     * Énumère un segment via l'endpoint interne auth paginé (50 par page).
+     * Seules id et adresses valides sont gardés, dédoublonnés par id.
      *
-     * @return array{emails: list<string>, error: ?string}
+     * @return array{destinataires: list<array{id: ?string, email: string}>, error: ?string}
      */
-    private function emailsDuSegment(string $audience): array
+    private function destinatairesDuSegment(string $audience): array
     {
-        $emails = [];
+        $destinataires = [];
         $page = 1;
         $last = 1;
         do {
             $res = $this->call('GET', '/internal/auth/users/emails', ['audience' => $audience, 'page' => $page]);
             if ($res === null || ! $res->successful()) {
-                return ['emails' => [], 'error' => 'Résolution des destinataires indisponible.'];
+                return ['destinataires' => [], 'error' => 'Résolution des destinataires indisponible.'];
             }
             foreach ((array) ($res->json('data') ?? []) as $utilisateur) {
                 $email = is_array($utilisateur) ? ($utilisateur['email'] ?? null) : null;
-                if (is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                    $emails[$email] = true; // dédoublonne sans exposer d'autres champs
-                }
+                if (! is_string($email) || ! filter_var($email, FILTER_VALIDATE_EMAIL)) continue;
+                $id = is_string($utilisateur['id'] ?? null) ? $utilisateur['id'] : null;
+                $destinataires[$id ?? $email] = ['id' => $id, 'email' => $email];
             }
             $last = max(1, (int) ($res->json('meta.last_page') ?? 1));
             $page++;
         } while ($page <= $last && $page <= 1000);
 
-        $emails = array_keys($emails);
-
-        return ['emails' => $emails, 'error' => $emails === [] ? 'Aucun destinataire actif pour ce segment.' : null];
+        return [
+            'destinataires' => array_values($destinataires),
+            'error' => $destinataires === [] ? 'Aucun destinataire actif pour ce segment.' : null,
+        ];
     }
 
     /** Récupère UNIQUEMENT l'adresse e-mail d'un utilisateur (jamais plus de données). */
-    private function emailDu(string $userId): ?string    {
+    private function emailDu(string $userId): ?string
+    {
         $res = $this->call('GET', '/internal/auth/users/'.$userId);
         if ($res === null || ! $res->successful()) return null;
         $email = trim((string) ($res->json('email') ?? ''));
