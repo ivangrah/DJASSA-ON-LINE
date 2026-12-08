@@ -1,0 +1,41 @@
+# Contexte des images de production Djassa.
+# Objectif : le daemon Docker ne reçoit JAMAIS les secrets (.env*), les vendor
+# de dev, les tests, les données locales ni les artefacts des microservices.
+# Les COPY du Dockerfile sont explicites et ne visent que du code source.
+**/.env
+**/.env.*
+**/vendor/
+**/node_modules/
+**/tests/
+**/.phpunit.result.cache
+**/storage/
+**/bootstrap/cache/*.php
+.git/
+.github/
+.opencode/
+.agents/
+agent/
+skills/
+skills-lock.json
+frontend/
+video/
+pub/
+design/
+documents/
+docs/
+audits/
+tasks/
+glossaire-interdimensionnel/
+test/
+scripts/
+security/
+models/
+routes/
+backend/
+AGENTS.md
+AUDIT_APPLICATION.md
+AUDIT_ARCHITECTURE.md
+DESIGN_SYSTEM_SUMMARY.md
+PROMPT-CHANTIERS.md
+README.md
+SKILLS_SUMMARY.md

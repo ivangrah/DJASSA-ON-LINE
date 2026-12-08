@@ -1,61 +1,43 @@
-# Djassa Online — override production (Lot 6, préparation, NON déployé).
+# Djassa Online - override de PRODUCTION (chemin réel : php-fpm, aucune donnée de dev).
 #
-# Usage prévu :
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml config   # validation sans démarrage
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d    # uniquement après autorisation explicite
-# Le compose local (docker-compose.yml) reste inchangé dans son usage courant.
+# Usage :
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q   # validation
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d       # après autorisation
 #
-# Secrets : aucun secret réel dans ce fichier. Toutes les variables ci-dessous
-# sont requises (${VAR:?…}) : une variable absente ou vide fait échouer
-# `docker compose config` au lieu d'utiliser silencieusement un secret de dev
-# (le compose local exige aussi ces variables, sans défaut).
-# Les fournir via l'environnement du poste serveur / le secret manager, jamais en clair dans le dépôt.
+# Le compose de dev (docker-compose.yml) reste inchangé et continue d'utiliser
+# l'image djassa-php:8.4, les bind-mounts du code et les .env.docker.
+# Cet override REMPLACE tout cela :
+# - image PHP-FPM de production (docker/php/Dockerfile), code COPIÉ, vendor --no-dev ;
+# - plus aucun bind-mount de code ni de .env : `volumes: !override` les supprime ;
+# - configuration uniquement par `environment:` (aucun .env dans les conteneurs) ;
+# - gateway nginx FastCGI bakée (docker/gateway/Dockerfile) ;
+# - PostgreSQL baké avec ses scripts d'init (docker/postgres/Dockerfile) ;
+# - projet et réseau DISTINCTS du dev (djassa-prod / djassa-prod-net) pour ne jamais
+#   partager volumes ou réseau avec la stack de développement.
 #
-# Précédence d'environnement : les variables `environment:` ci-dessous sont injectées dans le
-# processus du conteneur et gagnent sur le .env.docker monté, que Laravel lit via Dotenv en mode
-# immuable (Illuminate\Support\Env::getRepository() → RepositoryBuilder::immutable()) :
-# env conteneur > .env Laravel. C'est cet ordre qui neutralise APP_ENV=local / APP_DEBUG=true / ADMIN_MFA_REQUIRED=false.
+# Secrets : aucun secret réel dans ce fichier. Toutes les variables `${VAR:?}` sont
+# OBLIGATOIRES : une variable absente fait échouer `docker compose config` au lieu de
+# retomber silencieusement sur une valeur de dev. Aucun fallback `:-` ici.
 #
-# Variables requises (noms uniquement, aucune valeur ici) :
+# Variables requises (noms uniquement) :
 #   POSTGRES_PASSWORD
-#   DJASSA_DB_PASSWORD_AUTH / _CATALOG / _TROC / _ESCROW / _CHAT   (rôles dédiés PostgreSQL, un par service)
-#   DJASSA_INTERNAL_SIGNING_KEY
-#   DJASSA_GATEWAY_VALIDATE_SECRET            (auth ; fichier backend/gateway/validate-secret.inc a provisionner sur la cible, meme valeur)
+#   DJASSA_DB_PASSWORD_AUTH / _CATALOG / _TROC / _ESCROW / _CHAT
 #   APP_URL
-#   DJASSA_AUTH_APP_KEY                 (auth-subscription-service)
-#   DJASSA_CATALOG_APP_KEY              (catalog-boutique-service)
-#   DJASSA_TROC_APP_KEY                 (troc-engine-service)
-#   DJASSA_ESCROW_APP_KEY               (escrow-payment-service)
-#   DJASSA_NOTIFICATION_APP_KEY         (notification-chat-service)
-#   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET          (auth)
-#   GENIUSPAY_API_KEY, GENIUSPAY_API_SECRET, GENIUSPAY_WEBHOOK_SECRET  (escrow)
-#   PIN_PEPPER                                    (escrow, >= 32 caractères ; BREVO_API_KEY escrow tolérée vide = mode dégradé journalisé assaini)
-#   BREVO_API_KEY, BREVO_SENDER_EMAIL               (notification-chat)
-# Validation locale uniquement : exporter des valeurs factices jetables dans le
-# shell le temps du `config`, puis les retirer — ne jamais les committer ni les déployer.
-#
-# Limites assumées de cet override (écarts vers une vraie production, voir aussi le rapport Lot 6) :
-# - Commande : `php artisan serve` est remplacé par le serveur intégré PHP déjà
-#   présent dans l'image (`php -S … -t public public/index.php`, testé le 2026-12-05 :
-#   GET /up → 200 sur auth-subscription-service). C'est le même serveur intégré,
-#   sans le wrapper Artisan : mono-worker, serveur de développement, PAS un
-#   serveur de production. L'image djassa-php:8.4 (php:8.4-cli-alpine) ne contient
-#   ni php-fpm ni nginx/apache (vérifié dans l'image) ; une vraie prod exige une
-#   image par service php-fpm (+ nginx/fastcgi), hors périmètre Lot 6.
-# - Aucun `build:` n'existe dans le compose de base et services/Dockerfile est un
-#   scaffold générique (health.php seul, aucune app Laravel copiée) : les volumes
-#   bind-mount hérités (.:/repo et .env.docker en lecture seule) sont donc conservés
-#   tels quels, faute de quoi les conteneurs n'auraient pas le code. Les variables
-#   critiques sont forcées par l'environnement compose (prioritaire sur le .env
-#   chargé par Laravel), mais le .env.docker de développement reste monté dans
-#   les conteneurs : écart bloquant à éliminer avec de vraies images applicatives.
-# - Seul le gateway publie un port (8080, HTTP) ; postgres/redis/pgbouncer ne
-#   publient plus rien (réseau interne). Aucun TLS ici : un reverse proxy TLS
-#   devant le gateway reste à ajouter en vraie production.
-# - Redis sans authentification, un seul mot de passe PostgreSQL (superuser
-#   `postgres`, hérité du compose local) : les rôles dédiés de
-#   database/init/01-create-databases.sql ne sont pas utilisés par le compose.
-# - Tags d'images hérités tels quels (dont edoburu/pgbouncer:latest non épinglé).
+#   DJASSA_AUTH_APP_KEY / DJASSA_CATALOG_APP_KEY / DJASSA_TROC_APP_KEY /
+#   DJASSA_ESCROW_APP_KEY / DJASSA_NOTIFICATION_APP_KEY
+#   DJASSA_INTERNAL_SIGNING_KEY
+#   DJASSA_GATEWAY_VALIDATE_SECRET      (gateway + auth, même valeur)
+#   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET
+#   AUTH_JWT_SECRET / OTP_PEPPER
+#   ADMIN_MFA_ENCRYPTION_KEY / ADMIN_MFA_HASH_PEPPER / ADMIN_AUDIT_HMAC_KEY /
+#   ADMIN_DASHBOARD_EMAIL
+#   GENIUSPAY_API_KEY / GENIUSPAY_API_SECRET / GENIUSPAY_WEBHOOK_SECRET
+#   PIN_PEPPER
+#   BREVO_API_KEY / BREVO_SENDER_EMAIL
+#   FRONTEND_URL                       (origine CORS du front)
+#   DJASSA_AUTH_BREVO_API_KEY          (OTP e-mail auth)
+
+name: djassa-prod
 
 x-logging: &djassa-logging
   driver: json-file
@@ -63,15 +45,91 @@ x-logging: &djassa-logging
     max-size: "10m"
     max-file: "3"
 
+x-php-fpm: &djassa-php-fpm
+  image: djassa-php-fpm:prod
+  build:
+    context: .
+    dockerfile: docker/php/Dockerfile
+  restart: unless-stopped
+  logging: *djassa-logging
+
+x-env-common: &djassa-env-common
+  APP_ENV: production
+  APP_DEBUG: "false"
+  DB_CONNECTION: pgsql
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: warning
+  # Pas de table `cache` dans les bases fraîches (même choix que les workers
+  # d'événements du compose de dev) : cache fichier plutôt que store database.
+  CACHE_STORE: file
+  # Origine autorisée par CORS : sans elle, le défaut localhost:5173 bloquerait le front réel.
+  FRONTEND_URL: "${FRONTEND_URL:?FRONTEND_URL requis en production}"
+
+x-env-auth: &djassa-env-auth
+  <<: *djassa-env-common
+  APP_NAME: "Djassa Auth"
+  APP_KEY: "${DJASSA_AUTH_APP_KEY:?DJASSA_AUTH_APP_KEY requis en production}"
+  APP_URL: "${APP_URL:?APP_URL requis en production}"
+  ADMIN_MFA_REQUIRED: "true"
+  AUTH_JWT_SECRET: "${AUTH_JWT_SECRET:?AUTH_JWT_SECRET requis en production}"
+  OTP_PEPPER: "${OTP_PEPPER:?OTP_PEPPER requis en production}"
+  ADMIN_MFA_ENCRYPTION_KEY: "${ADMIN_MFA_ENCRYPTION_KEY:?ADMIN_MFA_ENCRYPTION_KEY requis en production}"
+  ADMIN_MFA_HASH_PEPPER: "${ADMIN_MFA_HASH_PEPPER:?ADMIN_MFA_HASH_PEPPER requis en production}"
+  ADMIN_AUDIT_HMAC_KEY: "${ADMIN_AUDIT_HMAC_KEY:?ADMIN_AUDIT_HMAC_KEY requis en production}"
+  ADMIN_DASHBOARD_EMAIL: "${ADMIN_DASHBOARD_EMAIL:?ADMIN_DASHBOARD_EMAIL requis en production}"
+  GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID requis en production}"
+  DJASSA_AUTH_BREVO_API_KEY: "${DJASSA_AUTH_BREVO_API_KEY:?DJASSA_AUTH_BREVO_API_KEY requis en production (OTP e-mail)}"
+  GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET requis en production}"
+  DJASSA_GATEWAY_VALIDATE_SECRET: "${DJASSA_GATEWAY_VALIDATE_SECRET:?DJASSA_GATEWAY_VALIDATE_SECRET requis en production}"
+
+x-env-catalog: &djassa-env-catalog
+  <<: *djassa-env-common
+  APP_NAME: "Djassa Catalog"
+  APP_KEY: "${DJASSA_CATALOG_APP_KEY:?DJASSA_CATALOG_APP_KEY requis en production}"
+  APP_URL: "${APP_URL:?APP_URL requis en production}"
+
+x-env-troc: &djassa-env-troc
+  <<: *djassa-env-common
+  APP_NAME: "Djassa Troc"
+  APP_KEY: "${DJASSA_TROC_APP_KEY:?DJASSA_TROC_APP_KEY requis en production}"
+  APP_URL: "${APP_URL:?APP_URL requis en production}"
+
+x-env-escrow: &djassa-env-escrow
+  <<: *djassa-env-common
+  APP_NAME: "Djassa Escrow"
+  APP_KEY: "${DJASSA_ESCROW_APP_KEY:?DJASSA_ESCROW_APP_KEY requis en production}"
+  APP_URL: "${APP_URL:?APP_URL requis en production}"
+  GENIUSPAY_API_KEY: "${GENIUSPAY_API_KEY:?GENIUSPAY_API_KEY requis en production}"
+  GENIUSPAY_API_SECRET: "${GENIUSPAY_API_SECRET:?GENIUSPAY_API_SECRET requis en production}"
+  GENIUSPAY_WEBHOOK_SECRET: "${GENIUSPAY_WEBHOOK_SECRET:?GENIUSPAY_WEBHOOK_SECRET requis en production}"
+  PIN_PEPPER: "${PIN_PEPPER:?PIN_PEPPER requis en production}"
+  BREVO_API_KEY: "${BREVO_API_KEY:?BREVO_API_KEY requis en production}"
+
+x-env-chat: &djassa-env-chat
+  <<: *djassa-env-common
+  APP_NAME: "Djassa Chat"
+  APP_KEY: "${DJASSA_NOTIFICATION_APP_KEY:?DJASSA_NOTIFICATION_APP_KEY requis en production}"
+  APP_URL: "${APP_URL:?APP_URL requis en production}"
+  BREVO_API_KEY: "${BREVO_API_KEY:?BREVO_API_KEY requis en production}"
+  BREVO_SENDER_EMAIL: "${BREVO_SENDER_EMAIL:?BREVO_SENDER_EMAIL requis en production}"
+
 services:
   postgres:
+    image: djassa-postgres:16
+    build:
+      context: .
+      dockerfile: docker/postgres/Dockerfile
     environment:
+      POSTGRES_USER: postgres
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis en production}"
+      POSTGRES_DB: postgres
       DJASSA_DB_PASSWORD_AUTH: "${DJASSA_DB_PASSWORD_AUTH:?DJASSA_DB_PASSWORD_AUTH-requis-en-production}"
       DJASSA_DB_PASSWORD_CATALOG: "${DJASSA_DB_PASSWORD_CATALOG:?DJASSA_DB_PASSWORD_CATALOG-requis-en-production}"
       DJASSA_DB_PASSWORD_TROC: "${DJASSA_DB_PASSWORD_TROC:?DJASSA_DB_PASSWORD_TROC-requis-en-production}"
       DJASSA_DB_PASSWORD_ESCROW: "${DJASSA_DB_PASSWORD_ESCROW:?DJASSA_DB_PASSWORD_ESCROW-requis-en-production}"
       DJASSA_DB_PASSWORD_CHAT: "${DJASSA_DB_PASSWORD_CHAT:?DJASSA_DB_PASSWORD_CHAT-requis-en-production}"
+    volumes: !override
+      - pgdata:/var/lib/postgresql/data
     ports: !override []
     restart: unless-stopped
     logging: *djassa-logging
@@ -95,11 +153,14 @@ services:
 
   pgbouncer:
     environment:
+      DB_USER: postgres
       DB_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis en production}"
       DATABASE_URLS: "postgres://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD-requis-en-production}@postgres:5432/postgres,postgres://djassa_auth:${DJASSA_DB_PASSWORD_AUTH:?DJASSA_DB_PASSWORD_AUTH-requis-en-production}@postgres:5432/djassa_auth_db,postgres://djassa_catalog:${DJASSA_DB_PASSWORD_CATALOG:?DJASSA_DB_PASSWORD_CATALOG-requis-en-production}@postgres:5432/djassa_catalog_db,postgres://djassa_troc:${DJASSA_DB_PASSWORD_TROC:?DJASSA_DB_PASSWORD_TROC-requis-en-production}@postgres:5432/djassa_troc_db,postgres://djassa_escrow:${DJASSA_DB_PASSWORD_ESCROW:?DJASSA_DB_PASSWORD_ESCROW-requis-en-production}@postgres:5432/djassa_escrow_db,postgres://djassa_chat:${DJASSA_DB_PASSWORD_CHAT:?DJASSA_DB_PASSWORD_CHAT-requis-en-production}@postgres:5432/djassa_chat_db"
     ports: !override []
     restart: unless-stopped
     logging: *djassa-logging
+    depends_on:
+      postgres: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-p", "6432"]
       interval: 10s
@@ -107,14 +168,20 @@ services:
       retries: 5
       start_period: 10s
 
-  # Port 8080 publié sur toutes les interfaces (hérité du compose de base, "8080:8080", non modifié ici) :
-  # en vraie production, terminer TLS devant ce gateway (reverse proxy HTTPS : nginx, Traefik ou Caddy)
-  # et restreindre l'accès direct à ce port au réseau du proxy plutôt que de l'exposer publiquement.
+  # Seul port publié. En vraie production, terminer TLS devant (reverse proxy HTTPS)
+  # et restreindre l'accès à ce port au réseau du proxy.
   api-gateway:
+    image: djassa-nginx-gateway:prod
+    build:
+      context: .
+      dockerfile: docker/gateway/Dockerfile
+    ports: !override
+      - "8080:8080"
+    volumes: !override []
+    environment:
+      DJASSA_GATEWAY_VALIDATE_SECRET: "${DJASSA_GATEWAY_VALIDATE_SECRET:?DJASSA_GATEWAY_VALIDATE_SECRET requis en production}"
     restart: unless-stopped
     logging: *djassa-logging
-    volumes:
-      - ./backend/gateway/validate-secret.inc:/etc/nginx/conf.d/validate-secret.inc:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 15s
@@ -129,178 +196,234 @@ services:
       notification-chat-service: { condition: service_healthy }
 
   auth-subscription-service:
-    command: ["php", "-S", "0.0.0.0:8080", "-t", "public", "public/index.php"]
-    restart: unless-stopped
-    logging: *djassa-logging
+    <<: *djassa-php-fpm
+    working_dir: /var/www/services/auth-subscription-service
+    command: ["php-fpm", "--nodaemonize"]
+    expose:
+      - "9000"
+    volumes: !override []
+    environment:
+      <<: *djassa-env-auth
+      DJASSA_SERVICE: auth-subscription-service
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/up"]
+      test: ["CMD", "/usr/local/bin/djassa-healthcheck"]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 30s
-    environment:
-      APP_ENV: production
-      APP_DEBUG: "false"
-      LOG_LEVEL: warning
-      ADMIN_MFA_REQUIRED: "true"
-      APP_KEY: "${DJASSA_AUTH_APP_KEY:?DJASSA_AUTH_APP_KEY requis en production}"
-      APP_URL: "${APP_URL:?APP_URL requis en production}"
-      DB_USERNAME: djassa_auth
-      DB_PASSWORD: "${DJASSA_DB_PASSWORD_AUTH:?DJASSA_DB_PASSWORD_AUTH-requis-en-production}"
-      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID requis en production}"
-      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET requis en production}"
-      DJASSA_INTERNAL_SIGNING_KEY: "${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY requise en production}"
-      DJASSA_GATEWAY_VALIDATE_SECRET: "${DJASSA_GATEWAY_VALIDATE_SECRET:?DJASSA_GATEWAY_VALIDATE_SECRET requise en production}"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      pgbouncer: { condition: service_healthy }
 
   catalog-boutique-service:
-    command: ["php", "-S", "0.0.0.0:8080", "-t", "public", "public/index.php"]
-    restart: unless-stopped
-    logging: *djassa-logging
+    <<: *djassa-php-fpm
+    working_dir: /var/www/services/catalog-boutique-service
+    command: ["php-fpm", "--nodaemonize"]
+    expose:
+      - "9000"
+    volumes: !override []
+    environment:
+      <<: *djassa-env-catalog
+      DJASSA_SERVICE: catalog-boutique-service
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/up"]
+      test: ["CMD", "/usr/local/bin/djassa-healthcheck"]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 30s
-    environment:
-      APP_ENV: production
-      APP_DEBUG: "false"
-      LOG_LEVEL: warning
-      APP_KEY: "${DJASSA_CATALOG_APP_KEY:?DJASSA_CATALOG_APP_KEY requis en production}"
-      APP_URL: "${APP_URL:?APP_URL requis en production}"
-      DB_USERNAME: djassa_catalog
-      DB_PASSWORD: "${DJASSA_DB_PASSWORD_CATALOG:?DJASSA_DB_PASSWORD_CATALOG-requis-en-production}"
-      DJASSA_INTERNAL_SIGNING_KEY: "${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY requise en production}"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      pgbouncer: { condition: service_healthy }
 
   troc-engine-service:
-    command: ["php", "-S", "0.0.0.0:8080", "-t", "public", "public/index.php"]
-    restart: unless-stopped
-    logging: *djassa-logging
+    <<: *djassa-php-fpm
+    working_dir: /var/www/services/troc-engine-service
+    command: ["php-fpm", "--nodaemonize"]
+    expose:
+      - "9000"
+    volumes: !override []
+    environment:
+      <<: *djassa-env-troc
+      DJASSA_SERVICE: troc-engine-service
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/up"]
+      test: ["CMD", "/usr/local/bin/djassa-healthcheck"]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 30s
-    environment:
-      APP_ENV: production
-      APP_DEBUG: "false"
-      LOG_LEVEL: warning
-      APP_KEY: "${DJASSA_TROC_APP_KEY:?DJASSA_TROC_APP_KEY requis en production}"
-      APP_URL: "${APP_URL:?APP_URL requis en production}"
-      DB_USERNAME: djassa_troc
-      DB_PASSWORD: "${DJASSA_DB_PASSWORD_TROC:?DJASSA_DB_PASSWORD_TROC-requis-en-production}"
-      DJASSA_INTERNAL_SIGNING_KEY: "${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY requise en production}"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      pgbouncer: { condition: service_healthy }
 
   escrow-payment-service:
-    command: ["php", "-S", "0.0.0.0:8080", "-t", "public", "public/index.php"]
-    restart: unless-stopped
-    logging: *djassa-logging
+    <<: *djassa-php-fpm
+    working_dir: /var/www/services/escrow-payment-service
+    command: ["php-fpm", "--nodaemonize"]
+    expose:
+      - "9000"
+    volumes: !override []
+    environment:
+      <<: *djassa-env-escrow
+      DJASSA_SERVICE: escrow-payment-service
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/up"]
+      test: ["CMD", "/usr/local/bin/djassa-healthcheck"]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 30s
-    environment:
-      APP_ENV: production
-      APP_DEBUG: "false"
-      LOG_LEVEL: warning
-      APP_KEY: "${DJASSA_ESCROW_APP_KEY:?DJASSA_ESCROW_APP_KEY requis en production}"
-      APP_URL: "${APP_URL:?APP_URL requis en production}"
-      DB_USERNAME: djassa_escrow
-      DB_PASSWORD: "${DJASSA_DB_PASSWORD_ESCROW:?DJASSA_DB_PASSWORD_ESCROW-requis-en-production}"
-      GENIUSPAY_API_KEY: "${GENIUSPAY_API_KEY:?GENIUSPAY_API_KEY requis en production}"
-      GENIUSPAY_API_SECRET: "${GENIUSPAY_API_SECRET:?GENIUSPAY_API_SECRET requis en production}"
-      GENIUSPAY_WEBHOOK_SECRET: "${GENIUSPAY_WEBHOOK_SECRET:?GENIUSPAY_WEBHOOK_SECRET requis en production}"
-      PIN_PEPPER: "${PIN_PEPPER:?PIN_PEPPER requis en production}"
-      BREVO_API_KEY: "${BREVO_API_KEY:-}"
-      DJASSA_INTERNAL_SIGNING_KEY: "${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY requise en production}"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-
-  escrow-worker:
-    environment:
-      APP_ENV: production
-      APP_DEBUG: "false"
-      LOG_LEVEL: warning
-      PIN_PEPPER: "${PIN_PEPPER:?PIN_PEPPER requis en production}"
-      BREVO_API_KEY: "${BREVO_API_KEY:-}"
-      DJASSA_INTERNAL_SIGNING_KEY: "${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY requise en production}"
+      pgbouncer: { condition: service_healthy }
 
   notification-chat-service:
-    command: ["php", "-S", "0.0.0.0:8080", "-t", "public", "public/index.php"]
-    restart: unless-stopped
-    logging: *djassa-logging
+    <<: *djassa-php-fpm
+    working_dir: /var/www/services/notification-chat-service
+    command: ["php-fpm", "--nodaemonize"]
+    expose:
+      - "9000"
+    volumes: !override []
+    environment:
+      <<: *djassa-env-chat
+      DJASSA_SERVICE: notification-chat-service
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/up"]
+      test: ["CMD", "/usr/local/bin/djassa-healthcheck"]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 30s
-    environment:
-      APP_ENV: production
-      APP_DEBUG: "false"
-      LOG_LEVEL: warning
-      APP_KEY: "${DJASSA_NOTIFICATION_APP_KEY:?DJASSA_NOTIFICATION_APP_KEY requis en production}"
-      APP_URL: "${APP_URL:?APP_URL requis en production}"
-      DB_USERNAME: djassa_chat
-      DB_PASSWORD: "${DJASSA_DB_PASSWORD_CHAT:?DJASSA_DB_PASSWORD_CHAT-requis-en-production}"
-      BREVO_API_KEY: "${BREVO_API_KEY:?BREVO_API_KEY requis en production}"
-      BREVO_SENDER_EMAIL: "${BREVO_SENDER_EMAIL:?BREVO_SENDER_EMAIL requis en production}"
-      DJASSA_INTERNAL_SIGNING_KEY: "${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY requise en production}"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      pgbouncer: { condition: service_healthy }
 
-  # --- Workers (6 restants ; escrow-worker est surchargé plus haut) ---
-  # Même garde-fou que les services : sans ces clés, un worker hérite APP_ENV=local /
-  # APP_DEBUG=true du .env.docker monté. Override prod uniquement, aucun changement côté dev.
-
+  # --- Workers CLI (même image, commandes artisan héritées du compose de base) ---
   auth-worker:
+    <<: *djassa-php-fpm
+    working_dir: /var/www/services/auth-subscription-service
+    volumes: !override []
     environment:
-      APP_ENV: production
-      APP_DEBUG: "false"
-      LOG_LEVEL: warning
-      ADMIN_MFA_REQUIRED: "true"
+      <<: *djassa-env-auth
+    healthcheck:
+      test: ["CMD-SHELL", "ps | grep -q '[a]rtisan'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      pgbouncer: { condition: service_healthy }
+
+  escrow-worker:
+    <<: *djassa-php-fpm
+    working_dir: /var/www/services/escrow-payment-service
+    volumes: !override []
+    environment:
+      <<: *djassa-env-escrow
+    healthcheck:
+      test: ["CMD-SHELL", "ps | grep -q '[a]rtisan'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      pgbouncer: { condition: service_healthy }
 
   auth-events-worker:
+    <<: *djassa-php-fpm
+    working_dir: /var/www/services/auth-subscription-service
+    volumes: !override []
     environment:
-      APP_ENV: production
-      APP_DEBUG: "false"
-      LOG_LEVEL: warning
-      ADMIN_MFA_REQUIRED: "true"
+      <<: *djassa-env-auth
+    healthcheck:
+      test: ["CMD-SHELL", "ps | grep -q '[a]rtisan'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      pgbouncer: { condition: service_healthy }
 
   catalogue-events-worker:
+    <<: *djassa-php-fpm
+    working_dir: /var/www/services/catalog-boutique-service
+    volumes: !override []
     environment:
-      APP_ENV: production
-      APP_DEBUG: "false"
-      LOG_LEVEL: warning
+      <<: *djassa-env-catalog
+    healthcheck:
+      test: ["CMD-SHELL", "ps | grep -q '[a]rtisan'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      pgbouncer: { condition: service_healthy }
 
   chat-events-worker:
+    <<: *djassa-php-fpm
+    working_dir: /var/www/services/notification-chat-service
+    volumes: !override []
     environment:
-      APP_ENV: production
-      APP_DEBUG: "false"
-      LOG_LEVEL: warning
+      <<: *djassa-env-chat
+    healthcheck:
+      test: ["CMD-SHELL", "ps | grep -q '[a]rtisan'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      pgbouncer: { condition: service_healthy }
 
   chat-notifications-worker:
+    <<: *djassa-php-fpm
+    working_dir: /var/www/services/notification-chat-service
+    volumes: !override []
     environment:
-      APP_ENV: production
-      APP_DEBUG: "false"
-      LOG_LEVEL: warning
+      <<: *djassa-env-chat
+    healthcheck:
+      test: ["CMD-SHELL", "ps | grep -q '[a]rtisan'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      pgbouncer: { condition: service_healthy }
 
   troc-events-worker:
+    <<: *djassa-php-fpm
+    working_dir: /var/www/services/troc-engine-service
+    volumes: !override []
     environment:
-      APP_ENV: production
-      APP_DEBUG: "false"
-      LOG_LEVEL: warning
+      <<: *djassa-env-troc
+    healthcheck:
+      test: ["CMD-SHELL", "ps | grep -q '[a]rtisan'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      pgbouncer: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  redisdata:
+
+networks:
+  default:
+    name: djassa-prod-net
