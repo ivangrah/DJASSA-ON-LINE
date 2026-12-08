@@ -168,6 +168,16 @@ services:
       retries: 5
       start_period: 10s
 
+  # Sauvegarde logique quotidienne des 5 bases (même service qu'en dev) : logs bornés,
+  # mot de passe exigé en production comme partout. Détail : database/backups/README.md.
+  db-backup:
+    environment:
+      PGPASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis en production}"
+      BACKUP_RETENTION_DAYS: "${BACKUP_RETENTION_DAYS:-7}"
+      BACKUP_INTERVAL_SECONDS: "${BACKUP_INTERVAL_SECONDS:-86400}"
+    restart: unless-stopped
+    logging: *djassa-logging
+
   # Seul port publié. En vraie production, terminer TLS devant (reverse proxy HTTPS)
   # et restreindre l'accès à ce port au réseau du proxy.
   api-gateway:
@@ -423,6 +433,7 @@ services:
 volumes:
   pgdata:
   redisdata:
+  pgbackups:
 
 networks:
   default:

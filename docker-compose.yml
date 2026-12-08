@@ -29,6 +29,23 @@ services:
       interval: 5s
       retries: 10
 
+  # Sauvegarde logique quotidienne des 5 bases vers le volume pgbackups (rétention 7 j).
+  # Détail : database/backups/README.md. Une passe manuelle : docker exec djassa-db-backup-1 sh /usr/local/bin/backup_loop.sh --once
+  db-backup:
+    image: postgres:16-alpine
+    command: ["sh", "/usr/local/bin/backup_loop.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD-requis}"
+      BACKUP_RETENTION_DAYS: "${BACKUP_RETENTION_DAYS:-7}"
+      BACKUP_INTERVAL_SECONDS: "${BACKUP_INTERVAL_SECONDS:-86400}"
+    volumes:
+      - pgbackups:/backups
+      - ./database/backups/backup_loop.sh:/usr/local/bin/backup_loop.sh:ro
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: unless-stopped
+
   redis:
     image: redis:7-alpine
     ports:
@@ -363,6 +380,7 @@ services:
 volumes:
   pgdata:
   redisdata:
+  pgbackups:
 
 networks:
   default:
