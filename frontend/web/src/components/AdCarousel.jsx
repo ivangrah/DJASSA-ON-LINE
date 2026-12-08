@@ -3,33 +3,13 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ChevronLeft, ChevronRight, Megaphone, Pause, Play, Tag } from 'lucide-react';
 import { api } from '../lib/api';
+import { FALLBACK_ADS } from '../lib/adsFallback';
 import { isExternalUrl, publicitesFromResponse, safeUrl, sortPublicites } from '../lib/affichage';
 import { CONDITION_LABELS, formatFCFA } from '../lib/format';
 
 // Publicités de secours quand le catalogue n'a pas encore chargé assez d'annonces
-const FALLBACKS = [
-  {
-    image: '/images/hero-shopping-bags.webp',
-    kicker: 'Occasion & Troc',
-    title: "L'occasion n'attend pas.",
-    sub: 'Des milliers d’annonces à Abidjan, remises en main propre.',
-    price: null,
-  },
-  {
-    image: '/images/hero-bags-burst.webp',
-    kicker: 'Boutiques Pro',
-    title: 'Les boutiques vérifiées.',
-    sub: 'Neuf garanti, vendeurs contrôlés, paiement séquestré.',
-    price: null,
-  },
-  {
-    image: '/images/illustrations/hero-cart-3d.webp',
-    kicker: 'Livraison Abidjan',
-    title: 'Livré en confiance.',
-    sub: 'Séquestre Mobile Money + PIN à la remise.',
-    price: null,
-  },
-];
+// (données dans src/lib/adsFallback.js, normalisées au format interne `ads`).
+const FALLBACKS = FALLBACK_ADS.map(({ img, ...ad }) => ({ ...ad, image: img, price: null }));
 
 /**
  * Carrousel publicitaire plein écran : les publicités actives administrées en tête
@@ -73,6 +53,8 @@ export default function AdCarousel({ products = [], onBrowse }) {
         price: formatFCFA(p.prix_actuel ?? p.prix),
       }));
 
+    // Aucune vraie annonce : on montre les 7 visuels de secours en entier.
+    if (real.length === 0) return FALLBACKS;
     return [...real, ...FALLBACKS].slice(0, 3);
   }, [products, publicitesData]);
 
@@ -140,8 +122,8 @@ export default function AdCarousel({ products = [], onBrowse }) {
             </Link>
           </div>
 
-          {/* Puces + flèches sous le texte */}
-          <div className="mt-6 flex items-center gap-2">
+          {/* Puces + flèches sous le texte (7 visuels de secours possibles : la rangée passe à la ligne sur petit écran) */}
+          <div className="mt-6 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setIndex((i) => (i - 1 + ads.length) % ads.length)}
@@ -150,13 +132,13 @@ export default function AdCarousel({ products = [], onBrowse }) {
             >
               <ChevronLeft size={16} strokeWidth={3} />
             </button>
-            <div className="flex items-center">
+            <div className="flex flex-wrap items-center">
               {ads.map((_, i) => (
                 <button
                   key={i}
                   type="button"
                   onClick={() => setIndex(i)}
-                  aria-label={`Publicité ${i + 1}`}
+                  aria-label={`Publicité ${i + 1} sur ${ads.length}`}
                   aria-current={i === safeIndex ? 'true' : undefined}
                   className="flex h-11 w-11 items-center justify-center rounded-[5px]"
                 >
@@ -195,7 +177,9 @@ export default function AdCarousel({ products = [], onBrowse }) {
                 src={a.image}
                 alt=""
                 aria-hidden={i !== safeIndex}
-                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${i === safeIndex ? 'opacity-100' : 'opacity-0'}`}
+                width={a.width}
+                height={a.height}
+                className={`absolute inset-0 h-full w-full transition-opacity duration-700 ${a.fit === 'contain' ? 'object-contain p-4 sm:p-6' : 'object-cover'} ${i === safeIndex ? 'opacity-100' : 'opacity-0'}`}
                 loading="lazy"
                 decoding="async"
               />
