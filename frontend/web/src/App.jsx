@@ -19,6 +19,8 @@ const Messages = lazy(() => import('./pages/Messages'));
 const Publish = lazy(() => import('./pages/Publish'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const ChoisirOffre = lazy(() => import('./pages/ChoisirOffre'));
 const DashboardParticulier = lazy(() => import('./pages/particulier/DashboardParticulier'));
@@ -131,6 +133,8 @@ export default function App() {
         />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

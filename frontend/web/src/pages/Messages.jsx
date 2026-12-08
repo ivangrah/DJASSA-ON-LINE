@@ -14,6 +14,7 @@ import { useToast } from '../context/ToastContext';
 import { BARTER_STATUS, CONDITION_LABELS, formatFCFA, timeAgo } from '../lib/format';
 import { Avatar, EmptyState, Modal, PinInput, Spinner } from '../components/ui';
 import BarterModal from '../components/BarterModal';
+import CashHandoffCard from '../components/CashHandoffCard';
 import {
   playButtonClick, playErrorThud, playMessageReceived, playMessageSent, playSuccessChord,
 } from '../utils/soundEffects';
@@ -1013,6 +1014,7 @@ function ArticleActionCard({ article, status }) {
 function Summary({ conversation, status, onClose, embedded = false }) {
   const article = conversation?.article;
   const last = conversation?.dernier_message;
+  const transactionId = conversation?.transaction_id ?? article?.transaction_id;
   const amount = article ? (article.prix_actuel ?? article.prix ?? 0) : (last?.payload?.montant_fcfa ?? 0);
   const soulte = last?.payload?.montant_soulte_fcfa ?? 0;
   const progress = STATUS_PROGRESS[status] ?? 20;
@@ -1088,6 +1090,13 @@ function Summary({ conversation, status, onClose, embedded = false }) {
             </ol>
           </div>
         </div>
+
+        {/* Rendez-vous et remise en espèces (paiement à la remise) */}
+        {transactionId && (
+          <div className="px-4 pb-3">
+            <CashHandoffCard transactionId={transactionId} />
+          </div>
+        )}
 
         <div className="px-4 pb-3">
           <div className="rounded-[5px] bg-white p-3 shadow-card">

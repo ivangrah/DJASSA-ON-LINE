@@ -460,7 +460,7 @@ export default function Login() {
                   </button>
                 </div>
               </div>
-              <button type="button" onClick={() => toast.info('Contactez le support Djassa pour réinitialiser votre mot de passe.')} className="flex min-h-[44px] w-full items-center justify-end px-2 text-right font-DM-Sans text-xs font-semibold text-djassa-black/70 hover:text-djassa-red">Mot de passe oublié ?</button>
+              <button type="button" onClick={() => navigate('/forgot-password')} className="flex min-h-[44px] w-full items-center justify-end px-2 text-right font-DM-Sans text-xs font-semibold text-djassa-black/70 hover:text-djassa-red">Mot de passe oublié ?</button>
 
               <button type="submit" className="mt-2 w-full rounded-[5px] bg-[#780000] border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] py-3 font-spacegrotesk text-[12px] font-extrabold uppercase tracking-wide text-white shadow-[0_8px_20px_rgba(120,0,0,0.28)] transition hover:bg-[#780000] active:scale-[0.98]" disabled={loading}>
                 {loading ? <Spinner size={16} className="" /> : 'Se connecter'}

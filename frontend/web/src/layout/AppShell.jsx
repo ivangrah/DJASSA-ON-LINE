@@ -8,7 +8,7 @@ import BottomTabBar from './BottomTabBar';
 export default function AppShell() {
   const { pathname } = useLocation();
   const { dashboardPath } = useAuth();
-  const isAuthPage = pathname === '/login' || pathname === '/register';
+  const isAuthPage = ['/login', '/register', '/forgot-password', '/reset-password'].includes(pathname);
 
   useEffect(() => {
     window.scrollTo(0, 0);
