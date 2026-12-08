@@ -173,9 +173,41 @@ class PasswordResetTest extends TestCase
 
         $this->verifier('999999')
             ->assertStatus(422)
-            ->assertExactJson(['message' => PasswordResetService::MESSAGE_CODE_INVALIDE]);
+            ->assertExactJson(['message' => PasswordResetService::MESSAGE_CODE_INVALIDE, 'essais_restants' => 4]);
 
         $this->assertSame(1, (int) DB::table('password_reset_requests')->value('attempts'));
+    }
+
+    public function test_essais_restants_decremente_et_423_au_cinquieme_code_faux(): void
+    {
+        $user = $this->user();
+        $this->demande($user);
+
+        foreach ([4, 3, 2, 1] as $restants) {
+            $this->verifier('999999')
+                ->assertStatus(422)
+                ->assertExactJson(['message' => PasswordResetService::MESSAGE_CODE_INVALIDE, 'essais_restants' => $restants]);
+        }
+
+        // 5e échec : demande invalidée, verrou explicite pour l'UI.
+        $this->verifier('999999')
+            ->assertStatus(423)
+            ->assertExactJson(['message' => PasswordResetService::MESSAGE_CODE_INVALIDE, 'essais_restants' => 0]);
+    }
+
+    public function test_un_bon_code_apres_verrouillage_echoue_aussi(): void
+    {
+        $user = $this->user();
+        $this->demande($user);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->verifier('999999');
+        }
+
+        $this->verifier(self::CODE)
+            ->assertStatus(423)
+            ->assertExactJson(['message' => PasswordResetService::MESSAGE_CODE_INVALIDE, 'essais_restants' => 0]);
+        $this->assertSame(0, DB::table('password_reset_requests')->whereNotNull('reset_token_hash')->count());
     }
 
     public function test_verify_code_expire_422_generique(): void
@@ -185,7 +217,7 @@ class PasswordResetTest extends TestCase
 
         $this->verifier(self::CODE)
             ->assertStatus(422)
-            ->assertExactJson(['message' => PasswordResetService::MESSAGE_CODE_INVALIDE]);
+            ->assertExactJson(['message' => PasswordResetService::MESSAGE_CODE_INVALIDE, 'essais_restants' => 4]);
     }
 
     public function test_cinq_codes_faux_invalident_la_demande(): void
@@ -193,12 +225,13 @@ class PasswordResetTest extends TestCase
         $user = $this->user();
         $this->demande($user);
 
-        for ($i = 0; $i < 5; $i++) {
+        for ($i = 0; $i < 4; $i++) {
             $this->verifier('999999')->assertStatus(422);
         }
+        $this->verifier('999999')->assertStatus(423);
 
         // Même le bon code échoue après 5 échecs.
-        $this->verifier(self::CODE)->assertStatus(422);
+        $this->verifier(self::CODE)->assertStatus(423);
         $this->assertNotNull(DB::table('password_reset_requests')->value('consumed_at'));
     }
 

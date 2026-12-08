@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -101,6 +102,9 @@ class PasswordResetService
             ]);
         });
 
+        // Nouveau code = nouveaux essais (compteur de réponse anti-énumération).
+        Cache::forget($this->cleTentatives($user->email));
+
         return ['email' => $user->email, 'code' => $code];
     }
 
@@ -108,11 +112,17 @@ class PasswordResetService
      * Vérifie le code et, s'il est valide, le consomme en émettant un
      * reset_token remis en clair à l'appelant (jamais persisté en clair).
      *
-     * @return string|null reset_token, ou null (code faux/expiré/consommé/verrouillé)
+     * `essais_restants` est fourni dans TOUS les cas d'échec (même sans demande
+     * ouverte) via un compteur uniforme par adresse : la réponse ne révèle
+     * jamais si l'adresse existe. `verrouille` passe à true au 5e échec.
+     *
+     * @return array{reset_token: ?string, essais_restants: int, verrouille: bool}
      */
-    public function verifierCode(string $email, string $code): ?string
+    public function verifierCode(string $email, string $code): array
     {
-        return DB::transaction(function () use ($email, $code): ?string {
+        $cle = $this->cleTentatives($email);
+
+        $resultat = DB::transaction(function () use ($email, $code): ?string {
             $demande = $this->demandeOuverte($email);
             if ($demande === null) {
                 return null;
@@ -148,6 +158,31 @@ class PasswordResetService
 
             return $token;
         });
+
+        if ($resultat !== null) {
+            Cache::forget($cle);
+
+            return ['reset_token' => $resultat, 'essais_restants' => 0, 'verrouille' => false];
+        }
+
+        // Échec (code faux/expiré/consommé, demande absente) : compteur uniforme.
+        $tentatives = $this->incrementerTentatives($cle);
+        $restants = max(0, (int) config('password_reset.max_attempts', 5) - $tentatives);
+
+        return ['reset_token' => null, 'essais_restants' => $restants, 'verrouille' => $restants === 0];
+    }
+
+    /** Clé du compteur d'essais par adresse (jamais l'adresse en clair dans la clé). */
+    private function cleTentatives(string $email): string
+    {
+        return 'password-reset-verify:'.hash('sha256', mb_strtolower(trim($email)));
+    }
+
+    private function incrementerTentatives(string $cle): int
+    {
+        Cache::add($cle, 0, now()->addMinutes((int) config('password_reset.ttl_minutes', 15)));
+
+        return (int) Cache::increment($cle);
     }
 
     /**

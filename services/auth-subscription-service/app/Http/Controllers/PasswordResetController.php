@@ -40,14 +40,20 @@ class PasswordResetController extends Controller
             'code' => ['required', 'string', 'max:12'],
         ]);
 
-        $resetToken = $this->resets->verifierCode($data['email'], $data['code']);
+        $resultat = $this->resets->verifierCode($data['email'], $data['code']);
 
-        if ($resetToken === null) {
-            return response()->json(['message' => PasswordResetService::MESSAGE_CODE_INVALIDE], 422);
+        if ($resultat['reset_token'] !== null) {
+            // Le jeton en clair n'est renvoyé qu'ici, une seule fois.
+            return response()->json(['reset_token' => $resultat['reset_token']]);
         }
 
-        // Le jeton en clair n'est renvoyé qu'ici, une seule fois.
-        return response()->json(['reset_token' => $resetToken]);
+        $corps = [
+            'message' => PasswordResetService::MESSAGE_CODE_INVALIDE,
+            'essais_restants' => $resultat['essais_restants'],
+        ];
+
+        // 423 au 5e échec : la demande est invalidée (message toujours générique).
+        return response()->json($corps, $resultat['verrouille'] ? 423 : 422);
     }
 
     /** POST /api/v1/auth/reset-password {email, reset_token, password, password_confirmation} */
