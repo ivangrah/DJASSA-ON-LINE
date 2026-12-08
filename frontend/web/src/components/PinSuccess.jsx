@@ -60,7 +60,7 @@ export default function PinSuccess({ amount, onClose }) {
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-6" role="alertdialog" aria-modal="true" aria-label="Fonds libérés">
       <div className="absolute inset-0 bg-djassa-black/60" onClick={onClose} aria-hidden="true" />
 
-      <div className="pin-success-pop relative flex w-full max-w-xs flex-col items-center rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] px-6 pb-6 pt-7 text-center shadow-2xl">
+      <div className="pin-success-pop relative flex max-h-[90dvh] w-full max-w-xs flex-col items-center overflow-y-auto overscroll-contain rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] px-6 pb-6 pt-7 text-center shadow-2xl">
         <button onClick={onClose} className="absolute right-3 top-3 flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-[5px] text-djassa-black/70 transition hover:bg-djassa-cloud" aria-label="Fermer">
           <X size={20} />
         </button>

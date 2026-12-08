@@ -208,12 +208,12 @@ export default function Login() {
   };
 
   return (
-    <div ref={scope} data-reveal className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center bg-[#F1F5F9] px-4 py-8 sm:px-6">
+    <div ref={scope} data-reveal className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center bg-[#F1F5F9] px-4 py-8 sm:px-6 md:h-dvh md:min-h-0 md:overflow-hidden">
       {/* Carte blanche arrondie */}
-      <div className="grid w-full max-w-6xl overflow-hidden rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-[0_20px_60px_rgba(18,18,18,0.08)] md:grid-cols-2">
+      <div className="grid w-full max-w-6xl overflow-hidden rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-[0_20px_60px_rgba(18,18,18,0.08)] md:h-full md:grid-cols-2 md:grid-rows-1">
 
         {/* Panneau rouge vif */}
-        <div className="relative hidden min-h-[380px] flex-col overflow-hidden bg-[#780000] p-5 text-white sm:min-h-[460px] sm:p-8 md:flex md:min-h-[520px] md:p-9">
+        <div className="relative hidden min-h-[380px] flex-col overflow-hidden bg-[#780000] p-5 text-white sm:min-h-[460px] sm:p-8 md:flex md:min-h-0 md:p-9">
           {/* dégradé vers un rouge plus soutenu */}
           <div className="absolute inset-0 bg-gradient-to-br from-[#780000] via-[#780000] to-[#780000]" aria-hidden="true" />
 
@@ -241,18 +241,18 @@ export default function Login() {
           </div>
 
           {/* Illustration — panier avec produits flottants */}
-          <div className="relative z-10 mt-auto flex flex-1 items-end justify-center pt-1 md:pt-3">
+          <div className="relative z-10 mt-auto flex min-h-0 flex-1 items-end justify-center pt-1 md:pt-3">
             <img
               src="/images/illustrations/cart-3d-phone.webp"
               alt="Panier Djassa sur mobile — achats en ligne"
-              className="art-warm h-40 w-auto max-w-[90%] select-none object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.25)] sm:h-56 md:h-[380px] lg:h-[440px]"
+              className="art-warm h-auto max-h-40 w-auto max-w-[90%] select-none object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,0.25)] sm:max-h-56 md:max-h-full"
              loading="lazy" decoding="async" />
           </div>
         </div>
 
         {/* Formulaire */}
-        <div className="flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-9 md:px-16 lg:px-24">
-          <div className="mx-auto w-full max-w-sm">
+        <div className="flex flex-col px-5 py-8 sm:px-10 sm:py-9 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:px-16 lg:px-24">
+          <div className="mx-auto my-auto w-full max-w-sm">
             {/* Retour à l'accueil — mobile uniquement */}
             <Link to="/" className="mb-6 inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-gray/15 px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-black transition hover:bg-djassa-red/10 md:hidden">
               <ArrowLeft size={24} strokeWidth={2.8} /> Retour à l'accueil
@@ -494,15 +494,6 @@ export default function Login() {
             <p className="mt-6 text-center font-DM-Sans text-xs text-djassa-black/70">
               Pas encore de compte ? <Link to="/register" className="font-spacegrotesk font-extrabold text-[#780000] hover:underline">S'inscrire</Link>
             </p>
-
-            {/* Démo repliée */}
-            <details className="group mt-4 rounded-[5px] bg-djassa-cloud/50 px-3 py-2">
-              <summary className="cursor-pointer font-DM-Sans text-xs font-semibold text-djassa-black/70">Comptes de démonstration</summary>
-              <div className="mt-1.5 space-y-0.5 font-DM-Sans text-xs text-djassa-black/70">
-                <p><code>koffi@djassaonline.ci</code> / <code>password</code> — particulier</p>
-                <p><code>bakayoko@djassaonline.ci</code> / <code>password</code> — pro</p>
-              </div>
-            </details>
               </>
             )}
           </div>

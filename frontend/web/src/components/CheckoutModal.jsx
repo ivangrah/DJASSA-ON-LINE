@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, ExternalLink, Lock, ShieldCheck, Smartphone, Wallet } from 'lucide-react';
 import { api } from '../lib/api';
+import { safeUrl } from '../lib/affichage';
 import { formatFCFA } from '../lib/format';
 import { Modal, Spinner } from './ui';
 import { useToast } from '../context/ToastContext';
@@ -66,6 +67,9 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
     onClose?.();
   };
 
+  // payment_url vient du serveur : jamais de javascript:/data:/protocol-relative.
+  const paymentUrl = safeUrl(session?.payment_url);
+
   return (
     <Modal open={open} onClose={reset} title={step === 'held' ? 'Paiement sécurisé' : 'Récapitulatif de commande'}>
       {step === 'recap' && (
@@ -118,10 +122,14 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
                 <p className="font-spacegrotesk font-bold">Mode démonstration (sans clés GeniusPay)</p>
                 <p className="mt-1">Sur un vrai appareil, vous seriez redirigé vers le widget Mobile Money. Ici, simulez la confirmation de paiement :</p>
               </div>
-            ) : (
-              <a href={session.payment_url} target="_blank" rel="noreferrer" className="btn-black mt-4 w-full">
+            ) : paymentUrl ? (
+              <a href={paymentUrl} target="_blank" rel="noreferrer" className="btn-black mt-4 w-full">
                 Ouvrir le widget GeniusPay <ExternalLink size={16} />
               </a>
+            ) : (
+              <p className="mt-4 w-full rounded-[5px] bg-amber-50 p-3 text-xs text-amber-900">
+                Lien de paiement indisponible. Fermez cette fenêtre et réessayez.
+              </p>
             )}
           </div>
 

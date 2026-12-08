@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { safeUrl } from '../lib/affichage';
 import { ConfirmModal, Spinner } from '../components/ui';
 
 const FREE_FEATURES = [
@@ -61,7 +62,9 @@ export default function ChoisirOffre() {
     try {
       const data = await selectPlan(plan);
       toast.success(data.message);
-      navigate(data.redirect_to ?? destination, { replace: true });
+      // redirect_to vient du serveur : jamais d'externe, fallback sur la destination connue.
+      const redirectTo = safeUrl(data.redirect_to);
+      navigate(redirectTo?.startsWith('/') ? redirectTo : destination, { replace: true });
     } catch (error) {
       toast.error(error.response?.data?.message ?? 'Impossible d’activer cette offre.');
     } finally {

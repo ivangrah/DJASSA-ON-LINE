@@ -182,7 +182,7 @@ export default function MaBoutique() {
         <div className="space-y-5">
           <PageHead eyebrow="Ma boutique" title="Boutique & stocks neufs" subtitle="La création de boutique est réservée aux comptes vendeur_pro. Ce compte est en mode supervision." />
           <div className="rounded-[5px] bg-amber-50 p-5 text-[12px] text-amber-900">
-            Utilisez un compte <strong>vendeur_pro</strong> (ex. <code>bakayoko@djassaonline.ci</code>) pour gérer une boutique et ses stocks.
+            Utilisez un compte <strong>vendeur_pro</strong> pour gérer une boutique et ses stocks.
           </div>
         </div>
       );

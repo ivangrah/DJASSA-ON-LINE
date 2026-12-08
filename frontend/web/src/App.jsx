@@ -8,7 +8,7 @@ import { useAuth } from './context/AuthContext';
 import AppShell from './layout/AppShell';
 import ParticulierLayout from './layout/ParticulierLayout';
 import ProLayout from './layout/ProLayout';
-import { RequireAuth, OnboardingGuard, ParticulierRoute, ProRoute, AdminRoute } from './components/RouteGuards';
+import { RequireAuth, OnboardingGuard, ParticulierRoute, ParticulierOuLivreurRoute, ProRoute, AdminRoute } from './components/RouteGuards';
 
 const Feed = lazy(() => import('./pages/Feed'));
 const ProductDetail = lazy(() => import('./pages/ProductDetail'));
@@ -22,6 +22,7 @@ const Register = lazy(() => import('./pages/Register'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const ChoisirOffre = lazy(() => import('./pages/ChoisirOffre'));
 const DashboardParticulier = lazy(() => import('./pages/particulier/DashboardParticulier'));
+const DevenirLivreur = lazy(() => import('./pages/particulier/DevenirLivreur'));
 const DashboardPro = lazy(() => import('./pages/pro/DashboardPro'));
 const MaBoutique = lazy(() => import('./pages/pro/MaBoutique'));
 const TrocsPro = lazy(() => import('./pages/pro/TrocsPro'));
@@ -124,6 +125,10 @@ export default function App() {
           element={<RequireAuth><OnboardingGuard><Publish /></OnboardingGuard></RequireAuth>}
         />
         <Route path="/moi" element={<RequireAuth><DashboardRedirect /></RequireAuth>} />
+        <Route
+          path="/devenir-livreur"
+          element={<ParticulierOuLivreurRoute><DevenirLivreur /></ParticulierOuLivreurRoute>}
+        />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="*" element={<NotFound />} />

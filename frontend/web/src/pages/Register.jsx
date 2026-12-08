@@ -87,11 +87,11 @@ export default function Register() {
   };
 
   return (
-    <div ref={scope} data-reveal className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center bg-[#F1F5F9] px-4 py-8 sm:px-6">
-      <div className="grid w-full max-w-6xl overflow-hidden rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-[0_20px_60px_rgba(18,18,18,0.08)] md:grid-cols-2">
+    <div ref={scope} data-reveal className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center bg-[#F1F5F9] px-4 py-8 sm:px-6 md:h-dvh md:min-h-0 md:overflow-hidden">
+      <div className="grid w-full max-w-6xl overflow-hidden rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-[0_20px_60px_rgba(18,18,18,0.08)] md:h-full md:grid-cols-2 md:grid-rows-1">
 
         {/* Panneau rouge — illustration panier avec produits flottants */}
-        <div className="relative hidden min-h-[380px] flex-col overflow-hidden bg-[#780000] p-5 text-white sm:min-h-[460px] sm:p-8 md:flex md:min-h-[520px] md:p-9">
+        <div className="relative hidden min-h-[380px] flex-col overflow-hidden bg-[#780000] p-5 text-white sm:min-h-[460px] sm:p-8 md:flex md:min-h-0 md:p-9">
           <div className="absolute inset-0 bg-gradient-to-br from-[#780000] via-[#780000] to-[#780000]" aria-hidden="true" />
 
           <Link to="/" className="absolute right-8 top-8 z-20 inline-flex items-center gap-1.5 rounded-[5px] bg-white/15 px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-white/25">
@@ -117,14 +117,14 @@ export default function Register() {
             </div>
           </div>
 
-          <div className="relative z-10 mt-auto flex flex-1 items-end justify-center pt-2">
-            <img src="/images/auth-cart-floating.webp" alt="Panier de shopping Djassa avec produits flottants" className="art-warm h-56 w-auto max-w-[85%] select-none object-contain drop-shadow-[0_20px_40px_rgba(0,0,0,0.3)] sm:h-64 md:h-[360px]"  loading="lazy" decoding="async" />
+          <div className="relative z-10 mt-auto flex min-h-0 flex-1 items-end justify-center pt-2">
+            <img src="/images/auth-cart-floating.webp" alt="Panier de shopping Djassa avec produits flottants" className="art-warm h-auto max-h-56 w-auto max-w-[85%] select-none object-contain drop-shadow-[0_20px_40px_rgba(0,0,0,0.3)] sm:max-h-64 md:max-h-full"  loading="lazy" decoding="async" />
           </div>
         </div>
 
         {/* Formulaire étape par étape */}
-        <div className="flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-9 md:px-14 lg:px-20">
-          <div className="mx-auto w-full max-w-sm">
+        <div className="flex flex-col px-5 py-8 sm:px-10 sm:py-9 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:px-14 lg:px-20">
+          <div className="mx-auto my-auto w-full max-w-sm">
             {/* Retour mobile */}
             <Link to="/" className="mb-5 inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-gray/15 px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-black transition hover:bg-djassa-red/10 md:hidden">
               <ArrowLeft size={16} strokeWidth={2.8} /> Retour à l'accueil

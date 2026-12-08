@@ -6,6 +6,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 // Le service possède son propre vendor/ (composer.json + composer.lock).
 // Ce chargeur prépend garantit que App\ et Tests\ désignent LES FICHIERS DU SERVICE,
@@ -21,7 +22,20 @@ spl_autoload_register(function (string $class): void {
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(api: __DIR__.'/../routes/api.php', apiPrefix: '', health: '/up')
-    ->withMiddleware(fn (Middleware $middleware) => $middleware->append(\App\Http\Middleware\MaintenanceMode::class))
+    ->withMiddleware(function (Middleware $middleware): void {
+        // IP client réelle derrière le gateway : en-têtes proxy acceptés UNIQUEMENT
+        // depuis le réseau Docker interne djassa-net (172.20.0.0/16, gateway actuel
+        // 172.20.0.16, aucune IP statique dans docker-compose). Sans cela $request->ip()
+        // vaut l'IP du conteneur gateway pour tous les clients (limite PIN par IP partagée).
+        $middleware->trustProxies(
+            at: ['172.20.0.0/16'],
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_HOST
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO,
+        );
+        $middleware->append(\App\Http\Middleware\MaintenanceMode::class);
+    })
     ->withExceptions(fn (Exceptions $exceptions) => null)
     ->withCommands([ReconcilierEscrow::class, VerifierDelaisEscrow::class])
     ->withSchedule(function (Schedule $schedule): void {

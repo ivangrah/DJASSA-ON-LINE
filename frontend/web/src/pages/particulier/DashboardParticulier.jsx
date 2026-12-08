@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle, ArrowLeftRight, ArrowRight, ArrowUpRight, BadgeCheck, Check, Clock3, Download,
   Eye, Heart, Inbox, LayoutList, LockKeyhole, Package, PlusCircle,
-  ShoppingBag, Store, Trash2, X,
+  ShoppingBag, Store, Trash2, Truck, X,
 } from 'lucide-react';
 import { api, downloadAuthenticated } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
@@ -205,6 +205,18 @@ export default function DashboardParticulier() {
         </div>
         <Link to="/choisir-offre" className="inline-flex items-center gap-1.5 rounded-[5px] px-3 py-1.5 font-spacegrotesk text-xs font-extrabold text-djassa-red transition hover:bg-djassa-red hover:text-white">
           Passer Pro <ArrowUpRight size={16} />
+        </Link>
+      </div>
+
+      {/* Encart livreur : candidature KYC et suivi de l'état */}
+      <div className="flex flex-wrap items-center gap-3 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card px-4 py-3">
+        <span className="flex h-8 w-8 items-center justify-center rounded-[5px] bg-djassa-red/10 text-djassa-red"><Truck size={16} /></span>
+        <div className="min-w-0 flex-1">
+          <p className="font-spacegrotesk text-xs font-extrabold">Devenir livreur</p>
+          <p className="text-xs text-djassa-black/45">Déposez votre candidature KYC et suivez son état.</p>
+        </div>
+        <Link to="/devenir-livreur" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] px-3 py-1.5 font-spacegrotesk text-xs font-extrabold text-djassa-red transition hover:bg-djassa-red hover:text-white">
+          Ouvrir <ArrowRight size={16} />
         </Link>
       </div>
 

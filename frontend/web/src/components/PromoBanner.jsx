@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Megaphone } from 'lucide-react';
 import { api } from '../lib/api';
-import { isExternalUrl, publicitesFromResponse, sortPublicites } from '../lib/affichage';
+import { isExternalUrl, publicitesFromResponse, safeUrl, sortPublicites } from '../lib/affichage';
 
 /**
  * Bandeau promo administrable (type=promo), affiché au-dessus des offres.
@@ -20,14 +20,18 @@ export default function PromoBanner() {
   const promo = useMemo(() => sortPublicites(publicitesFromResponse(data))[0], [data]);
   if (!promo) return null;
 
-  const ctaUrl = promo.cta_url || '#feed';
+  // cta_url vient du serveur : ancre interne, externe http(s) ou route React,
+  // toute autre valeur (javascript:, //evil, data:…) retombe sur l'accueil.
+  const rawCtaUrl = promo.cta_url || '#feed';
+  const anchor = /^#[A-Za-z][\w-]*$/.test(rawCtaUrl) ? rawCtaUrl : null;
+  const ctaUrl = anchor ?? safeUrl(rawCtaUrl) ?? '/';
   const ctaLabel = promo.cta_label || 'En profiter';
   const ctaClass = 'inline-flex h-11 shrink-0 items-center gap-2 rounded-[5px] bg-white px-5 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.14em] text-djassa-red transition hover:bg-djassa-black hover:text-white active:scale-95';
 
-  const cta = isExternalUrl(ctaUrl) ? (
+  const cta = anchor ? (
+    <a href={anchor} className={ctaClass}>{ctaLabel} <ArrowRight size={16} strokeWidth={3} /></a>
+  ) : isExternalUrl(ctaUrl) ? (
     <a href={ctaUrl} target="_blank" rel="noreferrer" className={ctaClass}>{ctaLabel} <ArrowRight size={16} strokeWidth={3} /></a>
-  ) : ctaUrl.startsWith('#') ? (
-    <a href={ctaUrl} className={ctaClass}>{ctaLabel} <ArrowRight size={16} strokeWidth={3} /></a>
   ) : (
     <Link to={ctaUrl} className={ctaClass}>{ctaLabel} <ArrowRight size={16} strokeWidth={3} /></Link>
   );

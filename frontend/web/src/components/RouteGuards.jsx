@@ -65,6 +65,27 @@ export function ParticulierRoute({ children }) {
 }
 
 /**
+ * Candidature livreur — ouverte au particulier et au livreur approuvé.
+ * Après approbation le rôle devient « livreur » : ParticulierRoute le renverrait au marché.
+ */
+export function ParticulierOuLivreurRoute({ children }) {
+  const { isAuthenticated, user, needsPlan, isAdmin, authResolved } = useAuth();
+  const location = useLocation();
+
+  if (!authResolved) return <AuthGateLoader />;
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
+  }
+  if (!user) return <AuthGateLoader />;
+  if (needsPlan && !isAdmin) return <Navigate to="/choisir-offre" replace />;
+  if (user.role === 'vendeur_pro') return <Navigate to="/dashboard-pro" replace />;
+  if (user.role === 'admin') return <Navigate to="/admin" replace />;
+  if (user.role !== 'particulier' && user.role !== 'livreur') return <Navigate to="/" replace />;
+
+  return children ?? <Outlet />;
+}
+
+/**
  * Espace Vendeur Pro — hermétique.
  * Un particulier qui tente /dashboard-pro est renvoyé vers /dashboard.
  * L'administrateur conserve un accès de supervision.

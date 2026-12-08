@@ -28,8 +28,8 @@ export default function LoginScreen() {
   const navigation = useNavigation();
   const { login, loginWithGoogle } = useAuth();
   const toast = useToast();
-  const [email, setEmail] = useState(SHOW_DEMO_DEV ? 'koffi@djassaonline.ci' : '');
-  const [password, setPassword] = useState(SHOW_DEMO_DEV ? 'password' : '');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -137,12 +137,6 @@ export default function LoginScreen() {
           <TouchableOpacity onPress={() => navigation.navigate('Register')} style={styles.switchRow} accessibilityRole="button">
             <Text style={styles.switchText}>Pas encore de compte ? <Text style={styles.switchLink}>Créer mon compte</Text></Text>
           </TouchableOpacity>
-
-          {SHOW_DEMO_DEV && (
-            <View style={styles.demoBox}>
-              <Text style={styles.demoText}>Démo — koffi@djassaonline.ci / password (particulier){'\n'}bakayoko@djassaonline.ci / password (Quincaillerie Moderne)</Text>
-            </View>
-          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -185,7 +179,4 @@ const styles = StyleSheet.create({
   switchRow: { alignItems: 'center', justifyContent: 'center', marginTop: 12, minHeight: 44 },
   switchText: { fontFamily: Polices.inter, fontSize: 13, color: Couleurs.slate },
   switchLink: { color: Couleurs.red, fontFamily: Polices.interSemi },
-
-  demoBox: { backgroundColor: Couleurs.surface1, borderRadius: 12, padding: 10, marginTop: 14 },
-  demoText: { fontFamily: Polices.inter, fontSize: 12, color: Couleurs.slate, lineHeight: 17, textAlign: 'center' },
 });

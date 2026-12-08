@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams, Link } from 'react-router-dom';
 import { gsap } from 'gsap';
@@ -1024,8 +1025,8 @@ function Summary({ conversation, status, onClose, embedded = false }) {
   }[status];
 
   return (
-    <aside className={`${embedded ? 'h-full w-full' : 'h-full w-[min(88vw,340px)]'} flex flex-col overflow-y-auto bg-[#F7F7F7]`} aria-label="Récapitulatif de transaction">
-      <div className="flex items-center justify-between px-4 pb-2 pt-4">
+    <aside className={`${embedded ? 'h-full w-full' : 'h-full w-[min(88vw,340px)]'} flex flex-col overflow-hidden bg-[#F7F7F7]`} aria-label="Récapitulatif de transaction">
+      <div className="flex shrink-0 items-center justify-between px-4 pb-2 pt-4">
         <h3 className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>Récapitulatif</h3>
         {!embedded && (
           <button type="button" onClick={onClose} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] bg-white text-[#121212]/60 transition hover:bg-[#121212] hover:text-white" aria-label="Fermer le récapitulatif">
@@ -1034,70 +1035,72 @@ function Summary({ conversation, status, onClose, embedded = false }) {
         )}
       </div>
 
-      <div className="px-4 pb-3">
-        <div className="rounded-[5px] bg-white p-3 shadow-card">
-          <div className="flex items-center gap-2.5">
-            <ArticleThumb article={article} className="h-12 w-12" />
-            <div className="min-w-0 flex-1">
-              <p className="line-clamp-2 text-xs font-extrabold leading-snug text-[#121212]" style={{ fontFamily: FONT_TITLE }}>
-                {article?.titre ?? 'Aucun article lié'}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3">
+        <div className="px-4 pb-3">
+          <div className="rounded-[5px] bg-white p-3 shadow-card">
+            <div className="flex items-center gap-2.5">
+              <ArticleThumb article={article} className="h-12 w-12" />
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 text-xs font-extrabold leading-snug text-[#121212]" style={{ fontFamily: FONT_TITLE }}>
+                  {article?.titre ?? 'Aucun article lié'}
+                </p>
+                <p className="mt-1 text-[13px] font-extrabold text-[#780000]">{formatFCFA(amount)}</p>
+              </div>
+            </div>
+            {soulte > 0 && (
+              <div className="mt-2.5 flex items-center justify-between rounded-[5px] bg-[#EFEFEF] px-2.5 py-2 text-xs">
+                <span className="text-[#121212]/60">Soulte proposée</span>
+                <span className="font-extrabold text-[#780000]">{formatFCFA(soulte)}</span>
+              </div>
+            )}
+            {article?.condition && (
+              <p className="mt-2 text-xs font-extrabold uppercase tracking-wide text-[#121212]/55">
+                {CONDITION_LABELS[article.condition] ?? article.condition}
               </p>
-              <p className="mt-1 text-[13px] font-extrabold text-[#780000]">{formatFCFA(amount)}</p>
-            </div>
+            )}
           </div>
-          {soulte > 0 && (
-            <div className="mt-2.5 flex items-center justify-between rounded-[5px] bg-[#EFEFEF] px-2.5 py-2 text-xs">
-              <span className="text-[#121212]/60">Soulte proposée</span>
-              <span className="font-extrabold text-[#780000]">{formatFCFA(soulte)}</span>
-            </div>
-          )}
-          {article?.condition && (
-            <p className="mt-2 text-xs font-extrabold uppercase tracking-wide text-[#121212]/55">
-              {CONDITION_LABELS[article.condition] ?? article.condition}
-            </p>
-          )}
         </div>
-      </div>
 
-      {/* Carte séquestre — fort contraste #121212, barre #780000 */}
-      <div className="px-4 pb-3">
-        <div className="rounded-[5px] bg-[#121212] p-4 text-white shadow-card">
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.12em]" style={{ fontFamily: FONT_TITLE }}>
-              <LockKeyhole size={16} className="text-white" /> Séquestre Djassa
+        {/* Carte séquestre — fort contraste #121212, barre #780000 */}
+        <div className="px-4 pb-3">
+          <div className="rounded-[5px] bg-[#121212] p-4 text-white shadow-card">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-[0.12em]" style={{ fontFamily: FONT_TITLE }}>
+                <LockKeyhole size={16} className="text-white" /> Séquestre Djassa
+              </span>
+              <span className="rounded-[5px] bg-[#780000] px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide text-white">{status}</span>
+            </div>
+            <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-white/15" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Progression de la transaction">
+              <div className="h-full rounded-full bg-[#780000]" style={{ width: `${progress}%` }} />
+            </div>
+            <ol className="mt-3 space-y-1.5">
+              {['Paiement bloqué', 'Remise en main propre', 'Code PIN', 'Fonds libérés'].map((step, i) => {
+                const done = progress >= 100 || i < Math.floor(progress / 25);
+                return (
+                  <li key={step} className="flex items-center gap-2 text-xs">
+                    <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] ${done ? 'bg-[#780000] text-white' : 'bg-white/15 text-white/60'}`}>
+                      {done ? <CheckCheck size={16} /> : <span className="h-1.5 w-1.5 rounded-full bg-white/50" />}
+                    </span>
+                    <span className={done ? 'text-white/90' : 'text-white/55'}>{step}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </div>
+
+        <div className="px-4 pb-3">
+          <div className="rounded-[5px] bg-white p-3 shadow-card">
+            <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>Prochaine étape</p>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#121212]/65">{nextStep}</p>
+            <span className={`mt-2 inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-xs font-extrabold uppercase tracking-wide ${meta.pill}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} /> {status}
             </span>
-            <span className="rounded-[5px] bg-[#780000] px-2 py-0.5 text-xs font-extrabold uppercase tracking-wide text-white">{status}</span>
           </div>
-          <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-white/15" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Progression de la transaction">
-            <div className="h-full rounded-full bg-[#780000]" style={{ width: `${progress}%` }} />
-          </div>
-          <ol className="mt-3 space-y-1.5">
-            {['Paiement bloqué', 'Remise en main propre', 'Code PIN', 'Fonds libérés'].map((step, i) => {
-              const done = progress >= 100 || i < Math.floor(progress / 25);
-              return (
-                <li key={step} className="flex items-center gap-2 text-xs">
-                  <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] ${done ? 'bg-[#780000] text-white' : 'bg-white/15 text-white/60'}`}>
-                    {done ? <CheckCheck size={16} /> : <span className="h-1.5 w-1.5 rounded-full bg-white/50" />}
-                  </span>
-                  <span className={done ? 'text-white/90' : 'text-white/55'}>{step}</span>
-                </li>
-              );
-            })}
-          </ol>
         </div>
       </div>
 
-      <div className="px-4 pb-3">
-        <div className="rounded-[5px] bg-white p-3 shadow-card">
-          <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>Prochaine étape</p>
-          <p className="mt-1.5 text-xs leading-relaxed text-[#121212]/65">{nextStep}</p>
-          <span className={`mt-2 inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-xs font-extrabold uppercase tracking-wide ${meta.pill}`}>
-            <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} /> {status}
-          </span>
-        </div>
-      </div>
-
-      <div className="mt-auto px-4 pb-4">
+      <div className="shrink-0 px-4 pb-4 pt-1">
         <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#780000]" style={{ fontFamily: FONT_TITLE }}>Actions rapides</p>
         <div className="mt-2 grid gap-1.5">
           <Link to={conversationArticleId(conversation) ? `/article/${conversationArticleId(conversation)}` : '/'} onClick={() => playButtonClick()} className="flex items-center gap-2 rounded-[5px] bg-white px-3 py-2 min-h-[44px] text-xs font-bold text-[#121212]/75 transition hover:bg-[#EFEFEF]">
@@ -1119,13 +1122,15 @@ function SummaryDrawer({ conversation, status, onClose }) {
     const tween = gsap.fromTo(panelRef.current, { xPercent: 100 }, { xPercent: 0, duration: 0.32, ease: 'power3.out' });
     return () => tween.kill();
   }, []);
-  return (
+  // Portal vers body : même raison que Modal (ancêtre routé transformé → fixed décalé).
+  return createPortal(
     <div className="fixed inset-0 z-[80] flex justify-end" role="dialog" aria-modal="true" aria-label="Récapitulatif de transaction">
       <button type="button" className="absolute inset-0 bg-[#121212]/60" onClick={onClose} aria-label="Fermer le récapitulatif" />
       <div ref={panelRef} className="relative h-full shadow-pop">
         <Summary conversation={conversation} status={status} onClose={onClose} />
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

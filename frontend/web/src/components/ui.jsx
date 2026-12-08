@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, X } from 'lucide-react';
 import { gsap } from 'gsap';
 import { playErrorThud } from '../utils/soundEffects';
@@ -181,25 +182,28 @@ export function Modal({ open, onClose, title, children, wide = false, footer, pa
 
   if (!open) return null;
 
-  return (
+  // Portal vers body : échappe à tout ancêtre transformé (ex. MAIN.route-enter, will-change: transform)
+  // qui deviendrait le bloc conteneur du position:fixed et décalerait l'overlay.
+  return createPortal(
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6" role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : 'Boîte de dialogue'}>
       <button className="absolute inset-0 bg-djassa-black/60" onClick={onClose} aria-label="Fermer" />
       <div
         ref={(node) => { panelRef.current = node; if (panelRefProp) panelRefProp.current = node; }}
         tabIndex={-1}
-        className={`relative w-full outline-none ${wide ? 'max-w-xl' : 'max-w-md'} max-h-[calc(100vh-2rem)] overflow-y-auto rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-2xl ${panelRefProp ? '' : 'animate-[sheetIn_.28s_cubic-bezier(.22,1,.36,1)]'} sm:max-h-[calc(100vh-3rem)]`}
+        className={`relative flex w-full flex-col overflow-hidden outline-none ${wide ? 'max-w-xl' : 'max-w-md'} max-h-[90dvh] rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-2xl ${panelRefProp ? '' : 'animate-[sheetIn_.28s_cubic-bezier(.22,1,.36,1)]'}`}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-white px-5 py-4">
+        <div className="z-10 flex shrink-0 items-center justify-between gap-3 bg-white px-5 py-4">
           <h3 id={titleId} className="font-spacegrotesk font-extrabold text-djassa-black">{title}</h3>
           <button onClick={onClose} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] text-djassa-black/70 hover:bg-djassa-cloud" aria-label="Fermer">
             <X size={20} />
           </button>
         </div>
-        <div className="px-5 py-4">{children}</div>
-        {footer && <div className="sticky bottom-0 bg-white px-5 py-3">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
+        {footer && <div className="shrink-0 bg-white px-5 py-3">{footer}</div>}
       </div>
       <style>{`@keyframes sheetIn { from { transform: translateY(20px) scale(.98); opacity: 0 } to { transform: translateY(0) scale(1); opacity: 1 } }`}</style>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

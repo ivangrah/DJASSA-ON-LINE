@@ -1,21 +1,21 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import {
-  Home, Heart, Plus, MessageCircle, User, ShoppingCart,
-  Package, X, ChevronRight, Sparkles,
-} from 'lucide-react';
+import { ChevronRight, Home, LogOut, Sparkles, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { getNavConfig } from '../lib/navConfig';
 
 /**
- * Menu burger mobile — regroupe tous les onglets de l'application.
+ * Menu burger mobile — les entrées visibles viennent de getNavConfig() (lib/navConfig),
+ * partagé avec Navbar pour que les deux surfaces ne divergent jamais.
  * S'ouvre depuis le hero de la page d'accueil.
  */
 export default function MobileMenu() {
   const [open, setOpen] = useState(false);
-  const { isAuthenticated, user, isPro, dashboardPath } = useAuth();
+  const { isAuthenticated, user, isAdmin, isPro, dashboardPath, logout } = useAuth();
   const { count: cartCount } = useCart();
+  const nav = getNavConfig({ isAuthenticated, user, isAdmin, isPro, dashboardPath });
 
   // Bloque le scroll du body quand le menu est ouvert
   useEffect(() => {
@@ -33,14 +33,18 @@ export default function MobileMenu() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const navItems = [
-    { to: '/', label: 'Accueil', Icon: Home, desc: 'Le marché Djassa' },
-    { to: '/#feed', label: 'Catalogue', Icon: Package, desc: 'Toutes les annonces' },
-    { to: '/publier', label: 'Publier', Icon: Plus, desc: 'Vendre ou troquer', accent: true },
-    { to: '/souhaits', label: 'Souhaits', Icon: Heart, desc: 'Mur des souhaits' },
-    { to: '/messages', label: 'Messages', Icon: MessageCircle, desc: 'Vos conversations' },
-    { to: '/panier', label: 'Panier', Icon: ShoppingCart, desc: cartCount ? `${cartCount} article${cartCount > 1 ? 's' : ''}` : 'Vos achats', badge: cartCount },
-    { to: dashboardPath || '/choisir-offre', label: isPro ? 'Espace Pro' : 'Mon Djassa', Icon: User, desc: user?.nom ?? 'Votre espace' },
+  const navEntries = [
+    { key: 'accueil', to: '/', label: 'Accueil', icon: Home, desc: 'Le marché Djassa' },
+    ...nav.links,
+    ...(nav.actions.publish ? [{ ...nav.actions.publish, desc: 'Vendre ou troquer', accent: true }] : []),
+    ...(nav.actions.messages ? [{ ...nav.actions.messages, desc: 'Vos conversations' }] : []),
+    {
+      ...nav.actions.cart,
+      desc: cartCount ? `${cartCount} article${cartCount > 1 ? 's' : ''}` : 'Vos achats',
+      badge: cartCount,
+    },
+    ...(nav.space ? [{ ...nav.space }] : []),
+    ...nav.roleLinks,
   ];
 
   const close = () => setOpen(false);
@@ -53,7 +57,7 @@ export default function MobileMenu() {
         onClick={() => setOpen(true)}
         aria-label="Ouvrir le menu"
         aria-expanded={open}
-        className="relative flex h-10 w-10 items-center justify-center rounded-[5px] bg-white/10 text-white transition hover:bg-white/20 active:scale-95 lg:hidden"
+        className="relative flex h-11 w-11 items-center justify-center rounded-[5px] bg-white/10 text-white transition hover:bg-white/20 active:scale-95 lg:hidden"
       >
         <span className="flex flex-col gap-[5px]">
           <span className="block h-[2px] w-5 rounded-[5px] bg-white" />
@@ -95,12 +99,12 @@ export default function MobileMenu() {
 
             {/* Liens */}
             <nav className="flex-1 overflow-y-auto px-3 py-3">
-              {navItems.map(({ to, label, Icon, desc, accent, badge }) => (
+              {navEntries.map(({ key, to, label, icon: Icon, desc, accent, badge }) => (
                 <Link
-                  key={label}
+                  key={key}
                   to={to}
                   onClick={close}
-                  className={`mb-1 flex items-center gap-3 rounded-[5px] px-3 py-3 transition ${accent ? 'bg-[#780000] border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] text-white shadow-[0_6px_16px_rgba(120,0,0,0.25)]' : 'text-djassa-black hover:bg-djassa-cloud'}`}
+                  className={`mb-1 flex min-h-[44px] items-center gap-3 rounded-[5px] px-3 py-3 transition ${accent ? 'bg-[#780000] border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] text-white shadow-[0_6px_16px_rgba(120,0,0,0.25)]' : 'text-djassa-black hover:bg-djassa-cloud'}`}
                 >
                   <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[5px] ${accent ? 'bg-white/20' : 'bg-djassa-red/10'}`}>
                     <Icon size={19} strokeWidth={2.3} className={accent ? 'text-white' : 'text-djassa-red'} />
@@ -113,12 +117,28 @@ export default function MobileMenu() {
                   {!accent && <ChevronRight size={16} className="text-djassa-black/70" />}
                 </Link>
               ))}
+              {nav.space && (
+                <button
+                  type="button"
+                  onClick={() => { close(); logout(); }}
+                  aria-label="Se déconnecter"
+                  className="mb-1 flex min-h-[44px] w-full items-center gap-3 rounded-[5px] px-3 py-3 text-left text-djassa-black transition hover:bg-djassa-cloud"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[5px] bg-djassa-red/10">
+                    <LogOut size={19} strokeWidth={2.3} className="text-djassa-red" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-spacegrotesk text-[13px] font-extrabold">Se déconnecter</span>
+                    <span className="block truncate font-DM-Sans text-xs text-djassa-black/70">Fermer la session</span>
+                  </span>
+                </button>
+              )}
             </nav>
 
             {/* Pied : auth */}
             <div className="bg-djassa-cloud/50 p-4">
-              {isAuthenticated ? (
-                <Link to={dashboardPath || '/choisir-offre'} onClick={close} className="flex items-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] p-3 shadow-card">
+              {nav.space ? (
+                <Link to={nav.space.to} onClick={close} className="flex items-center gap-2 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] p-3 shadow-card">
                   <span className="flex h-9 w-9 items-center justify-center rounded-[5px] bg-djassa-red font-spacegrotesk text-xs font-extrabold text-white">
                     {(user?.nom ?? 'D').slice(0, 1).toUpperCase()}
                   </span>

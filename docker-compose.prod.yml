@@ -11,6 +11,11 @@
 # (le compose local exige aussi ces variables, sans défaut).
 # Les fournir via l'environnement du poste serveur / le secret manager, jamais en clair dans le dépôt.
 #
+# Précédence d'environnement : les variables `environment:` ci-dessous sont injectées dans le
+# processus du conteneur et gagnent sur le .env.docker monté, que Laravel lit via Dotenv en mode
+# immuable (Illuminate\Support\Env::getRepository() → RepositoryBuilder::immutable()) :
+# env conteneur > .env Laravel. C'est cet ordre qui neutralise APP_ENV=local / APP_DEBUG=true / ADMIN_MFA_REQUIRED=false.
+#
 # Variables requises (noms uniquement, aucune valeur ici) :
 #   POSTGRES_PASSWORD
 #   DJASSA_DB_PASSWORD_AUTH / _CATALOG / _TROC / _ESCROW / _CHAT   (rôles dédiés PostgreSQL, un par service)
@@ -102,6 +107,9 @@ services:
       retries: 5
       start_period: 10s
 
+  # Port 8080 publié sur toutes les interfaces (hérité du compose de base, "8080:8080", non modifié ici) :
+  # en vraie production, terminer TLS devant ce gateway (reverse proxy HTTPS : nginx, Traefik ou Caddy)
+  # et restreindre l'accès direct à ce port au réseau du proxy plutôt que de l'exposer publiquement.
   api-gateway:
     restart: unless-stopped
     logging: *djassa-logging
@@ -133,6 +141,8 @@ services:
     environment:
       APP_ENV: production
       APP_DEBUG: "false"
+      LOG_LEVEL: warning
+      ADMIN_MFA_REQUIRED: "true"
       APP_KEY: "${DJASSA_AUTH_APP_KEY:?DJASSA_AUTH_APP_KEY requis en production}"
       APP_URL: "${APP_URL:?APP_URL requis en production}"
       DB_USERNAME: djassa_auth
@@ -158,6 +168,7 @@ services:
     environment:
       APP_ENV: production
       APP_DEBUG: "false"
+      LOG_LEVEL: warning
       APP_KEY: "${DJASSA_CATALOG_APP_KEY:?DJASSA_CATALOG_APP_KEY requis en production}"
       APP_URL: "${APP_URL:?APP_URL requis en production}"
       DB_USERNAME: djassa_catalog
@@ -180,6 +191,7 @@ services:
     environment:
       APP_ENV: production
       APP_DEBUG: "false"
+      LOG_LEVEL: warning
       APP_KEY: "${DJASSA_TROC_APP_KEY:?DJASSA_TROC_APP_KEY requis en production}"
       APP_URL: "${APP_URL:?APP_URL requis en production}"
       DB_USERNAME: djassa_troc
@@ -202,6 +214,7 @@ services:
     environment:
       APP_ENV: production
       APP_DEBUG: "false"
+      LOG_LEVEL: warning
       APP_KEY: "${DJASSA_ESCROW_APP_KEY:?DJASSA_ESCROW_APP_KEY requis en production}"
       APP_URL: "${APP_URL:?APP_URL requis en production}"
       DB_USERNAME: djassa_escrow
@@ -218,6 +231,9 @@ services:
 
   escrow-worker:
     environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      LOG_LEVEL: warning
       PIN_PEPPER: "${PIN_PEPPER:?PIN_PEPPER requis en production}"
       BREVO_API_KEY: "${BREVO_API_KEY:-}"
       DJASSA_INTERNAL_SIGNING_KEY: "${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY requise en production}"
@@ -235,6 +251,7 @@ services:
     environment:
       APP_ENV: production
       APP_DEBUG: "false"
+      LOG_LEVEL: warning
       APP_KEY: "${DJASSA_NOTIFICATION_APP_KEY:?DJASSA_NOTIFICATION_APP_KEY requis en production}"
       APP_URL: "${APP_URL:?APP_URL requis en production}"
       DB_USERNAME: djassa_chat
@@ -245,3 +262,45 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+
+  # --- Workers (6 restants ; escrow-worker est surchargé plus haut) ---
+  # Même garde-fou que les services : sans ces clés, un worker hérite APP_ENV=local /
+  # APP_DEBUG=true du .env.docker monté. Override prod uniquement, aucun changement côté dev.
+
+  auth-worker:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      LOG_LEVEL: warning
+      ADMIN_MFA_REQUIRED: "true"
+
+  auth-events-worker:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      LOG_LEVEL: warning
+      ADMIN_MFA_REQUIRED: "true"
+
+  catalogue-events-worker:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      LOG_LEVEL: warning
+
+  chat-events-worker:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      LOG_LEVEL: warning
+
+  chat-notifications-worker:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      LOG_LEVEL: warning
+
+  troc-events-worker:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      LOG_LEVEL: warning

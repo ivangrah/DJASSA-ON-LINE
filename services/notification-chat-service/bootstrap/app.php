@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 // Le service possède son propre vendor/ (composer.json + composer.lock).
 // Ce chargeur prépend garantit que App\ et Tests\ désignent LES FICHIERS DU SERVICE,
@@ -21,6 +22,19 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withCommands([\App\Console\Commands\ConsumeAuthEvents::class])
     ->withCommands([\App\Console\Commands\ConsumeTrocEvents::class])
     ->withCommands([\App\Console\Commands\ConsumeChatEvents::class, \App\Console\Commands\WorkNotifications::class])
-    ->withMiddleware(fn (Middleware $middleware) => $middleware->append(\App\Http\Middleware\MaintenanceMode::class))
+    ->withMiddleware(function (Middleware $middleware): void {
+        // IP client réelle derrière le gateway : en-têtes proxy acceptés UNIQUEMENT
+        // depuis le réseau Docker interne djassa-net (172.20.0.0/16, gateway actuel
+        // 172.20.0.16, aucune IP statique dans docker-compose). Sans cela $request->ip()
+        // vaut l'IP du conteneur gateway pour tous les clients (limites par IP partagées).
+        $middleware->trustProxies(
+            at: ['172.20.0.0/16'],
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_HOST
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO,
+        );
+        $middleware->append(\App\Http\Middleware\MaintenanceMode::class);
+    })
     ->withExceptions(fn (Exceptions $exceptions) => null)
     ->create();

@@ -198,13 +198,13 @@ export default function DashboardPro() {
           <PageHead
             eyebrow="Supervision administrateur"
             title="Espace Pro"
-            subtitle="Ce compte administrateur n’est rattaché à aucune boutique. Utilisez un compte vendeur de démonstration pour inspecter le parcours Pro."
+            subtitle="Ce compte administrateur n’est rattaché à aucune boutique. Connectez-vous avec un compte vendeur pour inspecter le parcours Pro."
           />
           <div className="rounded-[5px] bg-amber-50 p-5">
             <p className="font-spacegrotesk text-[13px] font-extrabold text-amber-900">Mode supervision</p>
             <p className="mt-1 max-w-xl text-xs leading-relaxed text-amber-800/80">
               Créer une boutique requiert le rôle <code className="rounded-[5px] bg-white/70 px-1">vendeur_pro</code>.
-              Connectez-vous avec <code className="rounded-[5px] bg-white/70 px-1">bakayoko@djassaonline.ci</code> / <code className="rounded-[5px] bg-white/70 px-1">password</code> pour voir le dashboard complet.
+              Connectez-vous avec un compte vendeur pour voir le dashboard complet.
             </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">

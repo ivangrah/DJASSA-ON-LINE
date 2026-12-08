@@ -1,0 +1,15 @@
+# gitleaks — allowlist CIBLÉE uniquement.
+# Triage du 2026-12-07 (rapport C1) : 50 constats = 43 faux positifs de documentation
+# du pack skills + 7 fixtures de tests. Aucun allowlist global, jamais .env ni services/ en entier.
+# MISE EN GARDE : un allowlist de chemin masquerait aussi un futur vrai secret dans ces fichiers.
+# Les fixtures de test seront remplacées par des valeurs générées, puis les entrées retirées.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Faux positifs vérifiés C1 : exemples de doc du pack skills + fixtures de tests services"
+paths = [
+  '''^\.opencode/skills/''',
+  '''^services/auth-subscription-service/tests/Feature/(Lot4ProfilTest|JwtRevocationTest|WalletInternalTest)\.php$''',
+  '''^services/escrow-payment-service/tests/Feature/(Lot4MontantsTest|EscrowParcoursE2ETest)\.php$''',
+]

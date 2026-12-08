@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ChevronLeft, ChevronRight, Megaphone, Pause, Play, Tag } from 'lucide-react';
 import { api } from '../lib/api';
-import { isExternalUrl, publicitesFromResponse, sortPublicites } from '../lib/affichage';
+import { isExternalUrl, publicitesFromResponse, safeUrl, sortPublicites } from '../lib/affichage';
 import { CONDITION_LABELS, formatFCFA } from '../lib/format';
 
 // Publicités de secours quand le catalogue n'a pas encore chargé assez d'annonces
@@ -92,14 +92,17 @@ export default function AdCarousel({ products = [], onBrowse }) {
   const safeIndex = ads.length ? index % ads.length : 0;
   const ad = ads[safeIndex] ?? FALLBACKS[0];
 
-  // CTA administrable : externe, ancre interne ou route React.
-  const ctaUrl = ad.ctaUrl ?? '#feed';
+  // CTA administrable : ancre interne, externe http(s) ou route React.
+  // Toute autre valeur (javascript:, //evil, data:…) retombe sur l'accueil.
+  const rawCtaUrl = ad.ctaUrl ?? '#feed';
+  const anchor = /^#[A-Za-z][\w-]*$/.test(rawCtaUrl) ? rawCtaUrl : null;
+  const ctaUrl = anchor ?? safeUrl(rawCtaUrl) ?? '/';
   const ctaLabel = ad.ctaLabel ?? 'Voir les annonces';
   const ctaClass = 'inline-flex h-11 items-center gap-2 rounded-[5px] bg-white px-5 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.14em] text-djassa-black transition hover:bg-djassa-red hover:text-white active:scale-95';
-  const cta = isExternalUrl(ctaUrl) ? (
+  const cta = anchor ? (
+    <a href={anchor} onClick={onBrowse} className={ctaClass}>{ctaLabel} <ArrowRight size={16} strokeWidth={3} /></a>
+  ) : isExternalUrl(ctaUrl) ? (
     <a href={ctaUrl} target="_blank" rel="noreferrer" className={ctaClass}>{ctaLabel} <ArrowRight size={16} strokeWidth={3} /></a>
-  ) : ctaUrl.startsWith('#') ? (
-    <a href={ctaUrl} onClick={onBrowse} className={ctaClass}>{ctaLabel} <ArrowRight size={16} strokeWidth={3} /></a>
   ) : (
     <Link to={ctaUrl} className={ctaClass}>{ctaLabel} <ArrowRight size={16} strokeWidth={3} /></Link>
   );

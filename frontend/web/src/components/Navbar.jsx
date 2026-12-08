@@ -1,33 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { gsap } from 'gsap';
 import {
-  ArrowLeftRight, Heart, LayoutGrid, MessageCircle, Package, Plus,
-  Search, ShoppingCart, Store, UserRound, X,
+  LayoutGrid, LogOut, MessageCircle, Plus, Search, ShoppingCart, UserRound, X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { getNavConfig } from '../lib/navConfig';
 import { Avatar } from './ui';
 import SoundToggle from './SoundToggle';
 import { api } from '../lib/api';
 import { playNotificationChime } from '../utils/soundEffects';
 
-const LINKS = [
-  { to: '/#feed', label: 'Catalogue', icon: LayoutGrid },
-  { to: '/publier', label: 'Vendre', icon: Plus },
-  { to: '/souhaits', label: 'Souhaits', icon: Heart },
-  { to: '/?marche=neuf', label: 'Boutiques Pro', icon: Store },
-];
-
 /**
- * Barre de navigation publique Djassa — composant autonome réutilisable.
- * Import : `import Navbar from '../components/Navbar'` puis `<Navbar />`.
- * Le fond rouge et les liens sont identiques sur toutes les pages qui l'utilisent.
+ * Barre de navigation Djassa, adaptative au rôle.
+ * Les éléments visibles viennent exclusivement de getNavConfig() (lib/navConfig),
+ * partagé avec MobileMenu pour que les deux surfaces ne divergent jamais.
  */
 export default function Navbar() {
-  const { isAuthenticated, user, dashboardPath } = useAuth();
+  const { isAuthenticated, user, isAdmin, isPro, dashboardPath, logout } = useAuth();
   const { count: cartCount } = useCart();
+  const nav = getNavConfig({ isAuthenticated, user, isAdmin, isPro, dashboardPath });
   const navigate = useNavigate();
   const location = useLocation();
   const [query, setQuery] = useState('');
@@ -80,6 +74,16 @@ export default function Navbar() {
     navigate(q ? `/?q=${encodeURIComponent(q)}` : '/');
   };
 
+  // Tiroir : mêmes entrées que la navbar, filtrées par le rôle via la config.
+  const drawerItems = [
+    ...nav.links,
+    nav.actions.publish,
+    { ...nav.actions.cart, label: `Panier${cartCount > 0 ? ` (${cartCount})` : ''}` },
+    nav.actions.messages && { ...nav.actions.messages, label: `Messages${unread > 0 ? ` (${unread})` : ''}` },
+    nav.space,
+    ...nav.roleLinks,
+  ].filter(Boolean);
+
   return (
     <header
       className="sticky top-0 z-50 text-white shadow-card"
@@ -87,7 +91,7 @@ export default function Navbar() {
     >
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:px-6">
         {/* Marque */}
-        <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label="Djassa Online — accueil">
+        <Link to="/" className="flex min-h-[44px] shrink-0 items-center gap-2.5" aria-label="Djassa Online — accueil">
           <img src="/images/logo-mark.svg" alt="" className="h-9 w-9 rounded-[5px] shadow-[0_4px_14px_rgba(0,0,0,0.35)]" />
           <span className="font-spacegrotesk text-[15px] font-extrabold tracking-tight sm:text-[16px]">
             Djassa <span className="text-white/60">Online</span>
@@ -96,7 +100,7 @@ export default function Navbar() {
 
         {/* Liens desktop */}
         <nav className="ml-4 hidden items-center gap-1 lg:flex" aria-label="Navigation principale">
-          {LINKS.map(({ to, label, icon: Icon }) => (
+          {nav.links.map(({ to, label, icon: Icon }) => (
             <Link key={label} to={to} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] px-3 py-2 font-DM-Sans text-xs font-semibold text-white/75 transition hover:bg-white/10 hover:text-white">
               <Icon size={16} /> {label}
             </Link>
@@ -119,28 +123,41 @@ export default function Navbar() {
 
         {/* Actions */}
         <div className={`flex shrink-0 items-center gap-1.5 ${query || !isAuthenticated ? 'ml-auto md:ml-0' : ''}`}>
-          <Link to="/publier" className="hidden min-h-[44px] items-center gap-1.5 rounded-[5px] bg-white px-3 py-2 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-[#780000] shadow-card transition hover:bg-white/85 active:scale-[0.98] sm:inline-flex">
-            <Plus size={16} /> Publier
-          </Link>
+          {nav.actions.publish && (
+            <Link to={nav.actions.publish.to} className="hidden min-h-[44px] items-center gap-1.5 rounded-[5px] bg-white px-3 py-2 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-[#780000] shadow-card transition hover:bg-white/85 active:scale-[0.98] sm:inline-flex">
+              <Plus size={16} /> Publier
+            </Link>
+          )}
           <SoundToggle className="bg-white/10 text-white/85 hover:bg-white/20 hover:text-white" />
-          <Link to="/panier" data-cart-target className="relative flex h-11 w-11 items-center justify-center rounded-[5px] bg-white/10 transition hover:bg-white/20 active:scale-[0.98]" aria-label={`Mon panier — ${cartCount} article${cartCount > 1 ? 's' : ''}`}>
+          <Link to={nav.actions.cart.to} data-cart-target className="relative flex h-11 w-11 items-center justify-center rounded-[5px] bg-white/10 transition hover:bg-white/20 active:scale-[0.98]" aria-label={`Mon panier — ${cartCount} article${cartCount > 1 ? 's' : ''}`}>
             <ShoppingCart size={20} />
             {cartCount > 0 && <span data-cart-badge className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-[5px] bg-white px-1 font-spacegrotesk text-xs font-extrabold tabular-nums text-[#780000]">{cartCount > 9 ? '9+' : cartCount}</span>}
           </Link>
-          {isAuthenticated ? (
+          {nav.actions.messages && (
+            <Link to={nav.actions.messages.to} data-notification-bell className="relative flex h-11 w-11 items-center justify-center rounded-[5px] bg-white/10 transition hover:bg-white/20" aria-label={unread > 0 ? `Messages — ${unread} non lu${unread > 1 ? 's' : ''}` : 'Messages'}>
+              <MessageCircle size={20} />
+              {unread > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-[5px] bg-white px-1 font-spacegrotesk text-xs font-extrabold tabular-nums text-[#780000]">{unread > 9 ? '9+' : unread}</span>}
+            </Link>
+          )}
+          {nav.space ? (
+            <Link to={nav.space.to} className="flex h-11 min-w-11 items-center justify-center gap-2 rounded-[5px] px-1.5 transition hover:bg-white/10" aria-label={nav.space.label} title={nav.space.label}>
+              <Avatar name={user?.nom} size={32} tone="red" />
+              <span className="hidden whitespace-nowrap font-spacegrotesk text-xs font-extrabold uppercase tracking-wide xl:inline">{nav.space.label}</span>
+            </Link>
+          ) : (
             <>
-              <Link to="/messages" data-notification-bell className="relative flex h-11 w-11 items-center justify-center rounded-[5px] bg-white/10 transition hover:bg-white/20" aria-label={unread > 0 ? `Messages — ${unread} non lu${unread > 1 ? 's' : ''}` : 'Messages'}>
-                <MessageCircle size={20} />
-                {unread > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-[5px] bg-white px-1 font-spacegrotesk text-xs font-extrabold tabular-nums text-[#780000]">{unread > 9 ? '9+' : unread}</span>}
+              <Link to="/register" className="hidden min-h-[44px] items-center rounded-[5px] px-3 py-2 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-white/10 xl:inline-flex">
+                S'inscrire
               </Link>
-              <Link to={dashboardPath || '/choisir-offre'} className="flex h-11 w-11 items-center justify-center rounded-[5px] p-0.5 transition hover:bg-white/10" aria-label="Mon espace">
-                <Avatar name={user?.nom} size={32} tone="red" />
+              <Link to="/login" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] bg-white px-3 py-2 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-[#780000] shadow-card transition hover:bg-white/85">
+                <UserRound size={16} /> Connexion
               </Link>
             </>
-          ) : (
-            <Link to="/login" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] bg-white px-3 py-2 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-[#780000] shadow-card transition hover:bg-white/85">
-              <UserRound size={16} /> Connexion
-            </Link>
+          )}
+          {nav.space && (
+            <button type="button" onClick={logout} aria-label="Se déconnecter" title="Se déconnecter" className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-[5px] text-white/65 transition hover:bg-white/10 hover:text-white lg:flex">
+              <LogOut size={20} />
+            </button>
           )}
           <button type="button" onClick={() => setDrawer(true)} className="flex h-11 w-11 items-center justify-center rounded-[5px] bg-white/10 lg:hidden" aria-label="Ouvrir le menu">
             <LayoutGrid size={20} />
@@ -174,23 +191,25 @@ export default function Navbar() {
               </button>
             </div>
             <nav className="flex-1 overflow-y-auto px-3 py-2">
-              {LINKS.map(({ to, label, icon: Icon }) => (
-                <Link key={label} to={to} onClick={() => setDrawer(false)} className="mb-1 flex items-center gap-3 rounded-[5px] px-3 py-3 font-spacegrotesk text-[13px] font-bold text-white/85 transition hover:bg-white/10 hover:text-white">
+              {drawerItems.map(({ key, to, label, icon: Icon }) => (
+                <Link key={key} to={to} onClick={() => setDrawer(false)} className="mb-1 flex min-h-[44px] items-center gap-3 rounded-[5px] px-3 py-3 font-spacegrotesk text-[13px] font-bold text-white/85 transition hover:bg-white/10 hover:text-white">
                   <Icon size={18} /> {label}
                 </Link>
               ))}
-              <Link to="/panier" onClick={() => setDrawer(false)} className="mb-1 flex items-center gap-3 rounded-[5px] px-3 py-3 font-spacegrotesk text-[13px] font-bold text-white/85 transition hover:bg-white/10 hover:text-white">
-                <ShoppingCart size={18} /> Panier {cartCount > 0 && `(${cartCount})`}
-              </Link>
-              <Link to={dashboardPath || '/choisir-offre'} onClick={() => setDrawer(false)} className="mb-1 flex items-center gap-3 rounded-[5px] px-3 py-3 font-spacegrotesk text-[13px] font-bold text-white/85 transition hover:bg-white/10 hover:text-white">
-                <UserRound size={18} /> Mon espace
-              </Link>
+              {nav.space && (
+                <button type="button" onClick={() => { setDrawer(false); logout(); }} className="mb-1 flex min-h-[44px] w-full items-center gap-3 rounded-[5px] px-3 py-3 font-spacegrotesk text-[13px] font-bold text-white/85 transition hover:bg-white/10 hover:text-white">
+                  <LogOut size={18} /> Se déconnecter
+                </button>
+              )}
             </nav>
             <div className="px-4 py-4">
-              {isAuthenticated ? (
-                <button type="button" onClick={() => setDrawer(false)} className="flex min-h-[44px] w-full items-center justify-center rounded-[5px] bg-white/10 px-3 py-2.5 font-spacegrotesk text-xs font-extrabold text-white">Fermer le menu</button>
+              {nav.isGuest ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <Link to="/login" onClick={() => setDrawer(false)} className="flex min-h-[44px] items-center justify-center rounded-[5px] bg-white/10 px-3 py-2.5 text-center font-spacegrotesk text-xs font-extrabold text-white transition hover:bg-white/20">Connexion</Link>
+                  <Link to="/register" onClick={() => setDrawer(false)} className="flex min-h-[44px] items-center justify-center rounded-[5px] bg-white px-3 py-2.5 text-center font-spacegrotesk text-xs font-extrabold text-[#780000] transition hover:bg-white/85">S'inscrire</Link>
+                </div>
               ) : (
-                <Link to="/login" onClick={() => setDrawer(false)} className="flex min-h-[44px] w-full items-center justify-center rounded-[5px] bg-white px-3 py-2.5 text-center font-spacegrotesk text-xs font-extrabold text-[#780000]">Se connecter</Link>
+                <button type="button" onClick={() => setDrawer(false)} className="flex min-h-[44px] w-full items-center justify-center rounded-[5px] bg-white/10 px-3 py-2.5 font-spacegrotesk text-xs font-extrabold text-white transition hover:bg-white/20">Fermer le menu</button>
               )}
             </div>
           </div>

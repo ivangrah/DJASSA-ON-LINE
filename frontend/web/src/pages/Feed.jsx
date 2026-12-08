@@ -6,6 +6,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Star, Package, ShieldCheck, ArrowRight, BadgeCheck, X, Tag, Zap, ChevronLeft, ChevronRight, ArrowLeftRight, ChevronDown, Search, SlidersHorizontal, ShoppingCart, Check, ChevronUp } from 'lucide-react';
 gsap.registerPlugin(ScrollTrigger);
 import { api } from '../lib/api';
+import { getNavConfig } from '../lib/navConfig';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
@@ -44,7 +45,9 @@ export default function Feed() {
   const gridRef = useRef(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
-  const { isAuthenticated, dashboardPath } = useAuth();
+  const { isAuthenticated, user, isAdmin, isPro, dashboardPath } = useAuth();
+  // Même source de vérité que Navbar / MobileMenu pour les entrées dépendantes du rôle.
+  const nav = getNavConfig({ isAuthenticated, user, isAdmin, isPro, dashboardPath });
   const cart = useCart();
   const { count: cartCount } = cart;
   const toast = useToast();
@@ -433,12 +436,14 @@ export default function Feed() {
             <MobileMenu />
             <nav className="hidden items-center gap-7 font-spacegrotesk text-xs font-bold uppercase tracking-[0.16em] text-white/85 lg:flex" aria-label="Navigation">
               <a href="#feed" onClick={scrollToFeed} className="inline-flex min-h-[44px] items-center transition hover:text-white">Catalogue</a>
-              <Link to="/publier" className="inline-flex min-h-[44px] items-center transition hover:text-white">Vendre</Link>
+              {nav.actions.publish && (
+                <Link to={nav.actions.publish.to} className="inline-flex min-h-[44px] items-center transition hover:text-white">Vendre</Link>
+              )}
               <Link to="/souhaits" className="inline-flex min-h-[44px] items-center transition hover:text-white">Souhaits</Link>
               <Link to="/?marche=neuf" className="inline-flex min-h-[44px] items-center transition hover:text-white">Boutiques Pro</Link>
             </nav>
-            {isAuthenticated ? (
-              <Link to={dashboardPath || '/choisir-offre'} className="hidden h-11 min-h-[44px] items-center rounded-[5px] bg-[#780000] px-4 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white transition hover:bg-[#780000] active:scale-95 sm:h-11 sm:px-5 sm:text-xs lg:inline-flex">
+            {nav.space ? (
+              <Link to={nav.space.to} className="hidden h-11 min-h-[44px] items-center rounded-[5px] bg-[#780000] px-4 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white transition hover:bg-[#780000] active:scale-95 sm:h-11 sm:px-5 sm:text-xs lg:inline-flex">
                 Mon Djassa
               </Link>
             ) : (

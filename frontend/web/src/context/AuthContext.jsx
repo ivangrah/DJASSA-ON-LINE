@@ -187,6 +187,8 @@ export function AuthProvider({ children }) {
     else if (needsPlan) dashboardPath = '/choisir-offre';
     else if (isPro) dashboardPath = '/dashboard-pro';
     else if (isParticulier) dashboardPath = '/dashboard';
+    // Livreur approuvé : seul espace livreur du web (candidature / suivi), sinon « Mon Djassa » ne mène nulle part.
+    else if (role === 'livreur') dashboardPath = '/devenir-livreur';
 
     return {
       user,

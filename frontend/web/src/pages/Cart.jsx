@@ -7,6 +7,7 @@ import {
   PackageOpen, ShieldCheck, Smartphone, Trash2, Wallet,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { safeUrl } from '../lib/affichage';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -106,11 +107,15 @@ export default function Cart() {
           {errors.length > 0 && (
             <div className="mt-4 rounded-[5px] bg-amber-50 p-3 text-left">
               <p className="font-spacegrotesk text-xs font-extrabold text-amber-800">À traiter :</p>
-              {errors.map((e) => (
-                <p key={e.id} className="mt-1 font-DM-Sans text-xs text-amber-900">
-                  • {e.titre} — {e.url ? <a href={e.url} target="_blank" rel="noreferrer" className="underline">ouvrir le paiement</a> : e.error}
-                </p>
-              ))}
+              {errors.map((e) => {
+                // e.url vient du serveur : jamais de javascript:/data:/protocol-relative.
+                const paymentUrl = safeUrl(e.url);
+                return (
+                  <p key={e.id} className="mt-1 font-DM-Sans text-xs text-amber-900">
+                    • {e.titre} — {paymentUrl ? <a href={paymentUrl} target="_blank" rel="noreferrer" className="underline">ouvrir le paiement</a> : e.error}
+                  </p>
+                );
+              })}
             </div>
           )}
 
