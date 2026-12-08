@@ -66,6 +66,7 @@ export const ESCROW_STATUS = {
   released: { label: 'Fonds libérés', cls: 'bg-emerald-50 text-emerald-700' },
   refunded: { label: 'Remboursée', cls: 'bg-djassa-cloud text-djassa-black/70' },
   failed: { label: 'Échec', cls: 'bg-red-50 text-red-700' },
+  disputed: { label: 'Litige en cours', cls: 'bg-orange-50 text-orange-700' },
 };
 
 /** Téléphone CI : chiffres après préfixe +225 (tolère espaces, points, tirets et préfixe tapé). */

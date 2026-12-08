@@ -1,19 +1,19 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePageReveal } from '../../hooks/usePageReveal';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowRight, Boxes, Check, Clock3, Download, LockKeyhole, ShoppingBag, Wallet,
+  ArrowRight, Boxes, Check, Clock3, LockKeyhole, ReceiptText, ShoppingBag, Wallet,
 } from 'lucide-react';
-import { api, downloadAuthenticated } from '../../lib/api';
-import { useToast } from '../../context/ToastContext';
+import { api } from '../../lib/api';
 import { ESCROW_STATUS, formatFCFA, timeAgo } from '../../lib/format';
 import { EmptyState } from '../../components/ui';
+import ReceiptModal from '../../components/ReceiptModal';
 import { PageHead, Panel, ProductThumb, StatCard, TinyBadge } from './ui';
 
 export default function AchatsPro() {
-  const toast = useToast();
   const scope = useRef(null);
+  const [receiptTx, setReceiptTx] = useState(null);
   usePageReveal(scope);
 
   const { data, isLoading } = useQuery({
@@ -27,10 +27,7 @@ export default function AchatsPro() {
   const liberes = achats.filter((tx) => tx.escrow_status === 'released');
   const total = achats.reduce((sum, tx) => sum + Number(tx.montant ?? 0), 0);
 
-  const download = (tx) => {
-    downloadAuthenticated(`/api/v1/transactions/${tx.id}/receipt`, `recu-djassa-${tx.id.slice(0, 8)}.pdf`)
-      .catch(() => toast.error('Reçu indisponible pour cette transaction.'));
-  };
+  const openReceipt = (tx) => setReceiptTx(tx);
 
   return (
     <div ref={scope} data-reveal className="space-y-5">
@@ -96,15 +93,13 @@ export default function AchatsPro() {
                         <p className="mt-0.5 font-mono text-xs text-djassa-black/35">Réf. {tx.geniuspay_ref}</p>
                       )}
                     </div>
-                    {tx.can_view_receipt && (
-                      <button
-                        type="button"
-                        onClick={() => download(tx)}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-[5px] min-h-[44px] px-2.5 py-1.5 font-spacegrotesk text-xs font-extrabold text-djassa-black/60 transition hover:text-djassa-red"
-                      >
-                        <Download size={20} /> Reçu PDF
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => openReceipt(tx)}
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[5px] px-2.5 py-1.5 font-spacegrotesk text-xs font-extrabold text-djassa-black/60 transition hover:text-djassa-red"
+                    >
+                      <ReceiptText size={20} /> Reçu
+                    </button>
                   </div>
 
                   <div className={`mt-3 flex items-start gap-2 rounded-[5px] px-3 py-2 text-xs leading-relaxed ${
@@ -134,6 +129,7 @@ export default function AchatsPro() {
         <Boxes size={16} className="text-djassa-red" />
         Tous les montants sont exprimés en FCFA. Les reçus sont générés au format PDF officiel Djassa Online.
       </div>
+      <ReceiptModal open={Boolean(receiptTx)} onClose={() => setReceiptTx(null)} tx={receiptTx} />
     </div>
   );
 }

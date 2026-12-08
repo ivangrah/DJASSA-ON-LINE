@@ -3,17 +3,18 @@ import { usePageReveal } from '../../hooks/usePageReveal';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertTriangle, ArrowLeftRight, ArrowRight, ArrowUpRight, BadgeCheck, Check, Clock3, Download,
-  Eye, Heart, Inbox, LayoutList, LockKeyhole, Package, PlusCircle,
+  AlertTriangle, ArrowLeftRight, ArrowRight, ArrowUpRight, BadgeCheck, Check, Clock3,
+  Eye, Heart, Inbox, LayoutList, LockKeyhole, Package, PlusCircle, ReceiptText,
   ShoppingBag, Store, Trash2, Truck, X,
 } from 'lucide-react';
-import { api, downloadAuthenticated } from '../../lib/api';
+import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import {
   ARTICLE_STATUS, BARTER_STATUS, CONDITION_LABELS, ESCROW_STATUS, formatFCFA, timeAgo,
 } from '../../lib/format';
 import { EmptyState, Spinner } from '../../components/ui';
+import ReceiptModal from '../../components/ReceiptModal';
 
 const TABS = ['articles', 'propositions', 'achats', 'souhaits'];
 const TAB_LABELS = {
@@ -86,6 +87,7 @@ export default function DashboardParticulier() {
   const tab = TABS.includes(rawTab) ? rawTab : 'articles';
   const [articleFilter, setArticleFilter] = useState('tous');
   const [sens, setSens] = useState('recues');
+  const [receiptTx, setReceiptTx] = useState(null);
 
   const { data: productsData, isLoading: loadingProducts, isError: isErrorProducts, refetch: refetchProducts } = useQuery({
     queryKey: ['my-products'],
@@ -408,15 +410,13 @@ export default function DashboardParticulier() {
                             {formatFCFA(tx.montant)} · Vendeur {tx.vendeur?.nom ?? 'Djassa'} · {timeAgo(tx.created_at)}
                           </p>
                         </div>
-                        {tx.can_view_receipt && (
-                          <button
-                            type="button"
-                            onClick={() => downloadAuthenticated(`/api/v1/transactions/${tx.id}/receipt`, `recu-djassa-${tx.id.slice(0, 8)}.pdf`).catch(() => toast.error('Reçu indisponible.'))}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-[5px] px-2.5 py-1.5 font-spacegrotesk text-xs font-extrabold text-djassa-black/60 transition hover:text-djassa-red"
-                          >
-                            <Download size={20} /> Reçu PDF
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => setReceiptTx(tx)}
+                          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-[5px] px-2.5 py-1.5 font-spacegrotesk text-xs font-extrabold text-djassa-black/60 transition hover:text-djassa-red"
+                        >
+                          <ReceiptText size={20} /> Reçu
+                        </button>
                       </div>
 
                       <div className={`mt-3 flex items-start gap-2 rounded-[5px] px-3 py-2 text-xs leading-relaxed ${held ? 'bg-amber-50 text-amber-800' : released ? 'bg-emerald-50 text-emerald-700' : 'bg-djassa-cloud border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] text-djassa-black/55'}`}>
@@ -490,6 +490,7 @@ export default function DashboardParticulier() {
           </div>
         )}
       </section>
+      <ReceiptModal open={Boolean(receiptTx)} onClose={() => setReceiptTx(null)} tx={receiptTx} />
     </div>
   );
 }

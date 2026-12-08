@@ -39,6 +39,9 @@ const AdminPublicites = lazy(() => import('./pages/admin/AdminPublicites'));
 const AdminCandidatures = lazy(() => import('./pages/admin/AdminCandidatures'));
 const AdminMissionsLivreur = lazy(() => import('./pages/admin/AdminMissionsLivreur'));
 const Maintenance = lazy(() => import('./pages/Maintenance'));
+const CGU = lazy(() => import('./pages/legal/CGU'));
+const Confidentialite = lazy(() => import('./pages/legal/Confidentialite'));
+const MentionsLegales = lazy(() => import('./pages/legal/MentionsLegales'));
 
 /** Redirection de compatibilité pour les anciens liens /moi et /pro/dashboard. */
 function PageTransition({ children }) {
@@ -135,6 +138,10 @@ export default function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        {/* Pages légales publiques (lazy) */}
+        <Route path="/cgu" element={<CGU />} />
+        <Route path="/confidentialite" element={<Confidentialite />} />
+        <Route path="/mentions-legales" element={<MentionsLegales />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

@@ -4,6 +4,7 @@ import { ShieldCheck, Wallet, ArrowLeftRight, Store, CreditCard } from 'lucide-r
 import { useAuth } from '../context/AuthContext';
 import Navbar from '../components/Navbar';
 import BottomTabBar from './BottomTabBar';
+import { LEGAL_LINKS } from '../lib/legalLinks';
 
 export default function AppShell() {
   const { pathname } = useLocation();
@@ -88,6 +89,13 @@ export default function AppShell() {
             <p className="font-DM-Sans text-[12px] text-white/45">
               © {new Date().getFullYear()} <span className="font-semibold text-white/70">Djassa Online</span>. Tous droits réservés.
             </p>
+            <nav aria-label="Informations légales" className="flex flex-wrap items-center justify-center gap-x-4">
+              {LEGAL_LINKS.map(({ to, label }) => (
+                <Link key={to} to={to} className="inline-flex min-h-[44px] items-center font-DM-Sans text-[12px] text-white/55 transition hover:text-white">
+                  {label}
+                </Link>
+              ))}
+            </nav>
             <p className="font-DM-Sans text-[12px] text-white/45">
               Fait avec soin à Abidjan, Côte d'Ivoire.
             </p>

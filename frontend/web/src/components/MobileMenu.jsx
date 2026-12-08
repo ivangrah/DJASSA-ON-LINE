@@ -5,6 +5,7 @@ import { ChevronRight, Home, LogOut, Sparkles, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { getNavConfig } from '../lib/navConfig';
+import { LEGAL_LINKS } from '../lib/legalLinks';
 
 /**
  * Menu burger mobile — les entrées visibles viennent de getNavConfig() (lib/navConfig),
@@ -151,6 +152,13 @@ export default function MobileMenu() {
                   <Link to="/register" onClick={close} className="rounded-[5px] bg-[#780000] border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] py-2.5 text-center font-spacegrotesk text-xs font-extrabold text-white">S'inscrire</Link>
                 </div>
               )}
+              <nav aria-label="Informations légales" className="mt-2 flex flex-wrap items-center justify-center gap-x-4">
+                {LEGAL_LINKS.map(({ to, label }) => (
+                  <Link key={to} to={to} onClick={close} className="inline-flex min-h-[44px] items-center font-DM-Sans text-xs text-djassa-black/65 transition hover:text-djassa-red">
+                    {label}
+                  </Link>
+                ))}
+              </nav>
             </div>
           </div>
         </div>,
