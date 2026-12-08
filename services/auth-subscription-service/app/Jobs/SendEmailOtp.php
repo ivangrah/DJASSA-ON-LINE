@@ -49,9 +49,9 @@ class SendEmailOtp implements ShouldQueue
                     'name' => (string) config('brevo.from_name'),
                 ],
                 'to' => [['email' => $this->email]],
-                'subject' => 'Votre code de vérification Djassa Online',
-                'htmlContent' => '<p>Votre code de vérification Djassa Online est : <strong>'.$this->code.'</strong>.</p>'
-                    .'<p>Il expire dans 10 minutes. Ne le partagez avec personne.</p>',
+                'subject' => 'Djassa Online : vérifiez votre adresse e-mail',
+                'htmlContent' => view('emails.otp-verification', ['code' => $this->code])->render(),
+                'textContent' => view('emails.text.otp-verification', ['code' => $this->code])->render(),
             ]);
 
         if ($response->failed()) {

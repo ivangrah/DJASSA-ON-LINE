@@ -7,6 +7,9 @@ use App\Services\InternalApiClient;
 use App\Services\RedisEventConsumer;
 use App\Services\AuditService;
 use App\Services\MaintenanceService;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
 
@@ -32,6 +35,13 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Limiteurs dédiés aux parcours publics de réinitialisation : des
+        // compteurs séparés par endpoint (et par IP) évitent qu'un spam de
+        // forgot-password bloque login, verify ou reset.
+        RateLimiter::for('auth-forgot-password', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
+        RateLimiter::for('auth-reset-verify', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
+        RateLimiter::for('auth-reset-password', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
+
         \Illuminate\Database\Eloquent\Model::preventLazyLoading(! app()->isProduction());
 
         // Garde des routes authentifiées (Lot 4 JWT) : JWT HS256 vérifié

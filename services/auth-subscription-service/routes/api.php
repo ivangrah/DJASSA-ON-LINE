@@ -8,6 +8,7 @@ use App\Http\Controllers\CandidatureLivreurController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\InternalController;
 use App\Http\Controllers\LivreurMissionController;
+use App\Http\Controllers\PasswordResetController;
 use Illuminate\Support\Facades\Route;
 
 // État du mode maintenance (public — la page /maintenance doit pouvoir lire le message).
@@ -23,6 +24,10 @@ Route::post('/api/v1/auth/mfa/enroll/confirm', [AuthController::class, 'mfaEnrol
 // Vérification e-mail par OTP : publiques, sans exiger un e-mail déjà vérifié.
 Route::post('/api/v1/auth/email/verify/send', [EmailVerificationController::class, 'send']);
 Route::post('/api/v1/auth/email/verify/check', [EmailVerificationController::class, 'check']);
+// Mot de passe oublié : publics, throttles dédiés, réponses génériques (anti-énumération).
+Route::post('/api/v1/auth/forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:auth-forgot-password');
+Route::post('/api/v1/auth/reset-password/verify', [PasswordResetController::class, 'verify'])->middleware('throttle:auth-reset-verify');
+Route::post('/api/v1/auth/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:auth-reset-password');
 Route::get('/api/v1/offres', [\App\Http\Controllers\AdminOffreController::class, 'publicIndex']);
 
 // Routes Administration — protégées par X-User-Role === 'admin' (injecté par la gateway).
