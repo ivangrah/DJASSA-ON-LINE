@@ -17,6 +17,20 @@
       "throttle": "10/min"
     },
     {
+      "path": "/auth/mfa/verify",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": false,
+      "throttle": "20/min"
+    },
+    {
+      "path": "/auth/mfa/enroll/confirm",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": false,
+      "throttle": "20/min"
+    },
+    {
       "path": "/auth/google",
       "method": "POST",
       "service": "auth-subscription-service",
