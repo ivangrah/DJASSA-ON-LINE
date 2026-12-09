@@ -29,5 +29,13 @@ abstract class TestCase extends BaseTestCase
             'services.geniuspay.api_key' => '',
             'services.geniuspay.api_secret' => '',
         ]);
+
+        // Hermétisme du journal de sécurité : aucune écriture réelle dans
+        // storage/logs/security-*.log pendant les tests. Les tests Feature qui
+        // inspectent le canal posent leur propre faux logger après ce setUp.
+        config(['logging.channels.security' => [
+            'driver' => 'monolog',
+            'handler' => \Monolog\Handler\NullHandler::class,
+        ]]);
     }
 }

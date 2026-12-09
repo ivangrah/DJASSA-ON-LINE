@@ -75,6 +75,7 @@ return [
 
         // Journal de sécurité dédié : une ligne JSON par événement, 30 jours.
         'security' => [
+            'name' => 'security',
             'driver' => 'daily',
             'path' => storage_path('logs/security.log'),
             'level' => 'info',
