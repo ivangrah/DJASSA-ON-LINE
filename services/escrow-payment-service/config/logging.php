@@ -73,6 +73,15 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Journal de sécurité dédié : une ligne JSON par événement, 30 jours.
+        'security' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/security.log'),
+            'level' => 'info',
+            'days' => 30,
+            'formatter' => \Monolog\Formatter\JsonFormatter::class,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),
