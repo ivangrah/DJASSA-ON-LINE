@@ -241,3 +241,40 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
+
+  # (e) Security log : les 5 copies de la brique doivent rester identiques
+  #     (une divergence silencieuse entre services serait un piège de maintenance).
+  security-log-identite:
+    name: Security log (5 copies identiques)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Vérifie les sha256 des 5 copies
+        run: |
+          services="auth-subscription-service catalog-boutique-service escrow-payment-service notification-chat-service troc-engine-service"
+          verifier() {
+            chemin="$1"
+            reference=""
+            for service in $services; do
+              fichier="services/$service/$chemin"
+              if [ ! -f "$fichier" ]; then
+                echo "MANQUANT: $fichier"
+                exit 1
+              fi
+              sha="$(sha256sum "$fichier" | cut -d' ' -f1)"
+              echo "$sha  $fichier"
+              if [ -z "$reference" ]; then
+                reference="$sha"
+              elif [ "$sha" != "$reference" ]; then
+                echo "DIVERGENCE: $fichier ($sha != $reference)"
+                exit 1
+              fi
+            done
+            echo "OK: 5 copies identiques pour $chemin ($reference)"
+          }
+          verifier "app/Support/SecurityLog.php"
+          verifier "app/Http/Middleware/SecurityTelemetry.php"
+          verifier "config/security.php"

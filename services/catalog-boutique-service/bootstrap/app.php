@@ -21,6 +21,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(api: __DIR__.'/../routes/api.php', apiPrefix: '', health: '/up')
     ->withCommands([\App\Console\Commands\ConsumeAuthEvents::class])
     ->withMiddleware(function (Middleware $middleware): void {
+        // Télémétrie de sécurité EN PREMIER : request_id disponible partout
+        // (journalisation, réponses), sans changer l'ordre des autres.
+        $middleware->prepend(\App\Http\Middleware\SecurityTelemetry::class);
+
         // IP client réelle derrière le gateway : en-têtes proxy acceptés UNIQUEMENT
         // depuis le réseau Docker interne djassa-net (172.20.0.0/16, gateway actuel
         // 172.20.0.16, aucune IP statique dans docker-compose). Sans cela $request->ip()
