@@ -17,6 +17,13 @@ return [
     'auth_jwt' => [
         'secret' => env('AUTH_JWT_SECRET'),
     ],
+    // Identité gateway signée (A2 Ed25519) : seule l'auth signe, avec la clé
+    // privée confinée à ce service ; les autres services ne reçoivent que la publique.
+    'gateway_identity' => [
+        'private_key' => env('DJASSA_GATEWAY_IDENTITY_SIGNING_PRIVATE_KEY'),
+        'public_key' => env('DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY'),
+        'tolerance_seconds' => (int) env('DJASSA_GATEWAY_IDENTITY_TOLERANCE_SECONDS', 60),
+    ],
     // Seul e-mail autorisé aux dashboards admin (vide = rôle admin seul fait foi).
     'admin_dashboard_email' => env('ADMIN_DASHBOARD_EMAIL'),
     'admin_mfa' => [

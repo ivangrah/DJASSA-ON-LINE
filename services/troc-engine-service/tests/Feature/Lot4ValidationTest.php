@@ -10,7 +10,7 @@ class Lot4ValidationTest extends TestCase
 
     public function test_soulte_decimale_refusee(): void
     {
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson('/api/v1/trocs', $this->payload(['montant_soulte_fcfa' => 2500.50]))
             ->assertStatus(422)->assertJsonValidationErrors('montant_soulte_fcfa');
     }

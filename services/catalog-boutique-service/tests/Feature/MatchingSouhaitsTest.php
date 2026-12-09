@@ -40,7 +40,7 @@ class MatchingSouhaitsTest extends TestCase
             'categorie' => 'Sport', 'ville' => 'Abidjan', 'statut' => Souhait::STATUT_ACTIVE,
         ]);
 
-        $this->withHeaders(['X-User-Id' => self::VENDEUR, 'X-User-Role' => 'particulier'])
+        $this->withGatewayIdentity(self::VENDEUR, 'particulier')
             ->postJson('/api/v1/products', [
                 'titre' => 'Vélo rouge robuste',
                 'description' => 'Cadre aluminium, très bon état',

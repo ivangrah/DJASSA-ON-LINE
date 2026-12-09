@@ -101,7 +101,7 @@ class RemiseLivraisonTest extends TestCase
     {
         $tx = $this->transaction(['remise_requise' => true, 'remise_confirmee_at' => now()]);
 
-        $this->withHeaders(['X-User-Id' => $tx->vendeur_id, 'X-User-Role' => 'livreur'])
+        $this->withGatewayIdentity($tx->vendeur_id, 'livreur')
             ->postJson('/api/v1/escrow/transactions/'.$tx->id.'/verify-pin', ['pin' => '1234'])
             ->assertForbidden();
 

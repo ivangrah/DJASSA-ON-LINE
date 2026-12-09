@@ -9,6 +9,10 @@ return [
         'host' => env('REDIS_HOST','127.0.0.1'), 'port' => (int) env('REDIS_PORT',6379),
         'stream' => env('REDIS_EVENTS_STREAM','djassa.events'),
     ],
+    'gateway_identity' => [
+        'public_key' => env('DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY'),
+        'tolerance_seconds' => (int) env('DJASSA_GATEWAY_IDENTITY_TOLERANCE_SECONDS', 60),
+    ],
     'redis_cache' => [
         'host' => env('REDIS_HOST', '127.0.0.1'),
         'port' => (int) env('REDIS_PORT', 6379),

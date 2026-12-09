@@ -31,9 +31,7 @@ class AdminEmailAllowlistTest extends TestCase
     private function appelerAdmin(User $user): void
     {
         $token = $user->createToken('test')->plainTextToken;
-        $this->withToken($token)->withHeaders([
-            'X-User-Role' => 'admin', 'X-User-Id' => $user->id, 'Accept' => 'application/json',
-        ]);
+        $this->withToken($token)->withGatewayIdentity($user->id, 'admin')->withHeaders(['Accept' => 'application/json']);
     }
 
     public function test_admin_avec_email_autorise_accede_au_dashboard(): void

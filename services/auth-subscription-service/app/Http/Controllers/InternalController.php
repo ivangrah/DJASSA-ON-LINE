@@ -76,10 +76,10 @@ class InternalController extends Controller
                 return response()->json(['message' => 'Token invalide.'], 401);
             }
 
-            return response()->json(['id' => $jwtUser->id, 'role' => $jwtUser->role])
+            return $this->signerIdentiteGateway(response()->json(['id' => $jwtUser->id, 'role' => $jwtUser->role])
                 ->header('X-User-Id', (string) $jwtUser->id)
                 ->header('X-User-Role', (string) $jwtUser->role)
-                ->header('X-User-Plan', (string) $jwtUser->plan_abonnement);
+                ->header('X-User-Plan', (string) $jwtUser->plan_abonnement), (string) $jwtUser->id, (string) $jwtUser->role);
         }
 
         $pat = PersonalAccessToken::findToken($token);
@@ -100,10 +100,41 @@ class InternalController extends Controller
         $pat->forceFill(['last_used_at' => now()])->save();
         Log::debug('[JWT] token validé', ['user_id' => $user->id]);
 
-        return response()->json(['id' => $user->id, 'role' => $user->role])
+        return $this->signerIdentiteGateway(response()->json(['id' => $user->id, 'role' => $user->role])
             ->header('X-User-Id', (string) $user->id)
             ->header('X-User-Role', (string) $user->role)
-            ->header('X-User-Plan', (string) $user->plan_abonnement);
+            ->header('X-User-Plan', (string) $user->plan_abonnement), (string) $user->id, (string) $user->role);
+    }
+
+    /**
+     * A2 : si la clé Ed25519 de signature est configurée (env, ce service
+     * uniquement), ajoute X-Identity-Ts / X-Identity-Signature (base64) sur
+     * le canonique « djassa-identity-v1\n{id}\n{role}\n{ts} ». Sans clé ou
+     * clé inexploitable : réponse inchangée (les services rejetteront alors
+     * l'identité non signée) et journal sobre, jamais la clé ni la signature.
+     */
+    private function signerIdentiteGateway(JsonResponse $response, string $id, string $role): JsonResponse
+    {
+        $privateKeyB64 = (string) (config('services.gateway_identity.private_key') ?? '');
+        if ($privateKeyB64 === '') {
+            return $response;
+        }
+
+        $secretKey = function_exists('sodium_crypto_sign_detached')
+            ? base64_decode($privateKeyB64, true)
+            : false;
+        if ($secretKey === false || strlen($secretKey) !== SODIUM_CRYPTO_SIGN_SECRETKEYBYTES) {
+            Log::warning('[gateway-identity] clé de signature inexploitable, réponse non signée');
+            return $response;
+        }
+
+        $ts = time();
+        $signature = sodium_crypto_sign_detached("djassa-identity-v1\n{$id}\n{$role}\n{$ts}", $secretKey);
+        sodium_memzero($secretKey);
+
+        return $response
+            ->header('X-Identity-Ts', (string) $ts)
+            ->header('X-Identity-Signature', base64_encode($signature));
     }
 
     /**

@@ -26,7 +26,7 @@ class Lot4MontantsTest extends TestCase
 
     private function checkoutCod(): Transaction
     {
-        $r = $this->withHeader('X-User-Id', self::ACHETEUR)
+        $r = $this->withGatewayIdentity(self::ACHETEUR)
             ->withHeader('Idempotency-Key', (string) Str::uuid())
             ->postJson('/api/v1/escrow/checkout', [
                 'type' => 'achat', 'article_id' => (string) Str::uuid(),
@@ -42,7 +42,7 @@ class Lot4MontantsTest extends TestCase
     {
         $tx = $this->checkoutCod();
 
-        $this->withHeader('X-User-Id', self::VENDEUR)
+        $this->withGatewayIdentity(self::VENDEUR)
             ->postJson("/api/v1/escrow/transactions/{$tx->id}/cod/confirmer-paiement", ['montant_recue' => $montant])
             ->assertStatus(422)->assertJsonValidationErrors('montant_recue');
         $this->assertSame('assignee', $tx->encaissementCod()->firstOrFail()->statut);
@@ -62,7 +62,7 @@ class Lot4MontantsTest extends TestCase
     {
         $tx = $this->checkoutCod();
 
-        $this->withHeaders(['X-User-Id' => self::VENDEUR, 'X-User-Role' => 'admin'])
+        $this->withGatewayIdentity(self::VENDEUR, 'admin')
             ->postJson("/api/v1/escrow/admin/transactions/{$tx->id}/refund", [
                 'montant' => '0.005', 'motif' => 'Test',
             ], ['Idempotency-Key' => 'lot4-refund-invalide'])

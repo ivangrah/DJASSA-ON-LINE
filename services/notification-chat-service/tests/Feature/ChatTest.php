@@ -16,7 +16,7 @@ class ChatTest extends TestCase
     public function test_liste_conversations_paginee_pour_le_participant(): void
     {
         $this->conversation();
-        $this->withHeader('X-User-Id', self::USER)->getJson('/api/v1/messages/conversations')
+        $this->withGatewayIdentity(self::USER)->getJson('/api/v1/messages/conversations')
             ->assertStatus(200)
             ->assertJsonStructure(['data' => [], 'meta' => ['current_page', 'last_page', 'total']]);
     }
@@ -34,7 +34,7 @@ class ChatTest extends TestCase
             ]),
         ]);
 
-        $response = $this->withHeader('X-User-Id', self::USER)->getJson('/api/v1/messages/conversations')
+        $response = $this->withGatewayIdentity(self::USER)->getJson('/api/v1/messages/conversations')
             ->assertStatus(200);
 
         $response->assertJsonPath('data.0.with.role', 'vendeur_pro');
@@ -47,7 +47,7 @@ class ChatTest extends TestCase
         $this->conversation();
         Http::fake(['*' => Http::response([], 500)]);
 
-        $this->withHeader('X-User-Id', self::USER)->getJson('/api/v1/messages/conversations')
+        $this->withGatewayIdentity(self::USER)->getJson('/api/v1/messages/conversations')
             ->assertStatus(200)
             ->assertJsonPath('data.0.with', null);
     }
@@ -55,7 +55,7 @@ class ChatTest extends TestCase
     public function test_thread_refuse_un_non_participant(): void
     {
         $conversation = $this->conversation();
-        $this->withHeader('X-User-Id', '99999999-9999-4999-8999-999999999999')
+        $this->withGatewayIdentity('99999999-9999-4999-8999-999999999999')
             ->getJson('/api/v1/messages/thread?conversation_id='.$conversation->id)
             ->assertStatus(403);
     }
@@ -63,13 +63,13 @@ class ChatTest extends TestCase
     public function test_envoi_message_et_unread_count(): void
     {
         $conversation = $this->conversation();
-        $this->withHeader('X-User-Id', self::USER)->postJson('/api/v1/messages', [
+        $this->withGatewayIdentity(self::USER)->postJson('/api/v1/messages', [
             'conversation_id' => $conversation->id,
             'contenu' => 'Bonjour',
         ])->assertStatus(201);
 
         $this->assertSame(1, Message::count());
-        $this->withHeader('X-User-Id', self::OTHER)->getJson('/api/v1/messages/unread-count')
+        $this->withGatewayIdentity(self::OTHER)->getJson('/api/v1/messages/unread-count')
             ->assertStatus(200)
             ->assertJsonPath('count', 1);
     }
@@ -77,7 +77,7 @@ class ChatTest extends TestCase
     public function test_message_trop_long_est_rejete(): void
     {
         $conversation = $this->conversation();
-        $this->withHeader('X-User-Id', self::USER)->postJson('/api/v1/messages', [
+        $this->withGatewayIdentity(self::USER)->postJson('/api/v1/messages', [
             'conversation_id' => $conversation->id,
             'contenu' => str_repeat('x', 4001),
         ])->assertStatus(422);
@@ -87,12 +87,12 @@ class ChatTest extends TestCase
     {
         $article = '33333333-3333-4333-8333-333333333333';
 
-        $premier = $this->withHeader('X-User-Id', self::USER)->postJson('/api/v1/conversations', [
+        $premier = $this->withGatewayIdentity(self::USER)->postJson('/api/v1/conversations', [
             'participant_2' => self::OTHER,
             'article_id' => $article,
         ])->assertStatus(201);
 
-        $second = $this->withHeader('X-User-Id', self::OTHER)->postJson('/api/v1/conversations', [
+        $second = $this->withGatewayIdentity(self::OTHER)->postJson('/api/v1/conversations', [
             'participant_2' => self::USER,
             'article_id' => $article,
         ])->assertStatus(201);
@@ -100,11 +100,11 @@ class ChatTest extends TestCase
         $this->assertSame($premier->json('id'), $second->json('id'));
         $this->assertSame(1, Conversation::count());
 
-        $sansArticle = $this->withHeader('X-User-Id', self::USER)->postJson('/api/v1/conversations', [
+        $sansArticle = $this->withGatewayIdentity(self::USER)->postJson('/api/v1/conversations', [
             'participant_2' => self::OTHER,
         ])->assertStatus(201);
 
-        $sansArticleInverse = $this->withHeader('X-User-Id', self::OTHER)->postJson('/api/v1/conversations', [
+        $sansArticleInverse = $this->withGatewayIdentity(self::OTHER)->postJson('/api/v1/conversations', [
             'participant_2' => self::USER,
         ])->assertStatus(201);
 
@@ -123,11 +123,11 @@ class ChatTest extends TestCase
             'dernier_message_at' => now(),
         ]);
 
-        $response = $this->withHeader('X-User-Id', self::USER)->postJson('/api/v1/conversations', [
+        $response = $this->withGatewayIdentity(self::USER)->postJson('/api/v1/conversations', [
             'participant_2' => self::OTHER,
         ])->assertStatus(201);
 
-        $responseInverse = $this->withHeader('X-User-Id', self::OTHER)->postJson('/api/v1/conversations', [
+        $responseInverse = $this->withGatewayIdentity(self::OTHER)->postJson('/api/v1/conversations', [
             'participant_2' => self::USER,
         ])->assertStatus(201);
 
@@ -138,7 +138,7 @@ class ChatTest extends TestCase
 
     public function test_creation_conversation_avec_soi_meme_est_refusee(): void
     {
-        $this->withHeader('X-User-Id', self::USER)->postJson('/api/v1/conversations', [
+        $this->withGatewayIdentity(self::USER)->postJson('/api/v1/conversations', [
             'participant_2' => self::USER,
         ])->assertStatus(422);
 
@@ -163,7 +163,7 @@ class ChatTest extends TestCase
             'canal' => 'email',
         ]);
 
-        $this->withHeader('X-User-Id', self::USER)->getJson('/api/v1/notifications')
+        $this->withGatewayIdentity(self::USER)->getJson('/api/v1/notifications')
             ->assertStatus(200)
             ->assertJsonStructure(['data' => [], 'meta' => ['total']]);
     }

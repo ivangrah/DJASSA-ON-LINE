@@ -292,7 +292,7 @@ class RemboursementReversementTest extends TestCase
         $this->fakeGeniusPay();
         $tx = $this->transaction();
 
-        $this->withHeaders(['X-User-Role' => 'particulier', 'Idempotency-Key' => 'refund-non-admin'])
+        $this->withGatewayIdentity('11111111-1111-4111-8111-111111111111', 'particulier')->withHeaders(['Idempotency-Key' => 'refund-non-admin'])
             ->postJson('/api/v1/escrow/admin/transactions/'.$tx->id.'/refund', ['montant' => 1000, 'motif' => 'Test'])
             ->assertForbidden();
 
@@ -301,9 +301,8 @@ class RemboursementReversementTest extends TestCase
 
     public function test_acteur_gateway_prioritaire_sur_l_acteur_id_du_corps(): void
     {
-        // Lot 2 (point 5) : sur refund/payout admin, l'acteur lu dans le
-        // header X-User-Id validé par la gateway prime sur acteur_id du
-        // corps (usurpable en accès direct) ; repli corps si header absent.
+        // Sur refund/payout admin, l'acteur lu dans le header X-User-Id
+        // vérifié de la gateway prime sur acteur_id du corps.
         $this->fakeGeniusPay();
         $tx = $this->transaction();
         $acteurGateway = (string) Str::uuid();
@@ -314,17 +313,22 @@ class RemboursementReversementTest extends TestCase
         $this->assertSame($acteurGateway, Remboursement::where('idempotency_key', 'refund-acteur-header')->firstOrFail()->acteur_id);
     }
 
-    public function test_acteur_corps_en_repli_sans_header_gateway(): void
+    public function test_acteur_id_du_corps_ignore_acteur_vient_des_en_tetes_signes(): void
     {
+        // LOT2 A2 : le repli acteur_id du corps est supprimé côté
+        // TransactionController — seul X-User-Id vérifié fait foi.
         $this->fakeGeniusPay();
         $tx = $this->transaction();
         $acteurCorps = (string) Str::uuid();
+        $acteurSigne = (string) Str::uuid();
 
-        $this->withHeaders(['X-User-Role' => 'admin', 'Idempotency-Key' => 'refund-acteur-corps'])
+        $this->withGatewayIdentity($acteurSigne, 'admin')->withHeaders(['Idempotency-Key' => 'refund-acteur-corps'])
             ->postJson('/api/v1/escrow/admin/transactions/'.$tx->id.'/refund', [
                 'montant' => 1000, 'motif' => 'Test', 'acteur_id' => $acteurCorps,
             ])->assertOk();
-        $this->assertSame($acteurCorps, Remboursement::where('idempotency_key', 'refund-acteur-corps')->firstOrFail()->acteur_id);
+        $acteurEnregistre = Remboursement::where('idempotency_key', 'refund-acteur-corps')->firstOrFail()->acteur_id;
+        $this->assertSame($acteurSigne, $acteurEnregistre);
+        $this->assertNotSame($acteurCorps, $acteurEnregistre);
     }
 
     public function test_route_interne_refund_exige_la_signature(): void
@@ -382,9 +386,11 @@ class RemboursementReversementTest extends TestCase
 
     private function rembourser(Transaction $tx, array $payload = [], string $key = 'refund-1', array $headers = []): TestResponse
     {
-        return $this->withHeaders($headers + [
-            'X-User-Role' => 'admin',
-            'X-User-Id' => (string) Str::uuid(),
+        $id = (string) ($headers['X-User-Id'] ?? Str::uuid());
+        $role = (string) ($headers['X-User-Role'] ?? 'admin');
+        unset($headers['X-User-Id'], $headers['X-User-Role']);
+
+        return $this->withGatewayIdentity($id, $role)->withHeaders($headers + [
             'Idempotency-Key' => $key,
         ])->postJson('/api/v1/escrow/admin/transactions/'.$tx->id.'/refund', $payload + [
             'montant' => 20000,
@@ -394,9 +400,11 @@ class RemboursementReversementTest extends TestCase
 
     private function payout(Transaction $tx, array $beneficiaires, string $key = 'payout-1', array $headers = []): TestResponse
     {
-        return $this->withHeaders($headers + [
-            'X-User-Role' => 'admin',
-            'X-User-Id' => (string) Str::uuid(),
+        $id = (string) ($headers['X-User-Id'] ?? Str::uuid());
+        $role = (string) ($headers['X-User-Role'] ?? 'admin');
+        unset($headers['X-User-Id'], $headers['X-User-Role']);
+
+        return $this->withGatewayIdentity($id, $role)->withHeaders($headers + [
             'Idempotency-Key' => $key,
         ])->postJson('/api/v1/escrow/admin/transactions/'.$tx->id.'/payout', [
             'beneficiaires' => $beneficiaires,

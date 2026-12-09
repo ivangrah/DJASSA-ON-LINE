@@ -31,10 +31,7 @@ class AdminWebhooksTest extends TestCase
         $this->log();
         $this->log();
 
-        $response = $this->withHeaders([
-            'X-User-Id' => (string) Str::uuid(),
-            'X-User-Role' => 'admin',
-        ])->getJson('/api/v1/escrow/admin/webhooks')
+        $response = $this->withGatewayIdentity((string) Str::uuid(), 'admin')->getJson('/api/v1/escrow/admin/webhooks')
             ->assertOk()
             ->assertJsonStructure(['data', 'meta' => ['current_page', 'last_page', 'total']])
             ->assertJsonPath('meta.total', 2);
@@ -47,10 +44,7 @@ class AdminWebhooksTest extends TestCase
 
     public function test_non_admin_refuse_en_403(): void
     {
-        $this->withHeaders([
-            'X-User-Id' => (string) Str::uuid(),
-            'X-User-Role' => 'particulier',
-        ])->getJson('/api/v1/escrow/admin/webhooks')
+        $this->withGatewayIdentity((string) Str::uuid(), 'particulier')->getJson('/api/v1/escrow/admin/webhooks')
             ->assertStatus(403);
     }
 

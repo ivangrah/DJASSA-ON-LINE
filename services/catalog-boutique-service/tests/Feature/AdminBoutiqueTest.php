@@ -11,7 +11,7 @@ class AdminBoutiqueTest extends TestCase
 
     public function test_acces_refuse_sans_role_admin(): void
     {
-        $this->withHeaders(['X-User-Role' => 'particulier', 'Accept' => 'application/json'])
+        $this->withGatewayIdentity('11111111-1111-4111-8111-111111111111', 'particulier')->withHeaders(['Accept' => 'application/json'])
             ->getJson('/api/v1/admin/catalog/boutiques')->assertStatus(403);
     }
 
@@ -22,14 +22,14 @@ class AdminBoutiqueTest extends TestCase
             'nom_boutique' => 'Test Shop', 'slug' => 'test-shop',
             'telephone' => '+2250700000000', 'categorie' => 'High-Tech', 'is_active' => true,
         ]);
-        $this->withHeaders(['X-User-Role' => 'admin', 'Accept' => 'application/json'])
+        $this->withGatewayIdentity('11111111-1111-4111-8111-111111111111', 'admin')->withHeaders(['Accept' => 'application/json'])
             ->getJson('/api/v1/admin/catalog/boutiques')
             ->assertOk()->assertJsonStructure(['data', 'meta' => ['current_page', 'total']]);
     }
 
     public function test_finances_aggegees(): void
     {
-        $this->withHeaders(['X-User-Role' => 'admin', 'Accept' => 'application/json'])
+        $this->withGatewayIdentity('11111111-1111-4111-8111-111111111111', 'admin')->withHeaders(['Accept' => 'application/json'])
             ->getJson('/api/v1/admin/catalog/boutiques/finances')
             ->assertOk()->assertJsonStructure(['data', 'totaux' => ['chiffre_affaires', 'fonds_held', 'fonds_released']]);
     }
@@ -43,7 +43,7 @@ class AdminBoutiqueTest extends TestCase
         ]);
         config()->set('services.internal.escrow_url', 'http://127.0.0.1:1');
 
-        $response = $this->withHeaders(['X-User-Role' => 'admin', 'Accept' => 'application/json'])
+        $response = $this->withGatewayIdentity('11111111-1111-4111-8111-111111111111', 'admin')->withHeaders(['Accept' => 'application/json'])
             ->getJson('/api/v1/admin/catalog/boutiques/finances');
 
         $response->assertOk()->assertJsonPath('data.0.chiffre_affaires', 0);

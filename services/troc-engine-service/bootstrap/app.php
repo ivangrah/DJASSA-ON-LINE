@@ -37,6 +37,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 | Request::HEADER_X_FORWARDED_PORT
                 | Request::HEADER_X_FORWARDED_PROTO,
         );
+        // A2 : identité gateway signée vérifiée avant le mode maintenance
+        // (qui croit X-User-Role), après SecurityTelemetry préfixé ci-dessus.
+        $middleware->append(\App\Http\Middleware\VerifyGatewayIdentity::class);
         $middleware->append(\App\Http\Middleware\MaintenanceMode::class);
     })
     ->withExceptions(fn (Exceptions $exceptions) => null)

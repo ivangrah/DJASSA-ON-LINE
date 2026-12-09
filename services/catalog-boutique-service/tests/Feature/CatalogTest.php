@@ -29,7 +29,7 @@ class CatalogTest extends TestCase
     public function test_invalidation_du_cache_a_la_creation(): void
     {
         $this->getJson('/api/v1/products')->assertStatus(200);
-        $this->withHeaders(['X-User-Id' => '33333333-3333-4333-8333-333333333333', 'X-User-Role' => 'particulier'])
+        $this->withGatewayIdentity('33333333-3333-4333-8333-333333333333', 'particulier')
             ->postJson('/api/v1/products', ['titre'=>'Nouveau','prix'=>500,'categorie'=>'Mode'])
             ->assertStatus(201);
         $this->assertSame([], $this->cache->store);

@@ -38,9 +38,7 @@ class AdminHardeningTest extends TestCase
     {
         $admin = $this->makeUser(['role' => User::ROLE_ADMIN, 'plan_abonnement' => 'pro']);
         $token = $admin->createToken('test')->plainTextToken;
-        $this->withToken($token)->withHeaders([
-            'X-User-Role' => 'admin', 'X-User-Id' => $admin->id, 'Accept' => 'application/json',
-        ]);
+        $this->withToken($token)->withGatewayIdentity($admin->id, 'admin')->withHeaders(['Accept' => 'application/json']);
 
         return $this;
     }
@@ -51,11 +49,7 @@ class AdminHardeningTest extends TestCase
         $particulier = $this->makeUser();
         $token = $particulier->createToken('test')->plainTextToken;
 
-        $this->withToken($token)->withHeaders([
-            'X-User-Role' => 'admin',
-            'X-User-Id' => $admin->id,
-            'Accept' => 'application/json',
-        ])->getJson('/api/v1/admin/users')->assertStatus(403);
+        $this->withToken($token)->withGatewayIdentity($admin->id, 'admin')->withHeaders(['Accept' => 'application/json'])->getJson('/api/v1/admin/users')->assertStatus(403);
     }
 
     public function test_un_administrateur_suspendu_est_refuse_sur_les_routes_admin(): void
@@ -63,9 +57,7 @@ class AdminHardeningTest extends TestCase
         $adminSuspendu = $this->makeUser(['role' => User::ROLE_ADMIN, 'statut' => 'suspendu']);
         $token = $adminSuspendu->createToken('test')->plainTextToken;
 
-        $this->withToken($token)->withHeaders([
-            'X-User-Role' => 'admin', 'X-User-Id' => $adminSuspendu->id, 'Accept' => 'application/json',
-        ])->getJson('/api/v1/admin/users')->assertStatus(403);
+        $this->withToken($token)->withGatewayIdentity($adminSuspendu->id, 'admin')->withHeaders(['Accept' => 'application/json'])->getJson('/api/v1/admin/users')->assertStatus(403);
     }
 
     public function test_login_d_un_compte_suspendu_echoue_avec_le_message_generique(): void
@@ -157,9 +149,7 @@ class AdminHardeningTest extends TestCase
         $admin = $this->makeUser(['role' => User::ROLE_ADMIN]);
         $token = $admin->createToken('test')->plainTextToken;
 
-        $this->withToken($token)->withHeaders([
-            'X-User-Role' => 'admin', 'X-User-Id' => $victime->id, 'Accept' => 'application/json',
-        ])->postJson('/api/v1/admin/users', [
+        $this->withToken($token)->withGatewayIdentity($victime->id, 'admin')->withHeaders(['Accept' => 'application/json'])->postJson('/api/v1/admin/users', [
             'nom' => 'Trace', 'email' => 'trace-'.uniqid().'@example.ci',
             'role' => 'particulier', 'password' => 'password123',
         ])->assertCreated();

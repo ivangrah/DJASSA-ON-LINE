@@ -11,7 +11,7 @@ class TrocEngineTest extends TestCase
     public function test_anti_auto_troc_est_bloque(): void
     {
         $this->internal->articles[self::CIBLE]['utilisateur_id'] = self::ACHETEUR;
-        $this->withHeader('X-User-Id', self::ACHETEUR)->postJson('/api/v1/trocs', $this->payload())
+        $this->withGatewayIdentity(self::ACHETEUR)->postJson('/api/v1/trocs', $this->payload())
             ->assertStatus(422)->assertJsonPath('message', 'Vous ne pouvez pas proposer un troc sur votre propre article.');
         $this->assertSame(0, OffreTroc::count());
     }
@@ -19,13 +19,13 @@ class TrocEngineTest extends TestCase
     public function test_article_cible_non_publie_est_refuse(): void
     {
         $this->internal->articles[self::CIBLE]['statut'] = 'sold';
-        $this->withHeader('X-User-Id', self::ACHETEUR)->postJson('/api/v1/trocs', $this->payload())
+        $this->withGatewayIdentity(self::ACHETEUR)->postJson('/api/v1/trocs', $this->payload())
             ->assertStatus(422);
     }
 
     public function test_troc_pur_cree_verrous_sans_checkout(): void
     {
-        $r = $this->withHeader('X-User-Id', self::ACHETEUR)->postJson('/api/v1/trocs', $this->payload())
+        $r = $this->withGatewayIdentity(self::ACHETEUR)->postJson('/api/v1/trocs', $this->payload())
             ->assertStatus(201);
         $this->assertSame(2, VerrouStock::count());
         $this->assertSame([], $this->internal->checkoutCalls);
@@ -37,7 +37,7 @@ class TrocEngineTest extends TestCase
 
     public function test_troc_mixte_cree_une_intention_checkout(): void
     {
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson('/api/v1/trocs', $this->payload(['montant_soulte_fcfa'=>2500]))
             ->assertStatus(201);
         $this->assertCount(1, $this->internal->checkoutCalls);
@@ -49,7 +49,7 @@ class TrocEngineTest extends TestCase
     public function test_article_offert_appartenant_a_un_autre_est_refuse(): void
     {
         $this->internal->articles[self::OFFERT]['utilisateur_id'] = self::VENDEUR;
-        $this->withHeader('X-User-Id', self::ACHETEUR)->postJson('/api/v1/trocs', $this->payload())
+        $this->withGatewayIdentity(self::ACHETEUR)->postJson('/api/v1/trocs', $this->payload())
             ->assertStatus(422);
     }
 }

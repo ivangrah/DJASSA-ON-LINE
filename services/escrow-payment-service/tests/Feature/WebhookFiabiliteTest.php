@@ -269,9 +269,7 @@ class WebhookFiabiliteTest extends TestCase
     {
         $tx = $this->transaction(['escrow_status' => Transaction::ESCROW_RELEASED, 'released_at' => now()]);
 
-        $this->withHeaders([
-            'X-User-Role' => 'admin', 'X-User-Id' => (string) Str::uuid(), 'Idempotency-Key' => 'payout-num-ko',
-        ])->postJson('/api/v1/escrow/admin/transactions/'.$tx->id.'/payout', [
+        $this->withGatewayIdentity((string) Str::uuid(), 'admin')->withHeaders(['Idempotency-Key' => 'payout-num-ko'])->postJson('/api/v1/escrow/admin/transactions/'.$tx->id.'/payout', [
             'beneficiaires' => [['role' => 'vendeur', 'operateur' => 'wave', 'numero' => '12345']],
         ])->assertStatus(422)->assertJsonValidationErrors('beneficiaires.0.numero');
 
@@ -283,9 +281,7 @@ class WebhookFiabiliteTest extends TestCase
         $tx = $this->transaction(['escrow_status' => Transaction::ESCROW_RELEASED, 'released_at' => now()]);
 
         // Mode MOCK : le reversement est simulé, aucun appel réseau.
-        $this->withHeaders([
-            'X-User-Role' => 'admin', 'X-User-Id' => (string) Str::uuid(), 'Idempotency-Key' => 'payout-num-ok',
-        ])->postJson('/api/v1/escrow/admin/transactions/'.$tx->id.'/payout', [
+        $this->withGatewayIdentity((string) Str::uuid(), 'admin')->withHeaders(['Idempotency-Key' => 'payout-num-ok'])->postJson('/api/v1/escrow/admin/transactions/'.$tx->id.'/payout', [
             'beneficiaires' => [['role' => 'vendeur', 'operateur' => 'wave', 'numero' => '+225 07 00 00 00 00']],
         ])->assertOk();
 

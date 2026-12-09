@@ -76,7 +76,7 @@ class ConversionCodMissionTest extends TestCase
 
     private function convertir(string $txId, string $acteur = self::ACHETEUR, string $commune = 'Yopougon'): \Illuminate\Testing\TestResponse
     {
-        return $this->withHeader('X-User-Id', $acteur)
+        return $this->withGatewayIdentity($acteur)
             ->postJson("/api/v1/escrow/transactions/{$txId}/cod/convertir", ['commune_destination' => $commune]);
     }
 
@@ -111,7 +111,7 @@ class ConversionCodMissionTest extends TestCase
 
     private function checkout(array $payload): \Illuminate\Testing\TestResponse
     {
-        return $this->withHeader('X-User-Id', self::ACHETEUR)
+        return $this->withGatewayIdentity(self::ACHETEUR)
             ->withHeader('Idempotency-Key', (string) Str::uuid())
             ->postJson('/api/v1/escrow/checkout', $payload);
     }

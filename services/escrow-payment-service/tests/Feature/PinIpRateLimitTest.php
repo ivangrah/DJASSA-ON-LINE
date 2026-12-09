@@ -55,7 +55,7 @@ class PinIpRateLimitTest extends TestCase
     {
         $tx = $this->transaction();
 
-        return $this->withHeader('X-User-Id', $tx->vendeur_id)
+        return $this->withGatewayIdentity($tx->vendeur_id)
             ->withHeader('X-Forwarded-For', $ip)
             ->postJson('/api/v1/escrow/transactions/'.$tx->id.'/verify-pin', ['pin' => $pin]);
     }

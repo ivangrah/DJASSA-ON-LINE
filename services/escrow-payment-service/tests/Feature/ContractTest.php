@@ -57,7 +57,7 @@ class ContractTest extends TestCase
 
     public function test_checkout_respecte_le_schema(): void
     {
-        $response = $this->withHeader('X-User-Id', (string) Str::uuid())
+        $response = $this->withGatewayIdentity((string) Str::uuid())
             ->postJson('/api/v1/escrow/checkout', ['type' => 'achat', 'article_id' => (string) Str::uuid()])
             ->assertStatus(200);
 

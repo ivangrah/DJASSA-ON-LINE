@@ -754,5 +754,27 @@
       "throttle": "10/min",
       "note": "Page admin Securite (AdminSecurite.jsx) ; zone escrow stricte 10/min burst 5"
     }
+  ],
+  "internal_headers": [
+    {
+      "name": "X-User-Id",
+      "source": "gateway auth_request (/ _validate), jamais le client",
+      "note": "Identifiant valide par le gateway ; vide sur les locations publiques, webhooks et sans auth_request"
+    },
+    {
+      "name": "X-User-Role",
+      "source": "gateway auth_request (/ _validate), jamais le client",
+      "note": "Role valide par le gateway ; vide sur les locations publiques, webhooks et sans auth_request"
+    },
+    {
+      "name": "X-Identity-Ts",
+      "source": "gateway auth_request_set $identity_ts depuis $upstream_http_x_identity_ts (/ _validate), jamais le client",
+      "note": "Horodatage d'emission de l'identite signee (contrat djassa-identity-v1) ; vide sur les locations publiques, webhooks et sans auth_request"
+    },
+    {
+      "name": "X-Identity-Signature",
+      "source": "gateway auth_request_set $identity_sig depuis $upstream_http_x_identity_signature (/ _validate), jamais le client",
+      "note": "Signature Ed25519 emise par le service auth sur djassa-identity-v1 + saut de ligne + {id} + saut de ligne + {role} + saut de ligne + {ts} ; verifiee cote service avec DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY (tolerance DJASSA_GATEWAY_IDENTITY_TOLERANCE_SECONDS, defaut 60) ; vide hors auth_request"
+    }
   ]
 }

@@ -69,7 +69,7 @@ class CashRemiseTest extends TestCase
 
     public function test_checkout_cash_main_propre_sans_livreur(): void
     {
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson('/api/v1/escrow/checkout', [
                 'type' => 'achat',
                 'article_id' => (string) Str::uuid(),
@@ -94,7 +94,7 @@ class CashRemiseTest extends TestCase
 
     public function test_checkout_cash_refuse_livreur_et_frais_de_livraison(): void
     {
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson('/api/v1/escrow/checkout', [
                 'type' => 'achat', 'article_id' => (string) Str::uuid(),
                 'mode_paiement' => 'cod', 'livreur_id' => (string) Str::uuid(),
@@ -103,7 +103,7 @@ class CashRemiseTest extends TestCase
             ->assertJsonPath('erreur', 'mode_paiement_invalide');
         $this->assertSame(0, Transaction::count());
 
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson('/api/v1/escrow/checkout', [
                 'type' => 'achat', 'article_id' => (string) Str::uuid(),
                 'mode_paiement' => 'cod', 'livraison_fcfa' => 2000, 'mode_remise' => 'main_propre',
@@ -114,7 +114,7 @@ class CashRemiseTest extends TestCase
 
     public function test_checkout_livraison_sans_livreur_reste_refusee(): void
     {
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson('/api/v1/escrow/checkout', [
                 'type' => 'achat',
                 'article_id' => (string) Str::uuid(),
@@ -131,7 +131,7 @@ class CashRemiseTest extends TestCase
     {
         // Compatibilité : un client existant qui n'envoie pas mode_remise
         // garde l'exigence de livreur historique.
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson('/api/v1/escrow/checkout', [
                 'type' => 'achat',
                 'article_id' => (string) Str::uuid(),
@@ -146,7 +146,7 @@ class CashRemiseTest extends TestCase
         $tx = $this->transactionCash();
         $date = now()->addDays(2);
 
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson($this->url($tx, 'rendez-vous'), [
                 'point_rendez_vous' => '  Devant la pharmacie de Yopougon  ',
                 'rendez_vous_at' => $date->toIso8601String(),
@@ -164,7 +164,7 @@ class CashRemiseTest extends TestCase
     {
         $tx = $this->transactionCash();
 
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson($this->url($tx, 'rendez-vous'), [
                 'point_rendez_vous' => 'Devant le marché',
                 'rendez_vous_at' => now()->subMinute()->toIso8601String(),
@@ -178,7 +178,7 @@ class CashRemiseTest extends TestCase
     {
         $tx = $this->transactionCash();
 
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson($this->url($tx, 'rendez-vous'), [
                 'point_rendez_vous' => str_repeat('a', 201),
                 'rendez_vous_at' => now()->addDay()->toIso8601String(),
@@ -193,8 +193,8 @@ class CashRemiseTest extends TestCase
         $tx = $this->transactionCash();
         $payload = ['point_rendez_vous' => 'Devant le marché', 'rendez_vous_at' => now()->addDay()->toIso8601String()];
 
-        $this->withHeader('X-User-Id', self::TIERS)->postJson($this->url($tx, 'rendez-vous'), $payload)->assertStatus(403);
-        $this->withHeader('X-User-Id', self::VENDEUR)->postJson($this->url($tx, 'rendez-vous'), $payload)->assertStatus(403);
+        $this->withGatewayIdentity(self::TIERS)->postJson($this->url($tx, 'rendez-vous'), $payload)->assertStatus(403);
+        $this->withGatewayIdentity(self::VENDEUR)->postJson($this->url($tx, 'rendez-vous'), $payload)->assertStatus(403);
         $this->assertNull($tx->refresh()->point_rendez_vous);
     }
 
@@ -204,14 +204,14 @@ class CashRemiseTest extends TestCase
         $tx->update(['point_rendez_vous' => 'Devant le marché', 'rendez_vous_at' => now()->addDay()]);
 
         // L'acheteur ne peut pas accepter son propre rendez-vous.
-        $this->withHeader('X-User-Id', self::ACHETEUR)->postJson($this->url($tx, 'rendez-vous/accepter'))->assertStatus(403);
+        $this->withGatewayIdentity(self::ACHETEUR)->postJson($this->url($tx, 'rendez-vous/accepter'))->assertStatus(403);
 
-        $this->withHeader('X-User-Id', self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/accepter'))->assertOk();
+        $this->withGatewayIdentity(self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/accepter'))->assertOk();
         $this->assertNotNull($tx->refresh()->rendez_vous_accepte_at);
 
         // Rejeu idempotent : même horodatage, pas de second audit.
         $accepte = $tx->refresh()->rendez_vous_accepte_at;
-        $this->withHeader('X-User-Id', self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/accepter'))->assertOk();
+        $this->withGatewayIdentity(self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/accepter'))->assertOk();
         $this->assertSame($accepte->toIso8601String(), $tx->refresh()->rendez_vous_accepte_at->toIso8601String());
         $this->assertSame(1, DB::table('escrow_audit_logs')->where('action', 'cash.rendez_vous_accepte')->count());
     }
@@ -220,7 +220,7 @@ class CashRemiseTest extends TestCase
     {
         $tx = $this->transactionCash();
 
-        $this->withHeader('X-User-Id', self::VENDEUR)
+        $this->withGatewayIdentity(self::VENDEUR)
             ->postJson($this->url($tx, 'rendez-vous/accepter'))
             ->assertStatus(409);
     }
@@ -230,7 +230,7 @@ class CashRemiseTest extends TestCase
         $tx = $this->transactionCash();
         $tx->update(['point_rendez_vous' => 'Devant le marché', 'rendez_vous_at' => now()->addDay()]);
 
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson($this->url($tx, 'cash/confirmer'))
             ->assertStatus(409);
 
@@ -241,7 +241,7 @@ class CashRemiseTest extends TestCase
     {
         $tx = $this->rendezVousAccepte($this->transactionCash());
 
-        $this->withHeader('X-User-Id', self::TIERS)
+        $this->withGatewayIdentity(self::TIERS)
             ->postJson($this->url($tx, 'cash/confirmer'))
             ->assertStatus(403);
     }
@@ -251,7 +251,7 @@ class CashRemiseTest extends TestCase
         $tx = $this->rendezVousAccepte($this->transactionCash());
 
         // Une seule confirmation : état intermédiaire, rien de final.
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson($this->url($tx, 'cash/confirmer'))
             ->assertOk()
             ->assertJsonPath('termine', false)
@@ -264,7 +264,7 @@ class CashRemiseTest extends TestCase
         $this->assertNotContains('setArticleStatut', array_column($this->internal->calls, 0));
 
         // Deuxième confirmation : état final dédié + article sold.
-        $this->withHeader('X-User-Id', self::VENDEUR)
+        $this->withGatewayIdentity(self::VENDEUR)
             ->postJson($this->url($tx, 'cash/confirmer'))
             ->assertOk()
             ->assertJsonPath('termine', true)
@@ -287,14 +287,14 @@ class CashRemiseTest extends TestCase
     public function test_rejeu_confirmation_idempotent(): void
     {
         $tx = $this->rendezVousAccepte($this->transactionCash());
-        $this->withHeader('X-User-Id', self::ACHETEUR)->postJson($this->url($tx, 'cash/confirmer'))->assertOk();
-        $this->withHeader('X-User-Id', self::VENDEUR)->postJson($this->url($tx, 'cash/confirmer'))->assertOk();
+        $this->withGatewayIdentity(self::ACHETEUR)->postJson($this->url($tx, 'cash/confirmer'))->assertOk();
+        $this->withGatewayIdentity(self::VENDEUR)->postJson($this->url($tx, 'cash/confirmer'))->assertOk();
         $tx->refresh();
         $acheteur = $tx->cash_confirme_acheteur_at->toIso8601String();
         $audits = DB::table('escrow_audit_logs')->count();
         $appelsArticle = count(array_filter($this->internal->calls, fn (array $c) => $c[0] === 'setArticleStatut'));
 
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson($this->url($tx, 'cash/confirmer'))
             ->assertOk()
             ->assertJsonPath('deja_confirme', true)
@@ -323,7 +323,7 @@ class CashRemiseTest extends TestCase
         $tx = $this->transactionCash();
         $date = now()->addDays(2)->seconds(0);
 
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson($this->url($tx, 'rendez-vous'), [
                 'point_rendez_vous' => 'Devant la pharmacie de Yopougon',
                 'rendez_vous_at' => $date->toIso8601String(),
@@ -346,8 +346,8 @@ class CashRemiseTest extends TestCase
             'rendez_vous_at' => now()->addDays(2)->toIso8601String(),
         ];
 
-        $this->withHeader('X-User-Id', self::ACHETEUR)->postJson($this->url($tx, 'rendez-vous'), $payload)->assertOk();
-        $this->withHeader('X-User-Id', self::ACHETEUR)->postJson($this->url($tx, 'rendez-vous'), $payload)->assertOk();
+        $this->withGatewayIdentity(self::ACHETEUR)->postJson($this->url($tx, 'rendez-vous'), $payload)->assertOk();
+        $this->withGatewayIdentity(self::ACHETEUR)->postJson($this->url($tx, 'rendez-vous'), $payload)->assertOk();
 
         $this->assertCount(1, $this->brevo->emails);
         $this->assertSame(1, DB::table('escrow_audit_logs')->where('action', 'cash.rendez_vous_fixe')->count());
@@ -359,8 +359,8 @@ class CashRemiseTest extends TestCase
         $tx = $this->transactionCash();
         $tx->update(['point_rendez_vous' => 'Devant le marché', 'rendez_vous_at' => now()->addDay()]);
 
-        $this->withHeader('X-User-Id', self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/accepter'))->assertOk();
-        $this->withHeader('X-User-Id', self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/accepter'))->assertOk();
+        $this->withGatewayIdentity(self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/accepter'))->assertOk();
+        $this->withGatewayIdentity(self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/accepter'))->assertOk();
 
         $this->assertCount(1, $this->brevo->emails);
         $this->assertSame('acheteur@example.ci', $this->brevo->emails[0]['to']);
@@ -374,11 +374,11 @@ class CashRemiseTest extends TestCase
         $this->brevo->resultat = false; // panne Brevo simulée
 
         // Une seule confirmation : aucun e-mail, état intermédiaire.
-        $this->withHeader('X-User-Id', self::ACHETEUR)->postJson($this->url($tx, 'cash/confirmer'))->assertOk();
+        $this->withGatewayIdentity(self::ACHETEUR)->postJson($this->url($tx, 'cash/confirmer'))->assertOk();
         $this->assertCount(0, $this->brevo->emails);
 
         // Seconde confirmation : clôture, malgré l'échec d'envoi.
-        $this->withHeader('X-User-Id', self::VENDEUR)->postJson($this->url($tx, 'cash/confirmer'))
+        $this->withGatewayIdentity(self::VENDEUR)->postJson($this->url($tx, 'cash/confirmer'))
             ->assertOk()->assertJsonPath('termine', true);
 
         $this->assertSame(Transaction::ESCROW_CASH_COMPLETED, $tx->refresh()->escrow_status);
@@ -389,7 +389,7 @@ class CashRemiseTest extends TestCase
         $this->assertStringContainsString('terminée', mb_strtolower($this->brevo->emails[0]['sujet']));
 
         // Rejeu : ni nouvel e-mail ni nouvel effet.
-        $this->withHeader('X-User-Id', self::ACHETEUR)->postJson($this->url($tx, 'cash/confirmer'))->assertOk();
+        $this->withGatewayIdentity(self::ACHETEUR)->postJson($this->url($tx, 'cash/confirmer'))->assertOk();
         $this->assertCount(2, $this->brevo->emails);
     }
 }

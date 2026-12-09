@@ -35,7 +35,7 @@ class LivraisonCheckoutTest extends TestCase
     {
         $livreurId = (string) Str::uuid();
 
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson('/api/v1/escrow/checkout', [
                 'type' => 'achat',
                 'article_id' => (string) Str::uuid(),
@@ -57,7 +57,7 @@ class LivraisonCheckoutTest extends TestCase
 
     public function test_checkout_sans_livraison_reste_inchange(): void
     {
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson('/api/v1/escrow/checkout', [
                 'type' => 'achat',
                 'article_id' => (string) Str::uuid(),
@@ -73,7 +73,7 @@ class LivraisonCheckoutTest extends TestCase
 
     public function test_livraison_sans_livreur_designe_refusee_en_422(): void
     {
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson('/api/v1/escrow/checkout', [
                 'type' => 'achat',
                 'article_id' => (string) Str::uuid(),

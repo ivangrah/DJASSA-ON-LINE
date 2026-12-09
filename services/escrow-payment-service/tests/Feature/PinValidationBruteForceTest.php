@@ -42,7 +42,7 @@ class PinValidationBruteForceTest extends TestCase
     {
         $tx = $this->transaction();
 
-        $this->withHeader('X-User-Id', $tx->vendeur_id)
+        $this->withGatewayIdentity($tx->vendeur_id)
             ->postJson('/api/v1/escrow/transactions/'.$tx->id.'/verify-pin', ['pin' => '123'])
             ->assertStatus(422);
     }
@@ -60,7 +60,7 @@ class PinValidationBruteForceTest extends TestCase
     {
         $tx = $this->transaction();
 
-        $this->withHeader('X-User-Id', $tx->vendeur_id)
+        $this->withGatewayIdentity($tx->vendeur_id)
             ->postJson('/api/v1/escrow/transactions/'.$tx->id.'/verify-pin', ['pin' => '123'])
             ->assertStatus(422)
             ->assertJsonMissing(['pin_hash' => $tx->pin_hash]);

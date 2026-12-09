@@ -182,16 +182,13 @@ class TransactionController extends Controller
     }
 
     /**
-     * Acteur du mouvement : le header X-User-Id validé par la gateway prime
-     * toujours ; acteur_id du corps n'est qu'un repli documenté (accès
-     * direct sans gateway), jamais l'inverse (anti-usurpation).
+     * Acteur du mouvement : uniquement le header X-User-Id vérifié par la
+     * gateway (signature Ed25519 A2). acteur_id du corps est ignoré :
+     * accepté par la validation pour compatibilité, jamais lu ici.
      */
     private function acteur(Request $request): ?string
     {
         $id = (string) $request->header('X-User-Id', '');
-        if ($id === '') {
-            $id = (string) ($request->validated('acteur_id') ?? '');
-        }
 
         return $id !== '' ? $id : null;
     }

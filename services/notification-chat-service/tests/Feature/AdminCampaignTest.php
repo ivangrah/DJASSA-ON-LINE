@@ -17,7 +17,7 @@ class AdminCampaignTest extends TestCase
 
     private function admin(): static
     {
-        return $this->withHeaders(['X-User-Role' => 'admin', 'Accept' => 'application/json']);
+        return $this->withGatewayIdentity('11111111-1111-4111-8111-111111111111', 'admin')->withHeaders(['Accept' => 'application/json']);
     }
 
     private function campagne(array $attrs = []): AdminCampaign
@@ -62,7 +62,7 @@ class AdminCampaignTest extends TestCase
 
     public function test_acces_refuse_sans_role_admin(): void
     {
-        $this->withHeaders(['X-User-Role' => 'particulier', 'Accept' => 'application/json'])
+        $this->withGatewayIdentity('11111111-1111-4111-8111-111111111111', 'particulier')->withHeaders(['Accept' => 'application/json'])
             ->postJson('/api/v1/admin/notifications/broadcast', [
                 'audience' => 'all', 'titre' => 'X', 'corps' => 'Y',
             ])->assertStatus(403);
@@ -108,7 +108,7 @@ class AdminCampaignTest extends TestCase
         $this->assertSame($attendus, Notification::query()->pluck('user_id')->sort()->values()->all());
 
         // Le message admin est réellement visible par l'utilisateur.
-        $this->withHeader('X-User-Id', $id1)->getJson('/api/v1/notifications')
+        $this->withGatewayIdentity($id1)->getJson('/api/v1/notifications')
             ->assertOk()->assertJsonPath('data.0.titre', 'Annonce admin');
     }
 

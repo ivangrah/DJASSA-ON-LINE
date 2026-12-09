@@ -60,7 +60,7 @@ class EscrowParcoursE2ETest extends TestCase
         $acheteurId = (string) Str::uuid();
 
         // 1. Création du paiement : T = 20 304 FCFA (N = 20 000 + frais 304).
-        $checkout = $this->withHeader('X-User-Id', $acheteurId)
+        $checkout = $this->withGatewayIdentity($acheteurId)
             ->postJson('/api/v1/escrow/checkout', [
                 'type' => 'achat',
                 'article_id' => $this->internal->article['id'],
@@ -98,7 +98,7 @@ class EscrowParcoursE2ETest extends TestCase
         $this->assertNull($tx->fresh()->remise_confirmee_at);
 
         // 4. Le PIN ne peut pas libérer les fonds avant la preuve de remise.
-        $this->withHeader('X-User-Id', $tx->vendeur_id)
+        $this->withGatewayIdentity($tx->vendeur_id)
             ->postJson('/api/v1/escrow/transactions/'.$tx->id.'/verify-pin', ['pin' => $this->brevo->pin])
             ->assertStatus(409);
         $this->assertSame(Transaction::ESCROW_HELD, $tx->fresh()->escrow_status);
@@ -108,7 +108,7 @@ class EscrowParcoursE2ETest extends TestCase
         $this->assertNotNull($tx->fresh()->remise_confirmee_at);
 
         // 6. Verify PIN : libération et distribution.
-        $this->withHeader('X-User-Id', $tx->vendeur_id)
+        $this->withGatewayIdentity($tx->vendeur_id)
             ->postJson('/api/v1/escrow/transactions/'.$tx->id.'/verify-pin', ['pin' => $this->brevo->pin])
             ->assertOk()
             ->assertJsonPath('transaction.escrow_status', Transaction::ESCROW_RELEASED);
@@ -125,11 +125,7 @@ class EscrowParcoursE2ETest extends TestCase
     {
         $tx = $this->paiementHeld(20000);
 
-        $this->withHeaders([
-            'X-User-Role' => 'admin',
-            'X-User-Id' => (string) Str::uuid(),
-            'Idempotency-Key' => 'e2e-refund-partiel',
-        ])->postJson('/api/v1/escrow/admin/transactions/'.$tx->id.'/refund', [
+        $this->withGatewayIdentity((string) Str::uuid(), 'admin')->withHeaders(['Idempotency-Key' => 'e2e-refund-partiel'])->postJson('/api/v1/escrow/admin/transactions/'.$tx->id.'/refund', [
             'montant' => 5000,
             'motif' => 'Remboursement partiel e2e',
         ])->assertOk()->assertJsonPath('statut', 'reussi');
@@ -142,11 +138,7 @@ class EscrowParcoursE2ETest extends TestCase
         $this->assertSame(1, Remboursement::count());
 
         // Rejeu de la même clé : aucun second remboursement.
-        $this->withHeaders([
-            'X-User-Role' => 'admin',
-            'X-User-Id' => (string) Str::uuid(),
-            'Idempotency-Key' => 'e2e-refund-partiel',
-        ])->postJson('/api/v1/escrow/admin/transactions/'.$tx->id.'/refund', [
+        $this->withGatewayIdentity((string) Str::uuid(), 'admin')->withHeaders(['Idempotency-Key' => 'e2e-refund-partiel'])->postJson('/api/v1/escrow/admin/transactions/'.$tx->id.'/refund', [
             'montant' => 5000,
             'motif' => 'Remboursement partiel e2e',
         ])->assertOk()->assertJsonPath('idempotent', true);
@@ -164,7 +156,7 @@ class EscrowParcoursE2ETest extends TestCase
     {
         $this->internal->article['prix_actuel'] = $prix;
 
-        $checkout = $this->withHeader('X-User-Id', (string) Str::uuid())
+        $checkout = $this->withGatewayIdentity((string) Str::uuid())
             ->postJson('/api/v1/escrow/checkout', [
                 'type' => 'achat',
                 'article_id' => $this->internal->article['id'],

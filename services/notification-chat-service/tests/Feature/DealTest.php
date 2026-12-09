@@ -14,7 +14,7 @@ class DealTest extends TestCase
     {
         $conversation = \App\Models\Conversation::query()->first() ?? $this->conversation();
 
-        return $this->withHeader('X-User-Id', self::USER)
+        return $this->withGatewayIdentity(self::USER)
             ->postJson('/api/v1/deals', array_merge([
                 'conversation_id' => $conversation->id,
                 'article_id' => $conversation->article_id,
@@ -45,12 +45,12 @@ class DealTest extends TestCase
         $conversation = $this->conversation();
         $this->proposer();
 
-        $this->withHeader('X-User-Id', self::USER)
+        $this->withGatewayIdentity(self::USER)
             ->getJson('/api/v1/deals?conversation_id='.$conversation->id)
             ->assertStatus(200)
             ->assertJsonPath('data.0.statut', Deal::STATUT_PROPOSED);
 
-        $this->withHeader('X-User-Id', '99999999-9999-4999-8999-999999999999')
+        $this->withGatewayIdentity('99999999-9999-4999-8999-999999999999')
             ->getJson('/api/v1/deals?conversation_id='.$conversation->id)
             ->assertStatus(403);
     }
@@ -59,7 +59,7 @@ class DealTest extends TestCase
     {
         $deal = $this->proposer();
 
-        $this->withHeader('X-User-Id', self::OTHER)
+        $this->withGatewayIdentity(self::OTHER)
             ->patchJson('/api/v1/deals/'.$deal['id'].'/respond', [
                 'action' => 'counter',
                 'montant_fcfa' => 40000,
@@ -75,7 +75,7 @@ class DealTest extends TestCase
     {
         $deal = $this->proposer();
 
-        $this->withHeader('X-User-Id', self::USER)
+        $this->withGatewayIdentity(self::USER)
             ->patchJson('/api/v1/deals/'.$deal['id'].'/respond', ['action' => 'accept'])
             ->assertStatus(422);
     }
@@ -84,7 +84,7 @@ class DealTest extends TestCase
     {
         $deal = $this->proposer();
 
-        $this->withHeader('X-User-Id', self::OTHER)
+        $this->withGatewayIdentity(self::OTHER)
             ->patchJson('/api/v1/deals/'.$deal['id'].'/respond', ['action' => 'accept'])
             ->assertStatus(200)
             ->assertJsonPath('data.statut', Deal::STATUT_ACCEPTED);
@@ -94,7 +94,7 @@ class DealTest extends TestCase
     {
         $deal = $this->proposer();
 
-        $this->withHeader('X-User-Id', self::OTHER)
+        $this->withGatewayIdentity(self::OTHER)
             ->patchJson('/api/v1/deals/'.$deal['id'].'/respond', ['action' => 'counter'])
             ->assertStatus(422);
     }

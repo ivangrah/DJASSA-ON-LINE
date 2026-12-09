@@ -70,6 +70,16 @@ rules:
   - id: djassa-entete-identite-client-approuve
     languages: [php]
     severity: WARNING
+    # Exclusion LOT2/A2 (2026-12-09) : VerifyGatewayIdentity est le verificateur
+    # de signature de la gateway (X-Identity-*), pas un consommateur aveugle de
+    # X-User-* — il rejette toute identite non signee avant les controleurs.
+    paths:
+      exclude:
+        - '**/auth-subscription-service/app/Http/Middleware/VerifyGatewayIdentity.php'
+        - '**/catalog-boutique-service/app/Http/Middleware/VerifyGatewayIdentity.php'
+        - '**/troc-engine-service/app/Http/Middleware/VerifyGatewayIdentity.php'
+        - '**/escrow-payment-service/app/Http/Middleware/VerifyGatewayIdentity.php'
+        - '**/notification-chat-service/app/Http/Middleware/VerifyGatewayIdentity.php'
     message: >-
       Lecture d'un en-tête d'identité (X-User-Id, X-User-Role, X-Gateway-Internal)
       dans un service. Ces en-têtes doivent être injectés UNIQUEMENT par la gateway

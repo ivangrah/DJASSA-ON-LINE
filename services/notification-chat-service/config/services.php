@@ -11,6 +11,10 @@ return [
         'signing_key' => env('DJASSA_INTERNAL_SIGNING_KEY'),
         'auth_url' => env('INTERNAL_AUTH_URL', 'http://auth-subscription-service:8080'),
     ],
+    'gateway_identity' => [
+        'public_key' => env('DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY'),
+        'tolerance_seconds' => (int) env('DJASSA_GATEWAY_IDENTITY_TOLERANCE_SECONDS', 60),
+    ],
     'redis' => [
         'host' => env('REDIS_HOST','127.0.0.1'), 'port' => (int) env('REDIS_PORT',6379),
         'stream' => env('REDIS_EVENTS_STREAM','djassa.events'),

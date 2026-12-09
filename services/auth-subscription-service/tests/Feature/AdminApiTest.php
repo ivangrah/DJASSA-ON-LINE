@@ -22,9 +22,8 @@ class AdminApiTest extends TestCase
             ]
         );
         $token = $admin->createToken('test')->plainTextToken;
-        return $this->withToken($token)->withHeaders(array_merge([
-            'X-User-Role' => 'admin', 'X-User-Id' => $admin->id, 'Accept' => 'application/json',
-        ], $headers));
+        return $this->withToken($token)->withGatewayIdentity((string) $admin->id, 'admin')
+            ->withHeaders(array_merge(['Accept' => 'application/json'], $headers));
     }
 
     public function test_acces_sans_token_refuse_en_401(): void
@@ -40,7 +39,7 @@ class AdminApiTest extends TestCase
             'role' => 'particulier', 'statut' => 'actif', 'verifie' => true,
         ]);
         $token = $user->createToken('test')->plainTextToken;
-        $this->withToken($token)->withHeaders(['X-User-Role' => 'particulier', 'Accept' => 'application/json'])
+        $this->withToken($token)->withGatewayIdentity('11111111-1111-4111-8111-111111111111', 'particulier')->withHeaders(['Accept' => 'application/json'])
             ->getJson('/api/v1/admin/users')->assertStatus(403);
     }
 

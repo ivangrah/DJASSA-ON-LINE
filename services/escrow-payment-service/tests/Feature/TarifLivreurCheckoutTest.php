@@ -41,7 +41,7 @@ class TarifLivreurCheckoutTest extends TestCase
 
     private function checkoutPlateforme(array $extra = []): \Illuminate\Testing\TestResponse
     {
-        return $this->withHeader('X-User-Id', self::ACHETEUR)
+        return $this->withGatewayIdentity(self::ACHETEUR)
             ->withHeader('Idempotency-Key', (string) Str::uuid())
             ->postJson('/api/v1/escrow/checkout', array_merge([
                 'type' => 'achat',

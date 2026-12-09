@@ -27,6 +27,9 @@
 #   DJASSA_ESCROW_APP_KEY / DJASSA_NOTIFICATION_APP_KEY
 #   DJASSA_INTERNAL_SIGNING_KEY
 #   DJASSA_GATEWAY_VALIDATE_SECRET      (gateway + auth, même valeur)
+#   DJASSA_GATEWAY_IDENTITY_SIGNING_PRIVATE_KEY (auth web uniquement, signature Ed25519)
+#   DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY   (5 services web uniquement)
+#   DJASSA_GATEWAY_IDENTITY_TOLERANCE_SECONDS   (non-secret, défaut 60)
 #   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET
 #   AUTH_JWT_SECRET / OTP_PEPPER
 #   ADMIN_MFA_ENCRYPTION_KEY / ADMIN_MFA_HASH_PEPPER / ADMIN_AUDIT_HMAC_KEY /
@@ -224,6 +227,9 @@ services:
     environment:
       <<: *djassa-env-auth
       DJASSA_SERVICE: auth-subscription-service
+      DJASSA_GATEWAY_IDENTITY_SIGNING_PRIVATE_KEY: "${DJASSA_GATEWAY_IDENTITY_SIGNING_PRIVATE_KEY:?DJASSA_GATEWAY_IDENTITY_SIGNING_PRIVATE_KEY-requis}"
+      DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY: "${DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY:?DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY-requis}"
+      DJASSA_GATEWAY_IDENTITY_TOLERANCE_SECONDS: "${DJASSA_GATEWAY_IDENTITY_TOLERANCE_SECONDS:-60}"
     healthcheck:
       test: ["CMD", "/usr/local/bin/djassa-healthcheck"]
       interval: 15s
@@ -245,6 +251,8 @@ services:
     environment:
       <<: *djassa-env-catalog
       DJASSA_SERVICE: catalog-boutique-service
+      DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY: "${DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY:?DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY-requis}"
+      DJASSA_GATEWAY_IDENTITY_TOLERANCE_SECONDS: "${DJASSA_GATEWAY_IDENTITY_TOLERANCE_SECONDS:-60}"
     healthcheck:
       test: ["CMD", "/usr/local/bin/djassa-healthcheck"]
       interval: 15s
@@ -266,6 +274,8 @@ services:
     environment:
       <<: *djassa-env-troc
       DJASSA_SERVICE: troc-engine-service
+      DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY: "${DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY:?DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY-requis}"
+      DJASSA_GATEWAY_IDENTITY_TOLERANCE_SECONDS: "${DJASSA_GATEWAY_IDENTITY_TOLERANCE_SECONDS:-60}"
     healthcheck:
       test: ["CMD", "/usr/local/bin/djassa-healthcheck"]
       interval: 15s
@@ -287,6 +297,8 @@ services:
     environment:
       <<: *djassa-env-escrow
       DJASSA_SERVICE: escrow-payment-service
+      DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY: "${DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY:?DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY-requis}"
+      DJASSA_GATEWAY_IDENTITY_TOLERANCE_SECONDS: "${DJASSA_GATEWAY_IDENTITY_TOLERANCE_SECONDS:-60}"
     healthcheck:
       test: ["CMD", "/usr/local/bin/djassa-healthcheck"]
       interval: 15s
@@ -308,6 +320,8 @@ services:
     environment:
       <<: *djassa-env-chat
       DJASSA_SERVICE: notification-chat-service
+      DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY: "${DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY:?DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY-requis}"
+      DJASSA_GATEWAY_IDENTITY_TOLERANCE_SECONDS: "${DJASSA_GATEWAY_IDENTITY_TOLERANCE_SECONDS:-60}"
     healthcheck:
       test: ["CMD", "/usr/local/bin/djassa-healthcheck"]
       interval: 15s

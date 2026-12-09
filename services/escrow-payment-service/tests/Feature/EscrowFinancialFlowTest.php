@@ -180,7 +180,7 @@ class EscrowFinancialFlowTest extends TestCase
 
     private function checkout(array $payload = []): \Illuminate\Testing\TestResponse
     {
-        return $this->withHeader('X-User-Id', (string) Str::uuid())
+        return $this->withGatewayIdentity((string) Str::uuid())
             ->postJson('/api/v1/escrow/checkout', $payload + [
                 'type' => 'achat',
                 'article_id' => (string) Str::uuid(),

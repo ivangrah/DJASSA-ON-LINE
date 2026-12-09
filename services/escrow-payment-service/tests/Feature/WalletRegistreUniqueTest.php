@@ -215,11 +215,7 @@ class WalletRegistreUniqueTest extends TestCase
 
     private function payout(Transaction $tx, string $key): TestResponse
     {
-        return $this->withHeaders([
-            'X-User-Role' => 'admin',
-            'X-User-Id' => (string) Str::uuid(),
-            'Idempotency-Key' => $key,
-        ])->postJson('/api/v1/escrow/admin/transactions/'.$tx->id.'/payout', [
+        return $this->withGatewayIdentity((string) Str::uuid(), 'admin')->withHeaders(['Idempotency-Key' => $key])->postJson('/api/v1/escrow/admin/transactions/'.$tx->id.'/payout', [
             'beneficiaires' => [['role' => 'vendeur', 'operateur' => 'wave', 'numero' => '+2250102030405']],
         ]);
     }

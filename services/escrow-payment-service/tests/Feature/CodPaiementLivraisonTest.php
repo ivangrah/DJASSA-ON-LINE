@@ -44,7 +44,7 @@ class CodPaiementLivraisonTest extends TestCase
 
     private function checkoutCod(array $extra = []): \Illuminate\Testing\TestResponse
     {
-        return $this->withHeader('X-User-Id', self::ACHETEUR)
+        return $this->withGatewayIdentity(self::ACHETEUR)
             ->withHeader('Idempotency-Key', (string) Str::uuid())
             ->postJson('/api/v1/escrow/checkout', array_merge([
                 'type' => 'achat',
@@ -68,7 +68,7 @@ class CodPaiementLivraisonTest extends TestCase
 
     private function postCod(string $txId, string $action, string $actor, array $body = []): \Illuminate\Testing\TestResponse
     {
-        return $this->withHeader('X-User-Id', $actor)
+        return $this->withGatewayIdentity($actor)
             ->postJson("/api/v1/escrow/transactions/{$txId}/cod/{$action}", $body);
     }
 
@@ -130,7 +130,7 @@ class CodPaiementLivraisonTest extends TestCase
 
     public function test_checkout_cod_type_troc_mixte_refuse_en_422(): void
     {
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->postJson('/api/v1/escrow/checkout', [
                 'type' => 'troc_mixte',
                 'offre_troc_id' => (string) Str::uuid(),
@@ -253,7 +253,7 @@ class CodPaiementLivraisonTest extends TestCase
 
             Carbon::setTestNow(Carbon::now()->addHours(25));
 
-            $this->withHeader('X-User-Id', self::LIVREUR)
+            $this->withGatewayIdentity(self::LIVREUR, 'livreur')
                 ->getJson("/api/v1/escrow/transactions/{$tx->id}/cod")
                 ->assertOk()
                 ->assertJsonPath('data.statut', $i < 3 ? 'assignee' : 'echouee');
@@ -322,7 +322,7 @@ class CodPaiementLivraisonTest extends TestCase
             ->assertJsonPath('erreur', 'creance_cod_impayee');
 
         // Le checkout plateforme (séquestre classique) n'est pas bloqué par le gate COD.
-        $this->withHeader('X-User-Id', self::ACHETEUR)
+        $this->withGatewayIdentity(self::ACHETEUR)
             ->withHeader('Idempotency-Key', (string) Str::uuid())
             ->postJson('/api/v1/escrow/checkout', [
                 'type' => 'achat',

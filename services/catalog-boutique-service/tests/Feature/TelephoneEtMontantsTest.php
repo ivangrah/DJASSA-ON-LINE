@@ -12,7 +12,7 @@ class TelephoneEtMontantsTest extends TestCase
 
     public function test_boutique_telephone_national_normalise(): void
     {
-        $this->withHeaders(['X-User-Id' => self::PRO, 'X-User-Role' => 'vendeur_pro'])
+        $this->withGatewayIdentity(self::PRO, 'vendeur_pro')
             ->postJson('/api/v1/boutiques', [
                 'nom_boutique' => 'Tel Normalisee', 'telephone' => '0708 11 22 33', 'categorie' => 'Mode',
             ])->assertStatus(201)->assertJsonPath('data.telephone', '+2250708112233');
@@ -21,7 +21,7 @@ class TelephoneEtMontantsTest extends TestCase
 
     public function test_boutique_telephone_invalide_422(): void
     {
-        $this->withHeaders(['X-User-Id' => self::PRO, 'X-User-Role' => 'vendeur_pro'])
+        $this->withGatewayIdentity(self::PRO, 'vendeur_pro')
             ->postJson('/api/v1/boutiques', [
                 'nom_boutique' => 'Tel Invalide', 'telephone' => '+33708112233', 'categorie' => 'Mode',
             ])->assertStatus(422)->assertJsonValidationErrors('telephone');
@@ -30,7 +30,7 @@ class TelephoneEtMontantsTest extends TestCase
 
     public function test_produit_prix_decimal_refuse(): void
     {
-        $this->withHeaders(['X-User-Id' => self::PRO, 'X-User-Role' => 'vendeur_pro'])
+        $this->withGatewayIdentity(self::PRO, 'vendeur_pro')
             ->postJson('/api/v1/products', [
                 'titre' => 'Prix decimal', 'prix' => 1500.50, 'categorie' => 'Mode',
             ])->assertStatus(422)->assertJsonValidationErrors('prix');

@@ -83,7 +83,7 @@ class LivreurPlanAccessTest extends TestCase
         // Le jeton du compte candidat prime : les headers X-User-* falsifiés sont ignorés.
         $candidat = $this->user(['email' => 'candidat-fake-liv-6@example.ci']);
         $this->withToken($candidat->createToken('test')->plainTextToken)
-            ->withHeaders(['X-User-Id' => $approved->id, 'X-User-Role' => User::ROLE_LIVREUR])
+            ->withGatewayIdentity($approved->id, User::ROLE_LIVREUR)
             ->getJson('/__test/livreur')->assertStatus(403);
         $this->app['auth']->forgetGuards();
         $this->withToken($approvedToken)->getJson('/__test/livreur')

@@ -41,6 +41,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'livreur' => \App\Http\Middleware\EnsureLivreurApproved::class,
             'maintenance' => \App\Http\Middleware\MaintenanceMode::class,
         ]);
+        // A2 : identité gateway signée vérifiée avant le mode maintenance
+        // (qui croit X-User-Role), après SecurityTelemetry préfixé ci-dessus.
+        $middleware->append(\App\Http\Middleware\VerifyGatewayIdentity::class);
         // Mode Maintenance global (les admins passent, voir le middleware).
         $middleware->append(\App\Http\Middleware\MaintenanceMode::class);
     })

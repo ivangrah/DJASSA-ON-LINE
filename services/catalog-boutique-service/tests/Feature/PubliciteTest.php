@@ -11,7 +11,7 @@ class PubliciteTest extends TestCase
 
     private function admin(): static
     {
-        return $this->withHeaders(['X-User-Role' => 'admin', 'Accept' => 'application/json']);
+        return $this->withGatewayIdentity('11111111-1111-4111-8111-111111111111', 'admin')->withHeaders(['Accept' => 'application/json']);
     }
 
     private function publicite(array $attrs = []): Publicite
@@ -24,9 +24,9 @@ class PubliciteTest extends TestCase
 
     public function test_acces_admin_refuse_sans_role_admin(): void
     {
-        $this->withHeaders(['X-User-Role' => 'particulier', 'Accept' => 'application/json'])
+        $this->withGatewayIdentity('11111111-1111-4111-8111-111111111111', 'particulier')->withHeaders(['Accept' => 'application/json'])
             ->getJson('/api/v1/admin/publicites')->assertStatus(403);
-        $this->withHeaders(['X-User-Role' => 'vendeur_pro', 'Accept' => 'application/json'])
+        $this->withGatewayIdentity('11111111-1111-4111-8111-111111111111', 'vendeur_pro')->withHeaders(['Accept' => 'application/json'])
             ->postJson('/api/v1/admin/publicites', ['titre' => 'Intrus', 'type' => 'pub'])
             ->assertStatus(403);
         $this->getJson('/api/v1/admin/publicites')->assertStatus(403);

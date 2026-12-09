@@ -32,7 +32,7 @@ class Lot4UploadTest extends TestCase
 
     private function posterProduit(UploadedFile $image)
     {
-        return $this->withHeaders(['X-User-Id' => self::PRO, 'X-User-Role' => 'vendeur_pro', 'Accept' => 'application/json'])
+        return $this->withGatewayIdentity(self::PRO, 'vendeur_pro')->withHeaders(['Accept' => 'application/json'])
             ->post('/api/v1/products', [
                 'titre' => 'Produit Lot4', 'prix' => 5000, 'categorie' => 'Mode',
                 'images' => [$image],
