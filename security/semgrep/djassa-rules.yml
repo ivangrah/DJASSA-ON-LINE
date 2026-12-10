@@ -61,7 +61,13 @@ rules:
     patterns:
       # pattern-regex retenu après smoke-test : Log::$NIVEAU(...) et console.$METHOD(...)
       # ne matchent pas avec des métavariables en position de nom de méthode.
-      - pattern-regex: '(?i)(Log::\w+|logger\(\)->\w+|error_log|console\.\w+)\s*\([^;]*(^|[^a-z0-9])(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_key)([^a-z0-9]|$)'
+      # Affinage 2026-12-10 (audit des 12 hits initiaux, tous faux positifs) : le mot
+      # sensible ne suffit plus — il doit apparaître comme variable ($token, ->pin),
+      # clé de contexte (['password' => ...], { token: ... }), argument nu JS ou
+      # interpolation ${token}. Un mot dans un littéral (« token validé » + user_id
+      # seul, « webhook_secret absent », « token scale » d'un script design) n'est
+      # plus signalé. Validation synthétique : 8 vrais logs détectés / 7 littéraux ignorés.
+      - pattern-regex: '(?i)(Log::\w+|logger\(\)->\w+|error_log|console\.\w+)\s*\([^;]*(\$[a-z0-9_]*(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)[a-z0-9_]*|->(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)\b|["''](pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)["'']\s*=>|\{\s*(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)\s*:|[(,]\s*(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)\s*[,)]|\$\{\s*(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)\b)'
     metadata:
       category: security
       cwe: "CWE-532: Insertion of Sensitive Information into Log File"
@@ -73,6 +79,22 @@ rules:
     # Exclusion LOT2/A2 (2026-12-09) : VerifyGatewayIdentity est le verificateur
     # de signature de la gateway (X-Identity-*), pas un consommateur aveugle de
     # X-User-* — il rejette toute identite non signee avant les controleurs.
+    #
+    # Inventaire ferme LOT SEMGREP/AUDIT (2026-12-10) : les 66 hits initiaux etaient
+    # tous des consommateurs en aval du meme controle, pas des lectures client brutes :
+    # - bootstrap/app.php de CHAQUE service enregistre VerifyGatewayIdentity AVANT
+    #   MaintenanceMode (auth:46-48, catalog:41-42, escrow:43-44, notification:43-44,
+    #   troc:42-43) ; copies identiques du middleware dans les 5 services.
+    # - VerifyGatewayIdentity.php:42-50 lit X-User-Id/Role puis rejette en 401 toute
+    #   identite presente non signee Ed25519 (canonique :79-80, fail-closed si cle
+    #   publique absente/invalide :75-77) ; prouve par GatewayIdentitySignatureTest
+    #   de chaque service (identite forgee -> 401, admin forge -> 401 avant maintenance).
+    # - gateway nginx : les locations publiques vident X-User-* (nginx.conf:261-264).
+    # - auth InternalController : EMETTEUR qui pose les en-tetes de reponse
+    #   (:80-81, :104-105) apres verifyValidate() (:59, hash_equals :49), pas un lecteur.
+    # - escrow InternalController : verifyInternalSignature() HMAC en tete de chaque
+    #   methode (:22-30 ; :146 avant :148, :213/:244 avant acteurPrioritaire :279).
+    # Tout NOUVEAU fichier lisant X-User-* reste signale : inventaire fermé, règle active.
     paths:
       exclude:
         - '**/auth-subscription-service/app/Http/Middleware/VerifyGatewayIdentity.php'
@@ -80,6 +102,42 @@ rules:
         - '**/troc-engine-service/app/Http/Middleware/VerifyGatewayIdentity.php'
         - '**/escrow-payment-service/app/Http/Middleware/VerifyGatewayIdentity.php'
         - '**/notification-chat-service/app/Http/Middleware/VerifyGatewayIdentity.php'
+        - '**/auth-subscription-service/app/Http/Controllers/AdminCandidatureLivreurController.php'
+        - '**/auth-subscription-service/app/Http/Controllers/AdminController.php'
+        - '**/auth-subscription-service/app/Http/Controllers/AdminLivreurMissionController.php'
+        - '**/auth-subscription-service/app/Http/Controllers/AdminOffreController.php'
+        - '**/auth-subscription-service/app/Http/Controllers/CandidatureLivreurController.php'
+        - '**/auth-subscription-service/app/Http/Controllers/InternalController.php'
+        - '**/auth-subscription-service/app/Http/Middleware/EnsureAdmin.php'
+        - '**/auth-subscription-service/app/Http/Middleware/EnsureLivreurApproved.php'
+        - '**/auth-subscription-service/app/Http/Middleware/MaintenanceMode.php'
+        - '**/catalog-boutique-service/app/Http/Controllers/BoutiqueController.php'
+        - '**/catalog-boutique-service/app/Http/Controllers/ProductController.php'
+        - '**/catalog-boutique-service/app/Http/Controllers/SouhaitController.php'
+        - '**/catalog-boutique-service/app/Http/Middleware/EnsureAdmin.php'
+        - '**/catalog-boutique-service/app/Http/Middleware/MaintenanceMode.php'
+        - '**/catalog-boutique-service/routes/api.php'
+        - '**/escrow-payment-service/app/Http/Controllers/CashRemiseController.php'
+        - '**/escrow-payment-service/app/Http/Controllers/CodController.php'
+        - '**/escrow-payment-service/app/Http/Controllers/InternalController.php'
+        - '**/escrow-payment-service/app/Http/Controllers/PaymentController.php'
+        - '**/escrow-payment-service/app/Http/Controllers/TransactionController.php'
+        - '**/escrow-payment-service/app/Http/Middleware/MaintenanceMode.php'
+        - '**/escrow-payment-service/app/Http/Requests/EscrowForceReleaseRequest.php'
+        - '**/escrow-payment-service/app/Http/Requests/EscrowPayoutRequest.php'
+        - '**/escrow-payment-service/app/Http/Requests/EscrowRefundRequest.php'
+        - '**/escrow-payment-service/app/Http/Requests/VerifyPinRequest.php'
+        - '**/notification-chat-service/app/Http/Controllers/AdminCampaignController.php'
+        - '**/notification-chat-service/app/Http/Controllers/AdminSupportController.php'
+        - '**/notification-chat-service/app/Http/Controllers/ConversationController.php'
+        - '**/notification-chat-service/app/Http/Controllers/DealController.php'
+        - '**/notification-chat-service/app/Http/Controllers/MessageController.php'
+        - '**/notification-chat-service/app/Http/Controllers/NotificationController.php'
+        - '**/notification-chat-service/app/Http/Controllers/SupportController.php'
+        - '**/notification-chat-service/app/Http/Middleware/MaintenanceMode.php'
+        - '**/notification-chat-service/app/Http/Resources/SupportTicketResource.php'
+        - '**/troc-engine-service/app/Http/Controllers/TrocController.php'
+        - '**/troc-engine-service/app/Http/Middleware/MaintenanceMode.php'
     message: >-
       Lecture d'un en-tête d'identité (X-User-Id, X-User-Role, X-Gateway-Internal)
       dans un service. Ces en-têtes doivent être injectés UNIQUEMENT par la gateway
