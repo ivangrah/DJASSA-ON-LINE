@@ -762,6 +762,79 @@
       "role": "admin",
       "throttle": "10/min",
       "note": "Page admin Securite (AdminSecurite.jsx) ; zone escrow stricte 10/min burst 5"
+    },
+    {
+      "path": "/support/tickets",
+      "method": "GET",
+      "service": "notification-chat-service",
+      "auth": true,
+      "role": "particulier|vendeur_pro|livreur",
+      "note": "Service client : liste des tickets du demandeur connecte (pagination 20) ; l'acces est filtre par demandeur_id, jamais par role seul"
+    },
+    {
+      "path": "/support/tickets",
+      "method": "POST",
+      "service": "notification-chat-service",
+      "auth": true,
+      "role": "particulier|vendeur_pro|livreur",
+      "note": "Service client : ouverture d'un ticket (categorie, sujet, message, priorite, reference_metier optionnelle). Le role admin ne peut pas ouvrir de ticket (403). Le service ne lit ni n'ecrit dans l'escrow : un ticket probleme_paiement est une demande d'arbitrage, pas un mouvement de fonds."
+    },
+    {
+      "path": "/support/tickets/{id}",
+      "method": "GET",
+      "service": "notification-chat-service",
+      "auth": true,
+      "role": "particulier|vendeur_pro|livreur",
+      "note": "Detail d'un ticket avec ses messages ; 403 si le ticket appartient a un autre demandeur"
+    },
+    {
+      "path": "/support/tickets/{id}/messages",
+      "method": "POST",
+      "service": "notification-chat-service",
+      "auth": true,
+      "role": "particulier|vendeur_pro|livreur",
+      "note": "Reponse du demandeur dans son ticket ; 409 si le ticket est clos"
+    },
+    {
+      "path": "/admin/support/tickets",
+      "method": "GET",
+      "service": "notification-chat-service",
+      "auth": true,
+      "role": "admin",
+      "throttle": "60/min",
+      "note": "Back-office service client : file des tickets (filtres statut, categorie, role demandeur ; pagination 20)"
+    },
+    {
+      "path": "/admin/support/tickets/{id}",
+      "method": "GET",
+      "service": "notification-chat-service",
+      "auth": true,
+      "role": "admin",
+      "note": "Detail d'un ticket côté admin, marqueur d'arbitrage escrow inclus"
+    },
+    {
+      "path": "/admin/support/tickets/{id}/messages",
+      "method": "POST",
+      "service": "notification-chat-service",
+      "auth": true,
+      "role": "admin",
+      "note": "Reponse du service client ; le ticket passe de ouvert a traite et le demandeur est notifie (in-app + email via file Redis)"
+    },
+    {
+      "path": "/admin/support/tickets/{id}/statut",
+      "method": "PATCH",
+      "service": "notification-chat-service",
+      "auth": true,
+      "role": "admin",
+      "note": "Transition de statut : ouvert -> traite|clos, traite -> clos|ouvert, clos -> aucune ; 409 si transition non autorisee"
+    },
+    {
+      "path": "/admin/support/tickets/{id}/audit",
+      "method": "GET",
+      "service": "notification-chat-service",
+      "auth": true,
+      "role": "admin",
+      "note": "Journal append-only des actions support (table support_audit_log, UPDATE/DELETE bloques par trigger en base)"
     }
   ],
   "internal_headers": [
