@@ -4,6 +4,7 @@ import { api } from './api';
 export const adminApi = {
   users: (params) => api.get('/admin/users', { params }),
   createUser: (payload) => api.post('/admin/users', payload),
+  grantAbonnement: (id, payload) => api.post(`/admin/users/${id}/abonnement`, payload),
   updateUser: (id, payload) => api.put(`/admin/users/${id}`, payload),
   deleteUser: (id) => api.delete(`/admin/users/${id}`),
   resetPassword: (id) => api.post(`/admin/users/${id}/reset-password`),

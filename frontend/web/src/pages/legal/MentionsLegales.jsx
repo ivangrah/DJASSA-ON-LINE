@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import LegalPage, { LegalSection } from '../../components/LegalPage';
+import { supportContactLine } from '../../lib/supportContact';
 
 const TOC = [
   { id: 'editeur', label: 'Éditeur du site' },
@@ -30,7 +31,7 @@ export default function MentionsLegales() {
           <li><strong>Forme juridique et capital</strong> : [À COMPLÉTER]</li>
           <li><strong>RCCM</strong> : [À COMPLÉTER : numéro RCCM, Abidjan]</li>
           <li><strong>Siège social</strong> : [À COMPLÉTER : adresse], Abidjan, Côte d’Ivoire</li>
-          <li><strong>Contact</strong> : [À COMPLÉTER : adresse e-mail du support] · [À COMPLÉTER : téléphone]</li>
+          <li><strong>Contact</strong> : {supportContactLine('le service client, depuis votre espace Djassa Online')}</li>
         </ul>
         <p>Activité : marketplace de revente et de troc, avec séquestre de paiement Mobile Money.</p>
       </LegalSection>

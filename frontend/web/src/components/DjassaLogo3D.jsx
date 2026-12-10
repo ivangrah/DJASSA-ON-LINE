@@ -6,11 +6,16 @@ import { Environment, Float, Lightformer } from '@react-three/drei';
 import gsap from 'gsap';
 
 function hasWebGLSupport() {
+  let context = null;
   try {
     const probe = document.createElement('canvas');
-    return Boolean(probe.getContext('webgl2') || probe.getContext('webgl'));
+    context = probe.getContext('webgl2') || probe.getContext('webgl');
+    return Boolean(context);
   } catch {
     return false;
+  } finally {
+    // Libérer immédiatement la sonde : sans cela, Firefox conserve un contexte fantôme permanent.
+    context?.getExtension('WEBGL_lose_context')?.loseContext();
   }
 }
 
@@ -70,6 +75,14 @@ function ExtrudedLogoMesh({ svgUrl = '/images/logo-mark.svg', initialTiltDeg = -
       }),
     []
   );
+
+  // R3F ne dispose pas les matériaux créés hors JSX : les libérer au démontage (fuite GPU sinon).
+  useEffect(() => {
+    return () => {
+      redMaterial.dispose();
+      whiteMaterial.dispose();
+    };
+  }, [redMaterial, whiteMaterial]);
 
   // 3. Chorégraphie GSAP : Balancement gauche/droite + Zoom (scales strictement positifs)
   useEffect(() => {
@@ -155,6 +168,16 @@ export default function DjassaLogo3D({
 }) {
   const [contextLost, setContextLost] = useState(false);
   const [webglAvailable] = useState(hasWebGLSupport);
+  const canvasRef = useRef(null);
+  const contextLostHandlerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      const canvas = canvasRef.current;
+      const handler = contextLostHandlerRef.current;
+      if (canvas && handler) canvas.removeEventListener('webglcontextlost', handler);
+    };
+  }, []);
 
   // Sur GPU logiciel (Firefox) WebGL peut être indisponible ou perdre son contexte :
   // dans les deux cas on rend le SVG statique, déjà utilisé comme fallback de
@@ -170,9 +193,12 @@ export default function DjassaLogo3D({
   return (
     <div className={`pointer-events-none select-none ${className}`} aria-hidden="true">
       <Canvas
-        onCreated={({ gl }) =>
-          gl.domElement.addEventListener('webglcontextlost', () => setContextLost(true), { once: true })
-        }
+        onCreated={({ gl }) => {
+          canvasRef.current = gl.domElement;
+          const handler = () => setContextLost(true);
+          contextLostHandlerRef.current = handler;
+          gl.domElement.addEventListener('webglcontextlost', handler, { once: true });
+        }}
         dpr={[1, 2]}
         eventSource={document.getElementById('root') || undefined}
         eventPrefix="client"

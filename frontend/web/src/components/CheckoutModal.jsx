@@ -7,6 +7,7 @@ import {
 import { api } from '../lib/api';
 import { safeUrl } from '../lib/affichage';
 import { formatFCFA } from '../lib/format';
+import { COMMUNES } from '../lib/communes';
 import { Modal, Spinner } from './ui';
 import { useToast } from '../context/ToastContext';
 
@@ -41,6 +42,7 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
   const [lieu, setLieu] = useState('');
   const [rdvAt, setRdvAt] = useState('');
   const [formError, setFormError] = useState('');
+  const [communeDest, setCommuneDest] = useState('');
 
   if (!article) return null;
 
@@ -50,11 +52,17 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
   // Aucune livraison facturée (le champ viendra du catalogue) → remise en main propre possible.
   const livraisonFcfa = Number(article.livraison_fcfa ?? article.frais_livraison ?? 0);
   const cashAvailable = !(livraisonFcfa > 0);
+  const effectivePayMode = cashAvailable ? payMode : 'escrow';
+  // ProductResource expose boutique_id (l.22) et boutique.id (l.36) : livraison proposable dans les deux cas.
+  const livraisonProposee = Boolean(article.boutique_id || article.boutique?.id) || livraisonFcfa > 0;
 
   const startPayment = async () => {
     setBusy(true);
     try {
-      const { data } = await api.post('/payments/geniuspay/init', { type: 'achat', article_id: article.id });
+      const payload = { type: 'achat', article_id: article.id };
+      const destination = communeDest.trim();
+      if (livraisonProposee && destination) payload.commune_destination = destination;
+      const { data } = await api.post('/payments/geniuspay/init', payload);
       setSession(data);
       setStep('paying');
     } catch (error) {
@@ -132,6 +140,7 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
     setLieu('');
     setRdvAt('');
     setFormError('');
+    setCommuneDest('');
     onClose?.();
   };
 
@@ -152,60 +161,64 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
 
           <dl className="mt-4 space-y-2 text-sm">
             <div className="flex items-center justify-between"><dt className="text-djassa-black/70">Prix article</dt><dd className="font-semibold text-djassa-black">{formatFCFA(prix)}</dd></div>
-            {payMode === 'escrow' ? (
+            {effectivePayMode === 'escrow' ? (
               <div className="flex items-center justify-between"><dt className="text-djassa-black/70">Frais de sécurisation Djassa (3%)</dt><dd className="font-semibold text-djassa-black">{formatFCFA(frais)}</dd></div>
             ) : (
               <div className="flex items-center justify-between"><dt className="text-djassa-black/70">Paiement en espèces</dt><dd className="font-semibold text-djassa-black">Directement au vendeur</dd></div>
             )}
             <div className="my-2" />
             <div className="flex items-center justify-between">
-              <dt className="font-spacegrotesk font-extrabold text-djassa-black">{payMode === 'escrow' ? 'Total' : 'Total en espèces'}</dt>
-              <dd className="font-spacegrotesk text-lg font-extrabold text-djassa-red">{formatFCFA(payMode === 'escrow' ? total : prix)}</dd>
+              <dt className="font-spacegrotesk font-extrabold text-djassa-black">{effectivePayMode === 'escrow' ? 'Total' : 'Total en espèces'}</dt>
+              <dd className="font-spacegrotesk text-lg font-extrabold text-djassa-red">{formatFCFA(effectivePayMode === 'escrow' ? total : prix)}</dd>
             </div>
           </dl>
 
-          {cashAvailable && (
-            <fieldset className="mt-4">
-              <legend className="font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-black">Mode de paiement</legend>
-              <div className="mt-2 grid gap-2">
-                <label className="block cursor-pointer">
-                  <input type="radio" name="mode-paiement" value="escrow" className="peer sr-only" checked={payMode === 'escrow'} onChange={() => { setPayMode('escrow'); setFormError(''); }} />
-                  <span className="flex items-start gap-2.5 rounded-[5px] bg-white p-3 ring-2 ring-transparent transition peer-checked:bg-djassa-cloud peer-focus-visible:ring-djassa-red/40">
-                    <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] ${payMode === 'escrow' ? 'bg-[#780000] text-white' : 'bg-[#780000]/10 text-[#780000]'}`}>
-                      <ShieldCheck size={18} aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-spacegrotesk text-xs font-extrabold text-djassa-black">Payer sécurisé par séquestre</span>
-                        <span className="rounded-[5px] bg-[#121212] px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-white">Recommandé</span>
-                      </span>
-                      <span className="mt-0.5 block font-DM-Sans text-xs leading-relaxed text-djassa-black/65">Votre argent est bloqué par Djassa jusqu’à la remise validée par code PIN.</span>
-                    </span>
+          <fieldset className="mt-4">
+            <legend className="font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-black">Mode de paiement</legend>
+            <div className="mt-2 grid gap-2">
+              <label className="block cursor-pointer">
+                <input type="radio" name="mode-paiement" value="escrow" className="peer sr-only" checked={effectivePayMode === 'escrow'} onChange={() => { setPayMode('escrow'); setFormError(''); }} />
+                <span className="flex items-start gap-2.5 rounded-[5px] bg-white p-3 ring-2 ring-transparent transition peer-checked:bg-djassa-cloud peer-focus-visible:ring-djassa-red/40">
+                  <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] ${effectivePayMode === 'escrow' ? 'bg-[#780000] text-white' : 'bg-[#780000]/10 text-[#780000]'}`}>
+                    <ShieldCheck size={18} aria-hidden="true" />
                   </span>
-                </label>
-
-                <label className="block cursor-pointer">
-                  <input type="radio" name="mode-paiement" value="cash" className="peer sr-only" checked={payMode === 'cash'} onChange={() => { setPayMode('cash'); setFormError(''); }} />
-                  <span className="flex items-start gap-2.5 rounded-[5px] bg-white p-3 ring-2 ring-transparent transition peer-checked:bg-djassa-cloud peer-focus-visible:ring-djassa-red/40">
-                    <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] ${payMode === 'cash' ? 'bg-[#780000] text-white' : 'bg-[#780000]/10 text-[#780000]'}`}>
-                      <Banknote size={18} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-spacegrotesk text-xs font-extrabold text-djassa-black">Payer sécurisé par séquestre</span>
+                      <span className="rounded-[5px] bg-[#121212] px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-white">Recommandé</span>
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-spacegrotesk text-xs font-extrabold text-djassa-black">Payer en espèces à la remise</span>
-                        <span className="inline-flex items-center gap-0.5 rounded-[5px] bg-[#EFEFEF] px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-[#121212]/70">
-                          <AlertTriangle size={16} aria-hidden="true" /> Moins protégé
-                        </span>
-                      </span>
-                      <span className="mt-0.5 block font-DM-Sans text-xs leading-relaxed text-djassa-black/65">Vous payez directement le vendeur au rendez-vous, en main propre.</span>
-                    </span>
+                    <span className="mt-0.5 block font-DM-Sans text-xs leading-relaxed text-djassa-black/65">Votre argent est bloqué par Djassa jusqu’à la remise validée par code PIN.</span>
                   </span>
-                </label>
-              </div>
-            </fieldset>
-          )}
+                </span>
+              </label>
 
-          {payMode === 'cash' ? (
+              <label className={`block ${cashAvailable ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
+                <input type="radio" name="mode-paiement" value="cash" className="peer sr-only" checked={effectivePayMode === 'cash'} disabled={!cashAvailable} aria-describedby={!cashAvailable ? 'cash-indisponible' : undefined} onChange={() => { setPayMode('cash'); setFormError(''); }} />
+                <span className={`flex items-start gap-2.5 rounded-[5px] p-3 ring-2 ring-transparent transition peer-focus-visible:ring-djassa-red/40 ${cashAvailable ? 'bg-white peer-checked:bg-djassa-cloud' : 'bg-[#EFEFEF]'}`}>
+                  <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[5px] ${effectivePayMode === 'cash' ? 'bg-[#780000] text-white' : 'bg-[#780000]/10 text-[#780000]'}`}>
+                    <Banknote size={18} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-spacegrotesk text-xs font-extrabold text-djassa-black">Payer en espèces à la remise</span>
+                      <span className="inline-flex items-center gap-0.5 rounded-[5px] bg-[#EFEFEF] px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-[#121212]/70">
+                        <AlertTriangle size={16} aria-hidden="true" /> Moins protégé
+                      </span>
+                    </span>
+                    <span className="mt-0.5 block font-DM-Sans text-xs leading-relaxed text-djassa-black/65">Vous payez directement le vendeur au rendez-vous, en main propre.</span>
+                    {!cashAvailable && (
+                      <span id="cash-indisponible" className="mt-1 flex items-start gap-1.5 font-DM-Sans text-xs font-semibold leading-relaxed text-djassa-black/70">
+                        <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                        <span>Indisponible : cet article inclut des frais de livraison</span>
+                      </span>
+                    )}
+                  </span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+
+          {effectivePayMode === 'cash' ? (
             <>
               <div className="mt-3 space-y-3 rounded-[5px] bg-djassa-cloud/60 p-3">
                 <div>
@@ -261,6 +274,25 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
                 <span><strong className="text-djassa-black">Séquestre Djassa</strong> — le vendeur ne reçoit rien tant que vous n’avez pas validé la remise avec votre code PIN à 4 chiffres.</span>
               </div>
 
+              {livraisonProposee && (
+                <div className="mt-3">
+                  <label htmlFor="commune-destination" className="label">Commune de destination</label>
+                  <select
+                    id="commune-destination"
+                    className="input-auth"
+                    value={communeDest}
+                    onChange={(e) => { setCommuneDest(e.target.value); if (formError) setFormError(''); }}
+                    aria-describedby="commune-destination-aide"
+                  >
+                    <option value="">Remise en main propre (sans livreur)</option>
+                    {COMMUNES.map((commune) => <option key={commune} value={commune}>{commune}</option>)}
+                  </select>
+                  <p id="commune-destination-aide" className="mt-1 font-DM-Sans text-xs text-djassa-black/55">
+                    Laissez vide pour une remise en main propre. Si vous renseignez la commune, un livreur éligible sera désigné automatiquement et son tarif s’ajoutera au total.
+                  </p>
+                </div>
+              )}
+
               <button className="btn-red mt-4 w-full" onClick={startPayment} disabled={busy}>
                 {busy ? <Spinner size={18} /> : <Smartphone size={18} aria-hidden="true" />}
                 Payer via Mobile Money (Wave, OM, MTN, Moov)
@@ -308,6 +340,15 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
               Simuler le paiement réussi (dev)
             </button>
           )}
+
+          <button
+            type="button"
+            className="btn-outline mt-3 w-full"
+            onClick={() => { setStep('recap'); setSession(null); setBusy(false); setFormError(''); }}
+            disabled={busy}
+          >
+            Changer de mode
+          </button>
         </>
       )}
 

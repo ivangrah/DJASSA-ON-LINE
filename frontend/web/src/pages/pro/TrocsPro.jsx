@@ -3,7 +3,7 @@ import { usePageReveal } from '../../hooks/usePageReveal';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeftRight, ArrowRight, Check, Clock3, Inbox, MessageCircle, Send, X,
+  ArrowLeftRight, ArrowRight, Check, Clock3, Inbox, MessageCircle, Repeat2, Send, X,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useToast } from '../../context/ToastContext';

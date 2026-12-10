@@ -33,6 +33,7 @@ import CandidatureLivreurScreen from '../screens/livreur/CandidatureLivreurScree
 import LivreurEspaceScreen from '../screens/livreur/LivreurEspaceScreen';
 import AbonnementScreen from '../screens/livreur/AbonnementScreen';
 import CartScreen from '../screens/CartScreen';
+import SupportScreen, { TicketThreadScreen } from '../screens/SupportScreen';
 
 const Stack = createNativeStackNavigator();
 const AuthStack = createNativeStackNavigator();
@@ -176,6 +177,10 @@ function RootNavigator() {
           <Stack.Screen name="LivreurEspace" component={LivreurEspaceScreen} />
           <Stack.Screen name="Abonnement" component={AbonnementScreen} />
           <Stack.Screen name="Panier" component={CartScreen} />
+          {/* Service client — ouvert aux particuliers, vendeurs Pro et livreurs.
+              Le rôle admin ne dépose pas de ticket : il les traite depuis le back-office web. */}
+          <Stack.Screen name="Support" component={SupportScreen} />
+          <Stack.Screen name="SupportThread" component={TicketThreadScreen} />
         </>
       ) : (
         <Stack.Screen name="Auth" component={AuthFlow} />
@@ -201,6 +206,8 @@ const linking = {
       Article: 'article/:id',
       Thread: 'messages/:partnerId',
       ProDashboard: 'pro/dashboard',
+      Support: 'support',
+      SupportThread: 'support/:id',
     },
   },
 };

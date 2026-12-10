@@ -169,23 +169,40 @@ export default function Cart() {
   };
 
   if (phase === 'done') {
+    // Titre honnête selon l'état réel (priorité : cod confirmé > ligne confirmée >
+    // session test en attente > lien de paiement à ouvrir > rien de confirmé).
+    const hasPaymentLink = errors.some((e) => Boolean(safeUrl(e.url)));
+    const finalTitle = checkoutMode === 'cod' && results.length > 0
+      ? 'Rendez-vous proposé !'
+      : results.length > 0
+        ? 'Paiement confirmé !'
+        : testSessions.length > 0
+          ? 'Paiement en attente — mode test local'
+          : hasPaymentLink
+            ? 'Finalisez votre paiement'
+            : 'Aucun paiement confirmé';
+    const finalMessage = checkoutMode === 'cod' && results.length > 0
+      ? 'Rendez-vous proposé au vendeur — il doit l’accepter, vous serez prévenu de son acceptation ou de son refus.'
+      : results.length > 0
+        ? `${results.length} article${results.length > 1 ? 's' : ''} payé${results.length > 1 ? 's' : ''}. Les fonds sont bloqués en séquestre — le vendeur recevra un code PIN par e-mail pour finaliser la remise.`
+        : testSessions.length > 0
+          ? 'Aucun paiement n’a été confirmé : session de démonstration sans clés GeniusPay. Simulez la réussite pour vérifier le flux, ou retournez au panier.'
+          : hasPaymentLink
+            ? 'Ouvrez le lien de paiement ci-dessous pour finaliser votre achat. Aucun paiement n’a été confirmé tant que vous n’avez pas terminé sur le site de paiement.'
+            : 'Aucun paiement n’a été confirmé pour le moment. Vérifiez les articles ci-dessous ou retournez au panier.';
     return (
       <div className="mx-auto max-w-2xl px-4 py-10">
         <div className="rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] p-6 text-center shadow-card sm:p-10">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[5px] bg-emerald-50">
-            <CheckCircle2 size={34} className="text-emerald-600" strokeWidth={2.2} />
+          <div className={`mx-auto flex h-16 w-16 items-center justify-center rounded-[5px] ${results.length > 0 ? 'bg-emerald-50' : 'bg-amber-50'}`}>
+            {results.length > 0
+              ? <CheckCircle2 size={34} className="text-emerald-600" strokeWidth={2.2} aria-hidden="true" />
+              : <AlertTriangle size={34} className="text-amber-600" strokeWidth={2.2} aria-hidden="true" />}
           </div>
           <h1 className="mt-4 font-spacegrotesk text-2xl font-extrabold text-djassa-black">
-            {checkoutMode === 'cod' ? 'Rendez-vous proposé !' : 'Paiement confirmé !'}
+            {finalTitle}
           </h1>
           <p className="mx-auto mt-2 max-w-md font-DM-Sans text-sm leading-relaxed text-djassa-black/70">
-            {checkoutMode === 'cod'
-              ? (results.length > 0
-                ? `Rendez-vous proposé au vendeur — il doit l’accepter, vous serez prévenu de son acceptation ou de son refus.`
-                : 'Aucun rendez-vous proposé pour le moment.')
-              : (results.length > 0
-                ? `${results.length} article${results.length > 1 ? 's' : ''} payé${results.length > 1 ? 's' : ''}. Les fonds sont bloqués en séquestre — le vendeur recevra un code PIN par e-mail pour finaliser la remise.`
-                : 'Aucun paiement confirmé pour le moment.')}
+            {finalMessage}
           </p>
 
           {results.length > 0 && (

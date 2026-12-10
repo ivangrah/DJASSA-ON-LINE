@@ -4,7 +4,7 @@ import {
   TouchableOpacity, View,
 } from 'react-native';
 import {
-  Check, ChevronRight, CreditCard, LayoutDashboard, Lock, LogOut, Shield, ShieldCheck, ShoppingCart, Trash2, Truck, Wallet,
+  Check, ChevronRight, CreditCard, LayoutDashboard, LifeBuoy, Lock, LogOut, Shield, ShieldCheck, ShoppingCart, Trash2, Truck, Wallet,
 } from 'lucide-react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
@@ -196,6 +196,18 @@ export default function MonDjassaScreen() {
             >
               <ShoppingCart size={20} color={Couleurs.red} />
               <Text style={styles.livreurEntryText}>Panier{cartCount > 0 ? ` (${cartCount})` : ''}</Text>
+              <ChevronRight size={20} color={Couleurs.slate} />
+            </TouchableOpacity>
+
+            {/* Service client — ouvert à particulier, vendeur Pro et livreur */}
+            <TouchableOpacity
+              style={styles.livreurEntry}
+              onPress={() => navigation.navigate('Support')}
+              accessibilityRole="button"
+              accessibilityLabel="Contacter le service client"
+            >
+              <LifeBuoy size={20} color={Couleurs.red} />
+              <Text style={styles.livreurEntryText}>Service client</Text>
               <ChevronRight size={20} color={Couleurs.slate} />
             </TouchableOpacity>
 

@@ -5,6 +5,7 @@ import { useCart } from '../context/CartContext';
 import ProductGallery from './ProductGallery';
 import { useToast } from '../context/ToastContext';
 import { CONDITION_LABELS, formatFCFA } from '../lib/format';
+import { sellerName } from '../lib/seller';
 import { useFlyToCart } from '../hooks/useFlyToCart';
 import { burstParticles, pulseHeart } from '../utils/microInteractions';
 
@@ -23,12 +24,24 @@ export default function ProductCardWide({ article }) {
   const inCart = cart.has(article.id);
   const isFlash = Boolean(article.vente_flash && article.prix_flash);
   const trocable = article.est_trocable || ['troc', 'mixte'].includes(article.mode_transaction);
-  const isPro = Boolean(article.boutique);
+  const isPro = Boolean(article.boutique?.id || article.est_neuf_boutique);
   const prixActuel = Number(article.prix_actuel ?? article.prix);
   const prixOriginal = Number(article.prix);
   const discount = isFlash ? Math.round((1 - prixActuel / prixOriginal) * 100) : 0;
-  const sellerName = String((isPro ? article.boutique?.nom_boutique : article.proprietaire?.nom) ?? (isPro ? 'Boutique pro' : 'Particulier')).trim() || (isPro ? 'Boutique pro' : 'Particulier');
+  const vendeur = sellerName(article);
+  // Note moyenne : uniquement si la boutique l'a réellement publiée (> 0 avis).
+  const noteMoyenne = Number(article.boutique?.note_moyenne ?? 0);
+  const note = isPro && noteMoyenne > 0 ? noteMoyenne : null;
   const description = (article.description ?? '').trim();
+  // Résumé de repli : le feed public ne renvoie PAS la description (filtre
+  // foliage côté API). On compose donc un résumé factuel à partir des champs
+  // réellement disponibles, plutôt que de répéter la même phrase partout.
+  const resume = [
+    CONDITION_LABELS[article.condition] ?? article.condition,
+    article.ville || null,
+    article.quartier || null,
+    article.stock === 0 ? 'Épuisé' : null,
+  ].filter(Boolean).join(' · ');
 
   const addToCart = (e) => {
     e.preventDefault();
@@ -106,7 +119,7 @@ export default function ProductCardWide({ article }) {
           onClick={addToCart}
           aria-label={inCart ? 'Déjà dans le panier' : 'Ajouter au panier'}
           title={inCart ? 'Déjà dans le panier' : 'Ajouter au panier'}
-          className={`group/cart absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-[5px] shadow-lg ring-2 transition hover:scale-110 active:scale-95 ${justAdded ? 'cart-pop' : ''} ${inCart ? 'bg-emerald-600 text-white' : 'bg-gradient-to-br from-[#780000] to-[#780000] text-white'}`}
+          className={`group/cart absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-[5px] shadow-lg ring-2 transition hover:scale-110 active:scale-95 ${justAdded ? 'cart-pop' : ''} ${inCart ? 'bg-emerald-600 text-white' : 'bg-gradient-to-br from-djassa-red to-djassa-red text-white'}`}
         >
           {justAdded ? <Check size={20} strokeWidth={3} /> : <ShoppingCart size={20} strokeWidth={2.6} />}
         </button>
@@ -130,29 +143,37 @@ export default function ProductCardWide({ article }) {
         </div>
 
         <div className="flex flex-wrap items-baseline gap-1.5">
-          <span className="font-spacegrotesk text-[16px] font-extrabold tracking-tight text-[#780000] sm:text-[17px]">{formatFCFA(prixActuel)}</span>
+          <span className="font-spacegrotesk text-[16px] font-extrabold tracking-tight text-djassa-red sm:text-[17px]">{formatFCFA(prixActuel)}</span>
           {isFlash && <span className="font-DM-Sans text-xs font-medium text-djassa-black/70 line-through">{formatFCFA(prixOriginal)}</span>}
           {article.prix_negociable && <span className="rounded-[5px] bg-emerald-50 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-emerald-700">Nég.</span>}
         </div>
 
         <div className="mt-1 flex items-center gap-1.5">
-          <span className="flex items-center gap-0.5 text-amber-400">
-            {[0, 1, 2, 3, 4].map((i) => <Star key={i} size={16} className="fill-amber-400 text-amber-400" />)}
-          </span>
-          <span className="font-DM-Sans font-semibold text-djassa-black/75 text-xs">4.8</span>
-          <span className="text-xs">·</span>
-          <span className="truncate font-DM-Sans text-xs" title={sellerName}>{sellerName}{isPro && article.boutique?.verifie ? ' ✓' : ''}</span>
+          {/* Note : on n'affiche une note que si elle existe vraiment (boutique
+              vérifiée). Aucune note inventée sur un particulier. */}
+          {note != null ? (
+            <>
+              <span className="flex items-center gap-0.5 text-amber-400">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <Star key={i} size={16} className={i < Math.round(note) ? 'fill-amber-400 text-amber-400' : 'text-amber-400'} />
+                ))}
+              </span>
+              <span className="font-DM-Sans font-semibold text-djassa-black/75 text-xs">{note.toFixed(1)}</span>
+              <span className="text-xs">·</span>
+            </>
+          ) : null}
+          <span className="truncate font-DM-Sans text-xs" title={vendeur}>{vendeur}{isPro && article.boutique?.verifie ? ' ✓' : ''}</span>
         </div>
 
         <p className="mt-1 line-clamp-1 text-xs leading-snug text-djassa-black/70">
-          {description || 'Bon état, remise en main propre ou troc possible.'}
+          {description || resume}
         </p>
 
         <div className="mt-auto flex items-center gap-1.5 pt-2">
           <button
             type="button"
             onClick={goPrimary}
-            className="inline-flex h-11 min-h-[44px] flex-1 items-center justify-center gap-1 rounded-[5px] bg-[#780000] px-3 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.1em] text-white shadow-[0_3px_12px_rgba(120,0,0,0.3)] transition hover:bg-[#780000] active:scale-95"
+            className="inline-flex h-11 min-h-[44px] flex-1 items-center justify-center gap-1 rounded-[5px] bg-djassa-red px-3 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.1em] text-white shadow-[0_3px_12px_rgba(120,0,0,0.3)] transition hover:bg-djassa-red-strong active:scale-95"
           >
             {trocable ? <><ArrowLeftRight size={24} strokeWidth={2.8} /> Troc</> : 'Acheter'}
           </button>

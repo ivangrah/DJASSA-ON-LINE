@@ -3,9 +3,9 @@ import { usePageReveal } from '../../hooks/usePageReveal';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertTriangle, ArrowLeftRight, ArrowRight, ArrowUpRight, BadgeCheck, Check, Clock3,
+  AlertTriangle, ArrowLeftRight, ArrowRight, BadgeCheck, Check, Clock3,
   Eye, Heart, Inbox, LayoutList, LockKeyhole, Package, PlusCircle, ReceiptText,
-  ShoppingBag, Store, Trash2, Truck, X,
+  ShieldCheck, ShoppingBag, Store, Trash2, Truck, X,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
@@ -13,7 +13,7 @@ import { useToast } from '../../context/ToastContext';
 import {
   ARTICLE_STATUS, BARTER_STATUS, CONDITION_LABELS, ESCROW_STATUS, formatFCFA, timeAgo,
 } from '../../lib/format';
-import { EmptyState, Spinner } from '../../components/ui';
+import { Avatar, EmptyState, Spinner } from '../../components/ui';
 import ReceiptModal from '../../components/ReceiptModal';
 
 const TABS = ['articles', 'propositions', 'achats', 'souhaits'];
@@ -23,17 +23,22 @@ const TAB_LABELS = {
   achats: 'Mes achats & Codes PIN',
   souhaits: 'Mes souhaits',
 };
+const TAB_ICONS = {
+  articles: LayoutList,
+  propositions: ArrowLeftRight,
+  achats: ShoppingBag,
+  souhaits: Heart,
+};
 
-function StatCard({ icon: Icon, label, value, hint, tone = 'light' }) {
-  const dark = tone === 'dark';
+function StatCard({ icon: Icon, label, value, hint }) {
   return (
-    <div className={`relative overflow-hidden rounded-[5px]  p-4 ${dark ? ' bg-djassa-black border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] text-white' : ' bg-white text-djassa-black'}`}>
-      <div className={`flex h-9 w-9 items-center justify-center rounded-[5px] ${dark ? 'bg-white/10 text-djassa-red' : 'bg-djassa-red/10 text-djassa-red'}`}>
-        <Icon size={17} />
+    <div className="relative overflow-hidden rounded-[5px] bg-white p-4 text-djassa-black shadow-card">
+      <div className="flex h-11 w-11 items-center justify-center rounded-[5px] bg-djassa-red/10 text-djassa-red">
+        <Icon size={20} />
       </div>
-      <p className={`mt-3 font-spacegrotesk text-[25px] font-extrabold leading-none tracking-tight ${dark ? 'text-white' : ''}`}>{value}</p>
-      <p className={`mt-1 text-xs font-semibold uppercase tracking-wide ${dark ? 'text-white/45' : 'text-djassa-black/45'}`}>{label}</p>
-      {hint && <p className={`mt-1.5 text-xs ${dark ? 'text-white/40' : 'text-djassa-black/40'}`}>{hint}</p>}
+      <p className="mt-3 font-spacegrotesk text-[25px] font-extrabold leading-none tracking-tight [overflow-wrap:anywhere]">{value}</p>
+      <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-djassa-black/55">{label}</p>
+      {hint && <p className="mt-1.5 text-xs text-djassa-black/50">{hint}</p>}
     </div>
   );
 }
@@ -171,62 +176,147 @@ export default function DashboardParticulier() {
           <button type="button" className="btn-red btn-sm" onClick={retryLoad}>Réessayer</button>
         </div>
       )}
-      {/* En-tête */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.2em] text-djassa-red">
-            Mon espace particulier
-          </p>
-          <h1 className="mt-1 font-spacegrotesk text-[27px] font-extrabold leading-tight tracking-tight sm:text-[32px]">
-            Bonjour {user?.nom?.split(' ')[0] ?? 'à vous'}<span className="text-djassa-red">.</span>
-          </h1>
-          <p className="mt-1 max-w-lg text-[12px] leading-relaxed text-djassa-black/50">
-            Retrouvez vos articles, vos trocs et vos achats sécurisés. Tout votre Djassa, au même endroit.
-          </p>
+      {/*
+        Colonne gauche de la maquette, visible sous lg : sur desktop, ParticulierLayout
+        fournit déjà sa sidebar profil/menu/Pro (mêmes données, mêmes liens ?onglet=).
+        La dupliquer ici créerait un double panneau latéral dans la colonne principale.
+      */}
+      <div className="space-y-4 lg:hidden">
+        <div className="rounded-[5px] bg-white p-5 shadow-card">
+          <div className="flex items-start justify-between gap-3">
+            <Avatar name={user?.nom} size={56} tone="red" />
+            <span className="shrink-0 rounded-[5px] bg-djassa-red px-2.5 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white">
+              Gratuit
+            </span>
+          </div>
+          <div className="mt-3 min-w-0">
+            <p className="truncate font-spacegrotesk text-base font-extrabold leading-tight" title={user?.nom ?? undefined}>
+              {user?.nom ?? 'Utilisateur'}
+            </p>
+            <p className="mt-1 text-sm text-djassa-black/55 [overflow-wrap:anywhere]" title={user?.email ?? user?.telephone ?? undefined}>
+              {user?.email ?? user?.telephone ?? '—'}
+            </p>
+            <div className="mt-3 flex items-center gap-2 rounded-[5px] bg-djassa-cloud px-3 py-2">
+              <ShieldCheck size={20} className="shrink-0 text-djassa-red" />
+              <div className="min-w-0">
+                <p className="text-xs uppercase tracking-wide text-djassa-black/45">Confiance Djassa</p>
+                <p className="font-spacegrotesk text-sm font-extrabold">{user?.score_confiance ?? 50}/100</p>
+              </div>
+            </div>
+          </div>
         </div>
-        <Link to="/publier" className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] px-4 py-2.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white shadow-pop transition hover:bg-djassa-red-dark active:scale-95">
-          <PlusCircle size={16} /> Publier une annonce
-        </Link>
-        <img src="/images/illustrations/ecommerce-laptop-iso.webp" alt="" aria-hidden="true" className="art-warm pointer-events-none hidden h-28 w-auto select-none object-contain lg:block"  loading="lazy" decoding="async" />
+
+        <nav className="rounded-[5px] bg-white p-2 shadow-card" aria-label="Navigation de mon espace">
+          {TABS.map((key) => {
+            const Icon = TAB_ICONS[key];
+            const isActive = tab === key;
+            return (
+              <Link
+                key={key}
+                to={`/dashboard?onglet=${key}`}
+                aria-current={isActive ? 'page' : undefined}
+                className={`relative flex min-h-[44px] items-center gap-3 rounded-[5px] px-3.5 py-3 text-sm font-bold transition ${
+                  isActive
+                    ? 'bg-djassa-cloud font-extrabold text-djassa-red'
+                    : 'text-djassa-black/65 hover:bg-djassa-cloud hover:text-djassa-black'
+                }`}
+              >
+                {isActive && <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-full bg-djassa-red" />}
+                <Icon size={20} className="shrink-0" />
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{TAB_LABELS[key]}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="rounded-[5px] bg-white p-5 shadow-card">
+          <p className="font-spacegrotesk text-base font-extrabold leading-tight">
+            Passer à l’offre Pro pour ouvrir une boutique
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-djassa-black/55">
+            Vendez du neuf, gérez vos stocks et éditez vos factures PDF.
+          </p>
+          <Link
+            to="/choisir-offre"
+            className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[5px] bg-djassa-red px-4 py-2.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-djassa-red-dark active:scale-95"
+          >
+            Ouvrir une boutique <ArrowRight size={20} />
+          </Link>
+        </div>
       </div>
 
-      {/* Statistiques */}
+      {/* Hero noir de la maquette : asset existant ecommerce-laptop-iso (fond transparent). */}
+      <div className="overflow-hidden rounded-[5px] bg-djassa-black text-white shadow-card">
+        <div className="flex items-center gap-6 p-6 sm:p-8">
+          <div className="min-w-0 flex-1">
+            <span className="inline-flex rounded-[5px] bg-djassa-red px-3 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.16em] text-white">
+              Mon espace particulier
+            </span>
+            <h1 className="mt-3 font-spacegrotesk text-3xl font-extrabold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-4xl">
+              Bonjour {user?.nom?.split(' ')[0] ?? 'à vous'}<span className="text-djassa-red">.</span>
+            </h1>
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-white/65">
+              Retrouvez vos articles, vos trocs et vos achats sécurisés. Tout votre Djassa, au même endroit.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <Link to="/publier" className="inline-flex min-h-[44px] items-center gap-2 rounded-[5px] bg-djassa-red px-5 py-3 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white shadow-pop transition hover:bg-djassa-red-dark active:scale-95">
+                <PlusCircle size={20} /> Publier une annonce
+              </Link>
+              <Link to="/" className="inline-flex min-h-[44px] items-center gap-2 rounded-[5px] px-5 py-3 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white ring-1 ring-inset ring-white/70 transition hover:bg-white hover:text-djassa-black active:scale-95">
+                Explorer le marché <ArrowRight size={20} />
+              </Link>
+            </div>
+          </div>
+          <img
+            src="/images/illustrations/ecommerce-laptop-iso.webp"
+            alt=""
+            aria-hidden="true"
+            width={519}
+            height={481}
+            className="pointer-events-none hidden w-56 shrink-0 select-none object-contain md:block lg:w-72"
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
+      </div>
+
+      {/* Statistiques : valeurs issues des requêtes existantes ci-dessus. */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard icon={LayoutList} label="Articles en ligne" value={products.length} hint="Occasion, troc & vente" tone="dark" />
+        <StatCard icon={LayoutList} label="Articles en ligne" value={products.length} hint="Occasion, troc & vente" />
         <StatCard icon={Inbox} label="Propositions reçues" value={received.length} hint={`${pendingReceived} en attente`} />
         <StatCard icon={ShoppingBag} label="Achats sécurisés" value={achats.length} hint="Escrow & codes PIN" />
         <StatCard icon={Heart} label="Souhaits publiés" value={wishes.length} hint="Mur des souhaits" />
       </div>
 
-      {/* Encart Pro discret */}
-      <div className="flex flex-wrap items-center gap-3 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card px-4 py-3">
-        <span className="flex h-8 w-8 items-center justify-center rounded-[5px] bg-djassa-red/10 text-djassa-red"><Store size={16} /></span>
-        <div className="min-w-0 flex-1">
-          <p className="font-spacegrotesk text-xs font-extrabold">Vous voulez vendre du neuf ?</p>
-          <p className="text-xs text-djassa-black/45">Ouvrez une Boutique officielle avec l’offre Pro.</p>
+      {/* Encart Pro */}
+      <div className="flex flex-wrap items-center gap-3 rounded-[5px] bg-white px-4 py-4 shadow-card">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-djassa-red/10 text-djassa-red"><Store size={20} /></span>
+        <div className="min-w-0 flex-1 basis-48">
+          <p className="font-spacegrotesk text-sm font-extrabold">Vous voulez vendre du neuf ?</p>
+          <p className="text-sm text-djassa-black/55">Ouvrez une Boutique officielle avec l’offre Pro.</p>
         </div>
-        <Link to="/choisir-offre" className="inline-flex items-center gap-1.5 rounded-[5px] px-3 py-1.5 font-spacegrotesk text-xs font-extrabold text-djassa-red transition hover:bg-djassa-red hover:text-white">
-          Passer Pro <ArrowUpRight size={16} />
+        <Link to="/choisir-offre" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] bg-djassa-red px-4 py-2.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-djassa-red-dark active:scale-95">
+          Passer Pro <ArrowRight size={20} />
         </Link>
       </div>
 
       {/* Encart livreur : candidature KYC et suivi de l'état */}
-      <div className="flex flex-wrap items-center gap-3 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card px-4 py-3">
-        <span className="flex h-8 w-8 items-center justify-center rounded-[5px] bg-djassa-red/10 text-djassa-red"><Truck size={16} /></span>
-        <div className="min-w-0 flex-1">
-          <p className="font-spacegrotesk text-xs font-extrabold">Devenir livreur</p>
-          <p className="text-xs text-djassa-black/45">Déposez votre candidature KYC et suivez son état.</p>
+      <div className="flex flex-wrap items-center gap-3 rounded-[5px] bg-white px-4 py-4 shadow-card">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-djassa-red/10 text-djassa-red"><Truck size={20} /></span>
+        <div className="min-w-0 flex-1 basis-48">
+          <p className="font-spacegrotesk text-sm font-extrabold">Devenir livreur ?</p>
+          <p className="text-sm text-djassa-black/55">Déposez votre candidature KYC et suivez son état.</p>
         </div>
-        <Link to="/devenir-livreur" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] px-3 py-1.5 font-spacegrotesk text-xs font-extrabold text-djassa-red transition hover:bg-djassa-red hover:text-white">
-          Ouvrir <ArrowRight size={16} />
+        <Link to="/devenir-livreur" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] px-4 py-2.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-red ring-1 ring-inset ring-djassa-red/30 transition hover:bg-djassa-red hover:text-white active:scale-95">
+          Ouvrir <ArrowRight size={20} />
         </Link>
       </div>
 
       {/* Contenu de l'onglet */}
       <section className="rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] p-4 shadow-card sm:p-6">
-        <div className="mb-4 flex flex-wrap items-center gap-2 pb-3">
-          <span className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.16em] text-djassa-black/35">Onglet actif</span>
-          <span className="rounded-[5px] bg-djassa-red/10 px-3 py-1 font-spacegrotesk text-xs font-extrabold text-djassa-red">{TAB_LABELS[tab]}</span>
+        <div className="mb-5">
+          <p className="font-spacegrotesk text-base font-extrabold tracking-tight [overflow-wrap:anywhere]">{TAB_LABELS[tab]}</p>
+          <span aria-hidden="true" className="mt-2 block h-1 w-16 rounded-full bg-djassa-red" />
         </div>
 
         {tab === 'articles' && (

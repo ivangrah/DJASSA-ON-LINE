@@ -11,7 +11,7 @@
  * (visiteur non connecté, particulier, vendeur_pro, livreur, admin).
  */
 import {
-  Heart, LayoutGrid, MessageCircle, Plus, ShieldCheck, ShoppingCart, Store, Truck, UserRound,
+  Heart, LayoutGrid, LifeBuoy, MessageCircle, Plus, ShieldCheck, ShoppingCart, Store, Truck, UserRound,
 } from 'lucide-react';
 
 /** Rôles d'affichage normalisés (mêmes valeurs que user.role côté AuthContext). */
@@ -70,6 +70,11 @@ export function getNavConfig({ isAuthenticated, user, isAdmin, isPro, dashboardP
       // Panier conservé pour tous : /panier est une route publique (connexion demandée au paiement).
       cart: { key: 'panier', to: '/panier', label: 'Panier', icon: ShoppingCart },
       messages: isGuest ? null : { key: 'messages', to: '/messages', label: 'Messages', icon: MessageCircle },
+      // Service client : ouvert aux particuliers, vendeurs Pro et livreurs.
+      // L'admin ne demande pas le support, il le traite (/admin/support).
+      support: role === NAV_ROLES.ADMIN
+        ? null
+        : { key: 'support', to: '/support', label: 'Service client', icon: LifeBuoy },
     },
     space: spaceBase ? { ...spaceBase, to: dashboardPath || spaceBase.to } : null,
     // Accès complémentaire propre au rôle (la vitrine du Pro n'existe que pour lui).

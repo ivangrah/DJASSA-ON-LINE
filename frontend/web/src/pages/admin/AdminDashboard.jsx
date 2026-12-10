@@ -127,7 +127,9 @@ export default function AdminDashboard() {
   }, [maintenance.enabled, maintenance.message, maintenance.duration_minutes, maintenance.updated_at]);
   const [campaign, setCampaign] = useState({ audience: 'all', user_id: '', titre: '', corps: '', email: false, priorite: 'info' });
   const [campaignEstimate, setCampaignEstimate] = useState(null);
-  const [newUser, setNewUser] = useState({ nom: '', email: '', telephone: '', role: 'particulier', password: '' });
+  const [newUser, setNewUser] = useState({ nom: '', email: '', telephone: '', role: 'particulier', password: '', formule: '', duree_mois: 1 });
+  const [grantFormules, setGrantFormules] = useState({});
+  const [grantingId, setGrantingId] = useState(null);
   const [profile, setProfile] = useState({ nom: user?.nom ?? '', email: user?.email ?? '', telephone: user?.telephone ?? '', password: '', password_confirmation: '' });
   const [profileSave, setProfileSave] = useState('idle'); // idle | saving | saved
   const [maintenanceSave, setMaintenanceSave] = useState('idle');
@@ -270,10 +272,36 @@ export default function AdminDashboard() {
     }
     try {
       const res = await adminApi.createUser({ nom: newUser.nom, email: newUser.email, telephone: newUser.telephone.trim() ? toPhoneCI(newUser.telephone) : undefined, role: newUser.role, password: newUser.password });
-      toast.success(`Utilisateur « ${res.data?.data?.nom ?? newUser.nom} » créé.`);
-      setNewUser({ nom: '', email: '', telephone: '', role: 'particulier', password: '' });
+      const createdId = res.data?.data?.id ?? res.data?.id;
+      const formuleLabel = newUser.formule === 'livreur' ? 'Livreur' : 'Pro';
+      if (newUser.formule && createdId) {
+        try {
+          await adminApi.grantAbonnement(createdId, { formule: newUser.formule, duree_mois: Math.min(12, Math.max(1, Number(newUser.duree_mois) || 1)) });
+          toast.success(`Utilisateur « ${res.data?.data?.nom ?? newUser.nom} » créé. Forfait ${formuleLabel} octroyé.`);
+        } catch (grantErr) {
+          toast.error(`Compte créé, mais le forfait ${formuleLabel} n’a pas pu être octroyé : ${apiError(grantErr, 'octroi du forfait impossible.')}`);
+        }
+      } else if (newUser.formule) {
+        toast.error('Compte créé, mais le forfait n’a pas pu être octroyé : identifiant de l’utilisateur introuvable dans la réponse.');
+      } else {
+        toast.success(`Utilisateur « ${res.data?.data?.nom ?? newUser.nom} » créé.`);
+      }
+      setNewUser({ nom: '', email: '', telephone: '', role: 'particulier', password: '', formule: '', duree_mois: 1 });
       qc.invalidateQueries({ queryKey: ['admin', 'users'] });
     } catch (err) { toast.error(apiError(err, 'Création utilisateur impossible.')); }
+  };
+
+  const grantPlanToUser = async (u) => {
+    const formule = grantFormules[u.id] ?? 'pro';
+    const formuleLabel = formule === 'livreur' ? 'Livreur' : 'Pro';
+    setGrantingId(u.id);
+    try {
+      await adminApi.grantAbonnement(u.id, { formule });
+      toast.success(`Forfait ${formuleLabel} octroyé à « ${u.nom ?? 'cet utilisateur'} ».`);
+    } catch (err) { toast.error(apiError(err, 'Octroi du forfait impossible.')); } finally {
+      setGrantingId(null);
+      qc.invalidateQueries({ queryKey: ['admin', 'users'] });
+    }
   };
 
   const deleteUser = (id) => {
@@ -509,6 +537,16 @@ export default function AdminDashboard() {
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5">Mot de passe
                 <input required type="text" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} className="mt-1.5 w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] px-4 py-2.5 text-sm font-sans" placeholder="Min. 8 caractères" />
               </label>
+              <label className="block text-xs font-semibold text-neutral-700 mb-1.5">Forfait à octroyer
+                <select value={newUser.formule} onChange={(e) => setNewUser({ ...newUser, formule: e.target.value })} className="mt-1.5 w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] px-4 py-2.5 text-sm font-sans">
+                  <option value="">Aucun</option>
+                  <option value="pro">Pro</option>
+                  <option value="livreur">Livreur</option>
+                </select>
+              </label>
+              <label className="block text-xs font-semibold text-neutral-700 mb-1.5">Durée (mois)
+                <input type="number" min={1} max={12} value={newUser.duree_mois} onChange={(e) => setNewUser({ ...newUser, duree_mois: e.target.value })} className="mt-1.5 w-full rounded-[5px] border-none bg-djassa-cloud min-h-[2.875rem] px-4 py-2.5 text-sm font-sans" />
+              </label>
               <div className="sm:col-span-2">
                 <button type="submit" className="inline-flex items-center gap-2 rounded-[5px] bg-djassa-red min-h-[2.875rem] px-4 py-2.5 font-sans text-[0.9375rem] font-extrabold text-white active:scale-95">
                   <Plus size={16} /> Créer l'utilisateur
@@ -519,13 +557,19 @@ export default function AdminDashboard() {
           {loadingUsers ? <div className="skeleton h-64" /> : (
             <AdminTable
               title="Utilisateurs" totalLabel={`${users.length} comptes`}
-              columns={[{ key: 'nom', label: 'Nom' }, { key: 'email', label: 'Email' }, { key: 'role', label: 'Rôle' }, { key: 'statut', label: 'Statut' }]}
+              columns={[{ key: 'nom', label: 'Nom' }, { key: 'email', label: 'Email' }, { key: 'role', label: 'Rôle' }, { key: 'plan_abonnement', label: 'Plan' }, { key: 'statut', label: 'Statut' }]}
               rows={users}
               renderRow={(u) => (
                 <>
                   <td className="px-4 py-3.5 font-semibold">{u.nom}</td>
                   <td className="px-4 py-3.5 text-djassa-black/60">{u.email}</td>
                   <td className="px-4 py-3.5"><span className="rounded-[5px] bg-djassa-cloud px-2 py-0.5 text-[0.8125rem] font-bold">{u.role}</span></td>
+                  <td className="px-4 py-3.5">
+                    <span className="rounded-[5px] bg-djassa-cloud px-2 py-0.5 text-[0.8125rem] font-bold">{u.plan_abonnement ?? '—'}</span>
+                    {u.abonnement_actif_jusqu_au && !Number.isNaN(new Date(u.abonnement_actif_jusqu_au).getTime()) && (
+                      <span className="mt-0.5 block text-[0.8125rem] text-djassa-black/60">jusqu’au {new Date(u.abonnement_actif_jusqu_au).toLocaleDateString('fr-FR')}</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3.5">
                     <span className={`inline-flex items-center gap-1 ${u.statut === 'actif' ? 'text-emerald-700' : 'text-djassa-red'}`}>
                       {u.statut === 'actif' ? <CheckCircle2 size={16} /> : <XCircle size={16} />}{u.statut}
@@ -536,6 +580,15 @@ export default function AdminDashboard() {
                     <button type="button" onClick={() => resetPwd(u.id)} className="ml-1 inline-flex min-h-[44px] items-center gap-1 px-2 text-[0.8125rem] text-djassa-red hover:underline" title="Réinitialiser le mot de passe">
                       <RotateCcw size={16} /> Reset
                     </button>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <select aria-label={`Formule à octroyer à ${u.nom ?? 'cet utilisateur'}`} value={grantFormules[u.id] ?? 'pro'} onChange={(e) => setGrantFormules((g) => ({ ...g, [u.id]: e.target.value }))} className="min-h-[44px] rounded-[5px] border-none bg-djassa-cloud px-2 py-2.5 text-sm font-sans">
+                        <option value="pro">Pro</option>
+                        <option value="livreur">Livreur</option>
+                      </select>
+                      <button type="button" onClick={() => grantPlanToUser(u)} disabled={grantingId === u.id} className="inline-flex min-h-[44px] items-center gap-1 rounded-[5px] bg-djassa-red px-3 py-2.5 text-[0.8125rem] font-bold text-white disabled:opacity-60">
+                        {grantingId === u.id ? 'Octroi…' : 'Octroyer'}
+                      </button>
+                    </div>
                   </td>
                 </>
               )}

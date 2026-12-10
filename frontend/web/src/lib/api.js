@@ -28,7 +28,18 @@ api.interceptors.request.use((config) => {
   if (method === 'get') {
     const key = `${config.baseURL}${config.url}?${JSON.stringify(config.params ?? {})}`;
     const existing = inFlight.get(key);
-    if (existing) return existing.then((response) => ({ ...response, config }));
+    if (existing) {
+      // GET identique déjà en vol : répondre via un adaptateur local, sans
+      // requête réseau et sans prendre la réponse partagée pour une config.
+      config.adapter = (cfg) => existing.then((response) => ({
+        data: response.data,
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+        config: cfg,
+      }));
+      return config;
+    }
 
     let resolveRequest;
     let rejectRequest;
@@ -36,6 +47,7 @@ api.interceptors.request.use((config) => {
       resolveRequest = resolve;
       rejectRequest = reject;
     });
+    shared.catch(() => {}); // rejet géré silencieusement s'il n'y a aucun consommateur
     inFlight.set(key, shared);
     config._dedupeKey = key;
     config._resolveDedupe = resolveRequest;

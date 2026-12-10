@@ -1,4 +1,4 @@
-import { Component, lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Component, lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useSearchParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import { gsap } from 'gsap';
@@ -17,7 +17,22 @@ const DjassaLogo3D = lazy(() => import('../components/DjassaLogo3D'));
 const AdCarousel = lazy(() => import('../components/AdCarousel'));
 const PromoBanner = lazy(() => import('../components/PromoBanner'));
 const MemoProductCardWide = memo(ProductCardWide);
+
+/** Libellés des filtres « marché » (le backend accepte pro / neuf / occ). */
+const MARCHE_LABELS = {
+  pro: 'Boutiques Pro',
+  neuf: 'Articles neufs',
+  occ: 'Seconde main',
+};
+
+/** Filtres « marché » proposés dans la barre de filtres du catalogue. */
+const MARCHE_FILTERS = [
+  { value: 'pro', label: 'Boutiques Pro' },
+  { value: 'occ', label: 'Seconde main' },
+  { value: 'neuf', label: 'Neuf' },
+];
 import { CONDITION_LABELS, formatFCFA } from '../lib/format';
+import { sellerLabel } from '../lib/seller';
 import { ProductCardSkeleton, EmptyState, Spinner } from '../components/ui';
 import { useFlyToCart } from '../hooks/useFlyToCart';
 
@@ -57,7 +72,6 @@ export default function Feed() {
   const sort = searchParams.get('sort') ?? 'latest';
   const category = searchParams.get('category') ?? '';
   const marche = searchParams.get('marche') ?? '';
-  const [searchInput, setSearchInput] = useState(q);
   const [visiblePages, setVisiblePages] = useState(1);
 
   const queryParams = useMemo(
@@ -71,16 +85,29 @@ export default function Feed() {
     [q, sort, category, marche],
   );
 
-  // Synchronise le champ avec l'URL (navigation / retour arrière)
-  useEffect(() => { setSearchInput(q); }, [q]);
-  // Replie la liste quand un filtre ou le tri change
-  useEffect(() => { setVisiblePages(1); }, [q, sort, category, marche]);
+  // Synchronise le champ avec l'URL (navigation / retour arrière).
+  // Clé de reset : on remonte le champ quand `q` change, sans effet en cascade.
+  const [searchInput, setSearchInput] = useState(q);
+  const [lastQ, setLastQ] = useState(q);
+  if (q !== lastQ) {
+    setLastQ(q);
+    setSearchInput(q);
+  }
 
-  const updateParams = (mutate) => setSearchParams((prev) => {
+  // Replie la liste quand un filtre ou le tri change (pas d'effet : on
+  // recalcule au rendu pour éviter un rendu en cascade).
+  const [lastFilterKey, setLastFilterKey] = useState(`${q}|${sort}|${category}|${marche}`);
+  const filterKey = `${q}|${sort}|${category}|${marche}`;
+  if (filterKey !== lastFilterKey) {
+    setLastFilterKey(filterKey);
+    setVisiblePages(1);
+  }
+
+  const updateParams = useCallback((mutate) => setSearchParams((prev) => {
     const next = new URLSearchParams(prev);
     mutate(next);
     return next;
-  });
+  }), [setSearchParams]);
 
   // Debounce 300 ms sur la recherche (règle 3) — évite un appel API par frappe.
   useEffect(() => {
@@ -93,7 +120,7 @@ export default function Feed() {
       });
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchInput, q]);
+  }, [searchInput, q, updateParams]);
 
   const submitSearch = (e) => {
     e.preventDefault();
@@ -139,15 +166,25 @@ export default function Feed() {
 
 
   // Carrousel d'articles en promo (ventes flash + tendances)
+  // `/products/flash` ne renvoie QUE des ventes flash ; `/products/populaires`
+  // applique le tri par popularité côté serveur (le tri n'est pas simulé).
   const { data: flashData, isLoading: isFlashLoading } = useQuery({
     queryKey: ['products', 'flash'],
-    queryFn: async () => (await api.get('/products/flash')).data,
+    queryFn: async () => (await api.get('/products/flash', { params: { per_page: 8 } })).data,
     staleTime: 30_000,
   });
   const { data: popularData } = useQuery({
     queryKey: ['products', 'popular'],
-    queryFn: async () => (await api.get('/products', { params: { per_page: 8, sort: 'popular' } })).data,
+    queryFn: async () => (await api.get('/products/populaires', { params: { per_page: 8 } })).data,
     staleTime: 30_000,
+  });
+
+  // Agrégats réels du catalogue pour la barre de réassurance du hero.
+  const { data: stats } = useQuery({
+    queryKey: ['products', 'stats'],
+    queryFn: async () => (await api.get('/products/stats')).data,
+    staleTime: 60_000,
+    retry: false,
   });
 
   const promoItems = useMemo(() => {
@@ -243,6 +280,43 @@ export default function Feed() {
     }
   }, [isLoading, articles.length]);
 
+  // GSAP — compteur de la barre de réassurance. Déclenché quand les chiffres
+  // RÉELS arrivent (/products/stats) : on ne compte jamais un nombre inventé.
+  const heroCountPlayedRef = useRef(false);
+  useEffect(() => {
+    if (!stats || heroCountPlayedRef.current) return;
+    if (!heroRef.current) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      heroCountPlayedRef.current = true;
+      return;
+    }
+    const els = Array.from(heroRef.current.querySelectorAll('[data-hero-count]'));
+    if (!els.length) return;
+
+    heroCountPlayedRef.current = true;
+    const ctx = gsap.context(() => {
+      els.forEach((el, i) => {
+        const target = Number(el.dataset.heroCount);
+        if (!Number.isFinite(target)) return;
+        const decimals = Number(el.dataset.decimals ?? 0);
+        const suffix = el.dataset.suffix ?? '';
+        const obj = { v: 0 };
+        gsap.to(obj, {
+          v: target, duration: 1.3, delay: 0.25 + i * 0.08, ease: 'power2.out',
+          onUpdate: () => {
+            const n = obj.v.toFixed(decimals);
+            const value = el.hasAttribute('data-thousands') && decimals === 0
+              ? Math.round(obj.v).toLocaleString('fr-FR').replace(/ | /g, ' ')
+              : n;
+            el.textContent = value + suffix;
+          },
+        });
+      });
+    }, heroRef);
+
+    return () => ctx.revert();
+  }, [stats]);
+
   // GSAP — animations d'entrée du hero (une seule fois, puis statique)
   useLayoutEffect(() => {
     if (!heroRef.current) return undefined;
@@ -277,22 +351,6 @@ export default function Feed() {
         }, 0.25);
       }
       if (stats) tl.from(stats, { y: 28, opacity: 0, duration: 0.7 }, '-=0.5');
-      q('[data-hero-count]').forEach((el) => {
-        const target = Number(el.dataset.heroCount);
-        const decimals = Number(el.dataset.decimals ?? 0);
-        const suffix = el.dataset.suffix ?? '';
-        const obj = { v: 0 };
-        tl.to(obj, {
-          v: target, duration: 1.3, ease: 'power2.out',
-          onUpdate: () => {
-            const n = obj.v.toFixed(decimals);
-            const value = el.hasAttribute('data-thousands') && decimals === 0
-              ? Math.round(obj.v).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ')
-              : n;
-            el.textContent = value + suffix;
-          },
-        }, '-=1.0');
-      });
     }, heroRef);
 
     // GSAP — scroll pinned : le hero se démonte pour laisser place à la section promo
@@ -413,7 +471,7 @@ export default function Feed() {
 
         {/* Barre de progression du scroll */}
         <div className="absolute inset-x-0 top-0 z-30 h-[3px] bg-white/10">
-          <div data-hero-progress className="h-full w-full origin-left scale-x-0 bg-[#780000]" />
+          <div data-hero-progress className="h-full w-full origin-left scale-x-0 bg-djassa-red" />
         </div>
 
         <div className="relative flex min-h-[100svh] flex-col px-5 sm:px-6 md:min-h-[100svh] md:px-10 xl:px-16">
@@ -440,10 +498,10 @@ export default function Feed() {
                 <Link to={nav.actions.publish.to} className="inline-flex min-h-[44px] items-center transition hover:text-white">Vendre</Link>
               )}
               <Link to="/souhaits" className="inline-flex min-h-[44px] items-center transition hover:text-white">Souhaits</Link>
-              <Link to="/?marche=neuf" className="inline-flex min-h-[44px] items-center transition hover:text-white">Boutiques Pro</Link>
+              <Link to="/?marche=pro" className="inline-flex min-h-[44px] items-center transition hover:text-white">Boutiques Pro</Link>
             </nav>
             {nav.space ? (
-              <Link to={nav.space.to} className="hidden h-11 min-h-[44px] items-center rounded-[5px] bg-[#780000] px-4 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white transition hover:bg-[#780000] active:scale-95 sm:h-11 sm:px-5 sm:text-xs lg:inline-flex">
+              <Link to={nav.space.to} className="hidden h-11 min-h-[44px] items-center rounded-[5px] bg-djassa-red px-4 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white transition hover:bg-djassa-red-strong active:scale-95 sm:h-11 sm:px-5 sm:text-xs lg:inline-flex">
                 Mon Djassa
               </Link>
             ) : (
@@ -451,7 +509,7 @@ export default function Feed() {
                 <Link to="/login" className="hidden h-11 min-h-[44px] items-center rounded-[5px] bg-white/10 px-4 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white transition hover:bg-white/20 active:scale-95 sm:inline-flex sm:h-11 sm:px-5 sm:text-xs">
                   Se connecter
                 </Link>
-                <Link to="/register" className="inline-flex h-11 min-h-[44px] items-center rounded-[5px] bg-[#780000] px-4 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white shadow-[0_8px_22px_rgba(120,0,0,0.5)] transition hover:bg-[#780000] active:scale-95 sm:h-11 sm:px-5 sm:text-xs">
+                <Link to="/register" className="inline-flex h-11 min-h-[44px] items-center rounded-[5px] bg-djassa-red px-4 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.18em] text-white shadow-[0_8px_22px_rgba(120,0,0,0.5)] transition hover:bg-djassa-red-strong active:scale-95 sm:h-11 sm:px-5 sm:text-xs">
                   S'inscrire
                 </Link>
               </div>
@@ -470,13 +528,13 @@ export default function Feed() {
           <div className="relative z-10 flex flex-1 flex-col items-center justify-center pb-[224px] pt-2 text-center sm:pb-40 sm:pt-8 md:pb-44 md:pt-10">
             <h1 className="font-spacegrotesk text-[15vw] font-extrabold leading-[0.95] tracking-tight text-white sm:text-[80px] md:text-[84px]">
               <span className="block overflow-hidden"><span data-hero-line className="block">Achète. Vends.</span></span>
-              <span className="block overflow-hidden"><span data-hero-line className="block text-[#780000]">Troque.</span></span>
+              <span className="block overflow-hidden"><span data-hero-line className="block text-djassa-red">Troque.</span></span>
             </h1>
             <p data-hero-sub className="mt-6 max-w-lg font-DM-Sans text-[13px] font-medium leading-6 tracking-wide text-white/85 sm:text-[14px] sm:leading-7">
               Tout le Djassa dans ta poche — occasion, troc malin, neuf au meilleur prix. Payé en confiance, remis en main propre.
             </p>
             <div data-hero-cta className="mt-8">
-              <a href="#feed" onClick={scrollToFeed} className="inline-flex h-11 items-center gap-2 rounded-[5px] bg-[#780000] px-6 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.16em] text-white shadow-[0_12px_30px_rgba(120,0,0,0.38)] transition hover:bg-[#780000] active:scale-95 sm:h-12 sm:px-7 sm:text-[12px]">
+              <a href="#feed" onClick={scrollToFeed} className="inline-flex h-11 items-center gap-2 rounded-[5px] bg-djassa-red px-6 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.16em] text-white shadow-[0_12px_30px_rgba(120,0,0,0.38)] transition hover:bg-djassa-red-strong active:scale-95 sm:h-12 sm:px-7 sm:text-[12px]">
                 Explorer le marché <ArrowRight size={16} strokeWidth={2.8} />
               </a>
             </div>
@@ -493,43 +551,62 @@ export default function Feed() {
           <div data-hero-visual className="pointer-events-none absolute left-[0%] top-[40%] z-0 hidden w-[clamp(280px,25vw,440px)] -translate-y-1/2 flex-col items-center xl:flex">
             <img src="/images/hero-bags-burst.webp" alt="Sacs de shopping et cadeaux Djassa" className="w-full select-none object-contain opacity-90 drop-shadow-[0_30px_60px_rgba(0,0,0,0.6)]"  loading="eager" decoding="async" fetchPriority="high" />
             <div className="mt-1 rounded-[5px] bg-djassa-black/70 px-3.5 py-1.5 text-center shadow-card">
-              <p className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.14em] text-[#780000]">Occasion & Troc</p>
+              <p className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.14em] text-djassa-red">Occasion & Troc</p>
               <p className="font-DM-Sans text-xs text-white/65">Le bon plan seconde main</p>
             </div>
           </div>
           {/* Indicateur de scroll */}
           <div data-hero-cue className="pointer-events-none absolute bottom-[100px] left-1/2 z-20 hidden -translate-x-1/2 flex-col items-center gap-1.5 md:flex md:bottom-[96px]">
             <span className="font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.2em] text-white/65">Scroll pour découvrir</span>
-            <ChevronDown size={16} className="text-[#780000]" strokeWidth={3} />
+            <ChevronDown size={16} className="text-djassa-red" strokeWidth={3} />
           </div>
 
-          {/* Barre de réassurance — 4 statistiques */}
+          {/* Barre de réassurance — chiffres RÉELS issus de /products/stats.
+              Aucune valeur codée en dur : si l'API est muette, on n'affiche rien. */}
           <div data-hero-stats className="absolute inset-x-3 bottom-[78px] sm:inset-x-4 md:inset-x-8 md:bottom-6 xl:inset-x-12">
             <div className="grid grid-cols-2 divide-white/10 rounded-[5px] bg-djassa-black/70 shadow-card md:grid-cols-4 md:divide-x">
               <div className="flex flex-col gap-1 px-4 py-3.5 sm:px-5">
                 <span className="flex items-center gap-1.5 text-white">
-                  <Star size={16} className="fill-[#780000] text-[#780000]" />
-                  <span data-hero-count="4.8" data-decimals="1" data-suffix="/5" className="font-spacegrotesk text-base font-extrabold sm:text-lg">4.8/5</span>
+                  <Star size={16} className="fill-djassa-red text-djassa-red" />
+                  {stats?.note_moyenne != null ? (
+                    <span data-hero-count={stats.note_moyenne} data-decimals="1" data-suffix="/5" className="font-spacegrotesk text-base font-extrabold sm:text-lg">
+                      {stats.note_moyenne.toFixed(1)}/5
+                    </span>
+                  ) : (
+                    <span className="font-spacegrotesk text-base font-extrabold sm:text-lg">—</span>
+                  )}
                 </span>
-                <span className="font-DM-Sans text-xs font-medium uppercase tracking-[0.16em] text-white/60 sm:text-xs">Vendeurs notés</span>
+                <span className="font-DM-Sans text-xs font-medium uppercase tracking-[0.16em] text-white/60 sm:text-xs">Note moyenne</span>
               </div>
               <div className="flex flex-col gap-1 px-4 py-3.5 sm:px-5">
                 <span className="flex items-center gap-1.5 text-white">
-                  <BadgeCheck size={16} className="text-[#780000]" strokeWidth={2.6} />
-                  <span data-hero-count="50" data-suffix="+" className="font-spacegrotesk text-base font-extrabold sm:text-lg">50+</span>
+                  <BadgeCheck size={16} className="text-djassa-red" strokeWidth={2.6} />
+                  {stats?.boutiques_verifiees != null ? (
+                    <span data-hero-count={stats.boutiques_verifiees} className="font-spacegrotesk text-base font-extrabold sm:text-lg">
+                      {stats.boutiques_verifiees}
+                    </span>
+                  ) : (
+                    <span className="font-spacegrotesk text-base font-extrabold sm:text-lg">—</span>
+                  )}
                 </span>
                 <span className="font-DM-Sans text-xs font-medium uppercase tracking-[0.16em] text-white/60 sm:text-xs">Boutiques vérifiées</span>
               </div>
               <div className="flex flex-col gap-1 px-4 py-3.5 sm:px-5">
                 <span className="flex items-center gap-1.5 text-white">
-                  <Package size={16} className="text-[#780000]" strokeWidth={2.2} />
-                  <span data-hero-count="1500" data-suffix="+" data-thousands className="font-spacegrotesk text-base font-extrabold sm:text-lg">1 500+</span>
+                  <Package size={16} className="text-djassa-red" strokeWidth={2.2} />
+                  {stats?.articles_publies != null ? (
+                    <span data-hero-count={stats.articles_publies} data-thousands className="font-spacegrotesk text-base font-extrabold sm:text-lg">
+                      {stats.articles_publies.toLocaleString('fr-FR')}
+                    </span>
+                  ) : (
+                    <span className="font-spacegrotesk text-base font-extrabold sm:text-lg">—</span>
+                  )}
                 </span>
                 <span className="font-DM-Sans text-xs font-medium uppercase tracking-[0.16em] text-white/60 sm:text-xs">Articles publiés</span>
               </div>
               <div className="flex flex-col gap-1 px-4 py-3.5 sm:px-5">
                 <span className="flex items-center gap-1.5 text-white">
-                  <ShieldCheck size={16} className="text-[#780000]" strokeWidth={2.2} />
+                  <ShieldCheck size={16} className="text-djassa-red" strokeWidth={2.2} />
                   <span className="font-spacegrotesk text-[12px] font-extrabold leading-tight sm:text-base">Escrow + PIN</span>
                 </span>
                 <span className="font-DM-Sans text-xs font-medium uppercase tracking-[0.16em] text-white/60 sm:text-xs">Paiement sécurisé</span>
@@ -601,7 +678,7 @@ export default function Feed() {
             <div data-promo-col className="relative flex h-full min-h-[340px] flex-col overflow-hidden rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card lg:min-h-0">
               <div data-promo-header className="flex items-center justify-between px-4 pt-4 sm:px-5 sm:pt-5">
                 <h3 className="flex items-center gap-2 font-spacegrotesk text-base font-extrabold tracking-tight text-djassa-black sm:text-lg">
-                  <Zap size={16} className="text-[#780000]" strokeWidth={2.6} fill="currentColor" />
+                  <Zap size={16} className="text-djassa-red" strokeWidth={2.6} fill="currentColor" />
                   Les offres à saisir
                   <span className="font-DM-Sans text-xs font-semibold uppercase tracking-[0.18em] text-djassa-black/70">/ {promoItems.length}</span>
                 </h3>
@@ -658,7 +735,7 @@ export default function Feed() {
                         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/55 to-transparent" />
                         <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
                           {isFlash && (
-                            <span className="inline-flex items-center gap-1 rounded-[5px] bg-[#780000] px-2.5 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white shadow-md">
+                            <span className="inline-flex items-center gap-1 rounded-[5px] bg-djassa-red px-2.5 py-1 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white shadow-md">
                               <Zap size={16} strokeWidth={3} fill="currentColor" /> -{discount}% • FLASH
                             </span>
                           )}
@@ -682,7 +759,7 @@ export default function Feed() {
                           onClick={(e) => addPromoToCart(e, offer)}
                           aria-label={cart.has(offer.id) ? 'Déjà dans le panier' : 'Ajouter au panier'}
                           title={cart.has(offer.id) ? 'Déjà dans le panier' : 'Ajouter au panier'}
-                          className={`absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-[5px] shadow-lg ring-2 transition hover:scale-110 active:scale-95 ${cart.has(offer.id) ? 'bg-emerald-600 text-white' : 'bg-gradient-to-br from-[#780000] to-[#780000] text-white'}`}
+                          className={`absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-[5px] shadow-lg ring-2 transition hover:scale-110 active:scale-95 ${cart.has(offer.id) ? 'bg-emerald-600 text-white' : 'bg-gradient-to-br from-djassa-red to-djassa-red text-white'}`}
                         >
                           {cart.has(offer.id) ? <Check size={24} strokeWidth={3} /> : <ShoppingCart size={24} strokeWidth={2.6} />}
                         </button>
@@ -694,15 +771,15 @@ export default function Feed() {
                           <h4 className="line-clamp-2 font-spacegrotesk text-[13.5px] font-bold leading-snug tracking-[-0.01em] text-djassa-black transition group-hover:text-djassa-red sm:text-[14.5px]" title={offer.titre}>{offer.titre}</h4>
                         </Link>
                         <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
-                          <span className="font-spacegrotesk text-[15px] font-extrabold tracking-tight text-[#780000] sm:text-[17px]">{formatFCFA(offer.prix_actuel ?? offer.prix)}</span>
+                          <span className="font-spacegrotesk text-[15px] font-extrabold tracking-tight text-djassa-red sm:text-[17px]">{formatFCFA(offer.prix_actuel ?? offer.prix)}</span>
                           {isFlash && <span className="font-DM-Sans text-xs font-medium text-djassa-black/70 line-through">{formatFCFA(offer.prix)}</span>}
                         </div>
                         <div className="mt-2 flex items-center justify-between gap-1.5">
-                          <span className="truncate font-DM-Sans text-xs text-djassa-black/70" title={`${offer.boutique?.nom_boutique ?? offer.proprietaire?.nom ?? 'Particulier'}${offer.quartier ? ` · ${offer.quartier}` : ''}`}>{offer.boutique?.nom_boutique ?? offer.proprietaire?.nom ?? 'Particulier'}{offer.quartier ? ` · ${offer.quartier}` : ''}</span>
+                          <span className="truncate font-DM-Sans text-xs text-djassa-black/70" title={sellerLabel(offer)}>{sellerLabel(offer)}</span>
                           <button
                             type="button"
                             onClick={() => navigate(`/article/${offer.id}${trocable ? '?troc=1' : ''}`)}
-                            className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center gap-1 rounded-[5px] bg-[#780000] px-3 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.1em] text-white transition hover:bg-[#780000] active:scale-95"
+                            className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center gap-1 rounded-[5px] bg-djassa-red px-3 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.1em] text-white transition hover:bg-djassa-red-strong active:scale-95"
                           >
                             {trocable ? <><ArrowLeftRight size={20} strokeWidth={2.8} /> Troc</> : 'Voir'}
                           </button>
@@ -746,7 +823,7 @@ export default function Feed() {
               <Link to="/panier" className="group relative hidden h-24 w-24 items-center justify-center rounded-[5px] bg-djassa-red/5 transition hover:bg-djassa-red/10 md:flex" aria-label={`Mon panier — ${cartCount} article${cartCount > 1 ? 's' : ''}`}>
                 <img src="/images/cart-sale.webp" alt="Panier Djassa" className="h-20 w-20 object-contain"  loading="lazy" decoding="async" />
                 {cartCount > 0 && (
-                  <span key={cartCount} className="cart-badge-pop absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-[5px] bg-[#780000] px-1.5 font-spacegrotesk text-xs font-extrabold text-white shadow-md ring-2">
+                  <span key={cartCount} className="cart-badge-pop absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-[5px] bg-djassa-red px-1.5 font-spacegrotesk text-xs font-extrabold text-white shadow-md ring-2">
                     {cartCount > 9 ? '9+' : cartCount}
                   </span>
                 )}
@@ -776,7 +853,7 @@ export default function Feed() {
                 </button>
               )}
             </div>
-            <button type="submit" className="inline-flex h-[46px] items-center justify-center gap-2 rounded-[5px] bg-[#780000] border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] px-6 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.12em] text-white shadow-[0_6px_18px_rgba(120,0,0,0.3)] transition hover:bg-[#780000] active:scale-95">
+            <button type="submit" className="inline-flex h-[46px] items-center justify-center gap-2 rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] px-6 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.12em] text-white shadow-[0_6px_18px_rgba(120,0,0,0.3)] transition hover:bg-djassa-red-strong active:scale-95">
               <Search size={24} strokeWidth={2.8} /> Rechercher
             </button>
           </form>
@@ -784,6 +861,22 @@ export default function Feed() {
           {/* Filtres / tri + requête active */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
+              {/* Filtres « marché » — accessibles et réversibles. */}
+              {MARCHE_FILTERS.map((f) => (
+                <button
+                  key={f.value}
+                  type="button"
+                  onClick={() => (marche === f.value ? clearMarche() : updateParams((next) => next.set('marche', f.value)))}
+                  aria-pressed={marche === f.value}
+                  className={`inline-flex min-h-[44px] items-center rounded-[5px] px-3.5 font-DM-Sans text-xs font-semibold transition active:scale-95 ${
+                    marche === f.value
+                      ? 'bg-djassa-black text-white'
+                      : 'bg-djassa-cloud text-djassa-black/75 hover:bg-djassa-red/10 hover:text-djassa-red'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
               {q && (
                 <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-black px-3 py-1.5 font-DM-Sans text-xs font-semibold text-white">
                   « {q} »
@@ -798,7 +891,7 @@ export default function Feed() {
               )}
               {marche && (
                 <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-djassa-red px-3 py-1.5 font-DM-Sans text-xs font-semibold text-white">
-                  {marche === 'neuf' ? 'Boutiques Pro' : 'Seconde main'}
+                  {MARCHE_LABELS[marche] ?? marche}
                   <button type="button" onClick={clearMarche} aria-label="Retirer le filtre marché" className="ml-0.5 -mr-5 -my-3.5 flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-start pl-0.5 rounded-[5px] transition hover:bg-white/20"><X size={20} strokeWidth={3} /></button>
                 </span>
               )}

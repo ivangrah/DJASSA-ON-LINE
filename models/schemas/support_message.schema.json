@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SupportMessage (message d'un ticket de service client)",
+  "description": "Message exchanged dans un fil de ticket du service client. auteur_type distingue le demandeur de l'admin : un message admin fait passer le ticket de ouvert à traité et déclenche la notification du demandeur (in-app + email via file Redis).",
+  "type": "object",
+  "required": ["id", "ticket_id", "auteur_id", "auteur_role", "auteur_type", "contenu", "created_at"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "ticket_id": {
+      "description": "FK intra-service vers support_tickets (djassa_chat_db), cascade on delete.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "auteur_id": {
+      "description": "UUID logique de l'auteur (demandeur ou admin). Résolu via l'API interne auth pour l'affichage.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "auteur_role": {
+      "type": "string",
+      "enum": ["particulier", "vendeur_pro", "livreur", "admin"]
+    },
+    "auteur_type": {
+      "description": "origine de l'écriture dans le fil.",
+      "type": "string",
+      "enum": ["demandeur", "admin"]
+    },
+    "contenu": {
+      "description": "Corps du message. Jamais de donnée sensible (aucun PIN, aucune clé de paiement).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 5000
+    },
+    "canal_diffusion": {
+      "description": "Canal utilisé pour notifier le demandeur de cette réponse, le cas échéant.",
+      "type": ["string", "null"],
+      "enum": ["email", "sms", "push", "in_app", null]
+    },
+    "lu_le": { "type": ["string", "null"] },
+    "created_at": { "type": ["string", "null"] }
+  }
+}

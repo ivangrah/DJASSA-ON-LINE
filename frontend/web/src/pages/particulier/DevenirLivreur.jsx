@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle, Check, ChevronLeft, Clock, FileText, Plus, Truck, Upload, X,
 } from 'lucide-react';
@@ -8,13 +8,9 @@ import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { isValidPhoneCI, toPhoneCI } from '../../lib/format';
+import { COMMUNES } from '../../lib/communes';
 import { EmptyState } from '../../components/ui';
 import { useSubmitLock } from '../../hooks/useSubmitLock';
-
-const COMMUNES = [
-  'Plateau', 'Cocody', 'Yopougon', 'Abobo', 'Koumassi',
-  'Marcory', 'Treichville', 'Port-Bouët', 'Bingerville', 'Anyama',
-];
 
 const VEHICULES = [
   { key: 'moto', label: 'Moto' },
@@ -112,7 +108,7 @@ function StateCard({ icon: Icon, tone = 'neutral', title, children }) {
 
 /** Candidature livreur KYC sur le web : consultation de l'état + dépôt multipart. */
 export default function DevenirLivreur() {
-  const { dashboardPath } = useAuth();
+  const { dashboardPath, user: authUser } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
   const { run: runSubmit, pending } = useSubmitLock();
@@ -151,6 +147,88 @@ export default function DevenirLivreur() {
   const statut = candidature?.statut ?? null;
   const motifRefus = candidature?.motif_refus ?? candidature?.motif_rejet ?? null;
   const candidatureId = candidature?.id ?? null;
+
+  // --- Dashboard livreur (branche approuvée) : mêmes endpoints que le mobile ---
+  const formatFCFA = (n) => `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Number(n) || 0)} FCFA`;
+  const MISSION_LABELS = { proposee: 'À traiter', acceptee: 'Acceptée', en_cours: 'En cours', livree: 'Livrée', refusee: 'Refusée', annulee: 'Annulée', echec: 'Échec' };
+  const fmtDate = (v) => (v ? new Date(v).toLocaleDateString('fr-FR') : '—');
+
+  const profilQuery = useQuery({ queryKey: ['livreur', 'profil'], queryFn: async () => (await api.get('/auth/me')).data, enabled: statut === 'approved', retry: false });
+  const aboQuery = useQuery({ queryKey: ['livreur', 'abonnement'], queryFn: async () => (await api.get('/abonnements/me')).data, enabled: statut === 'approved', retry: false });
+  const missionsQuery = useQuery({ queryKey: ['livreur', 'missions'], queryFn: async () => (await api.get('/livreur/missions')).data, enabled: statut === 'approved', retry: false });
+  const tarifsQuery = useQuery({ queryKey: ['livreur', 'tarifs'], queryFn: async () => (await api.get('/livreur/tarifs')).data, enabled: statut === 'approved', retry: false });
+
+  const profil = profilQuery.data?.data ?? authUser ?? null;
+  const abo = aboQuery.data?.data ?? aboQuery.data ?? null;
+  const hasActivePlan = Boolean(abo?.has_active_livreur_plan);
+  const missions = missionsQuery.data?.data ?? [];
+  const tarifs = tarifsQuery.data?.data ?? [];
+  const fonds = Number(profil?.solde_portefeuille ?? authUser?.solde_portefeuille ?? 0);
+
+  const stats = {
+    total: missions.length,
+    aTraiter: missions.filter((m) => m.statut === 'proposee').length,
+    enCours: missions.filter((m) => m.statut === 'acceptee' || m.statut === 'en_cours').length,
+    echecs: missions.filter((m) => m.statut === 'echec').length,
+    livrees: missions.filter((m) => m.statut === 'livree').length,
+  };
+  const denomReussite = stats.livrees + stats.echecs + missions.filter((m) => m.statut === 'refusee').length + missions.filter((m) => m.statut === 'annulee').length;
+  const tauxReussite = denomReussite > 0 ? Math.round((stats.livrees / denomReussite) * 100) : 0;
+  const historique = missions.filter((m) => ['livree', 'echec', 'refusee', 'annulee'].includes(m.statut)).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const montantsTarifs = tarifs.map((t) => Number(t.montant_fcfa)).filter((n) => Number.isFinite(n) && n > 0);
+  const zonesCandidature = Array.isArray(candidature?.zones_couvertes) ? candidature.zones_couvertes : [];
+  const communesTarifs = [...new Set([...zonesCandidature, ...tarifs.map((t) => t.commune).filter(Boolean)])];
+  const livreurNom = profil?.nom ?? authUser?.nom ?? '';
+  const livreurInitiales = livreurNom.trim() ? livreurNom.trim().split(/\s+/).slice(0, 2).map((p) => p[0].toUpperCase()).join('') : '?';
+  const missionsActives = missions.filter((m) => ['proposee', 'acceptee', 'en_cours', 'echec'].includes(m.statut));
+  const annuleesEchouees = historique.filter((m) => m.statut !== 'livree');
+  const accepteesOuPlus = missions.filter((m) => ['acceptee', 'en_cours', 'livree', 'echec'].includes(m.statut)).length;
+  const tauxAcceptation = stats.total > 0 ? Math.round((accepteesOuPlus / stats.total) * 100) : 0;
+  const debutJour = new Date();
+  debutJour.setHours(0, 0, 0, 0);
+  const livreesAujourdhui = missions.filter((m) => m.statut === 'livree' && new Date(m.updated_at ?? m.created_at) >= debutJour).length;
+
+  const [amounts, setAmounts] = useState({});
+  const [confirmLivreeId, setConfirmLivreeId] = useState(null);
+  useEffect(() => {
+    if (tarifs.length) {
+      const init = {};
+      tarifs.forEach((t) => { init[t.commune] = String(Math.round(Number(t.montant_fcfa) || 0)); });
+      setAmounts(init);
+    }
+  }, [tarifs]);
+
+  const missionMutation = useMutation({
+    mutationFn: async ({ id, action }) => (await api.post(`/livreur/missions/${id}/${action}`, {})).data,
+    onSuccess: (_d, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['livreur', 'missions'] });
+      setConfirmLivreeId(null);
+      toast.success(vars.action === 'livree' ? 'Mission marquée livrée. Le vendeur doit maintenant saisir le code PIN.' : 'Mission mise à jour.');
+    },
+    onError: (e) => toast.error(e?.response?.data?.message ?? 'Action impossible pour le moment.'),
+  });
+
+  const tarifsMutation = useMutation({
+    mutationFn: async () => {
+      const lignes = communesTarifs.map((commune) => ({ commune, montant: Number(String(amounts[commune] ?? '').replace(/\s/g, '')) })).filter((l) => l.montant > 0);
+      return (await api.put('/livreur/tarifs', { tarifs: lignes.map((l) => ({ commune: l.commune, montant_fcfa: l.montant })) })).data;
+    },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['livreur', 'tarifs'] }); toast.success('Tarifs enregistrés.'); },
+    onError: (e) => toast.error(e?.response?.data?.message ?? 'Action impossible pour le moment.'),
+  });
+
+  const missionButtons = (m) => {
+    const busy = missionMutation.isPending;
+    const act = (action) => missionMutation.mutate({ id: m.id, action });
+    if (m.statut === 'proposee') return (<div className="mt-2 flex flex-wrap gap-2"><button type="button" className="btn-red btn-sm min-h-[44px]" disabled={busy} onClick={() => act('accept')}>Accepter</button><button type="button" className="btn-outline btn-sm min-h-[44px]" disabled={busy} onClick={() => act('refuse')}>Refuser</button></div>);
+    if (m.statut === 'acceptee') return (<div className="mt-2 flex flex-wrap gap-2"><button type="button" className="btn-red btn-sm min-h-[44px]" disabled={busy} onClick={() => act('start')}>Démarrer</button></div>);
+    if (m.statut === 'en_cours') {
+      if (confirmLivreeId === m.id) return (<div className="mt-2 rounded-[5px] bg-djassa-surface-1 p-3"><p>Colis remis à l’acheteur ? Le vendeur saisira ensuite le code PIN.</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" className="btn-red btn-sm min-h-[44px]" disabled={busy} onClick={() => act('livree')}>Confirmer la livraison</button><button type="button" className="btn-outline btn-sm min-h-[44px]" disabled={busy} onClick={() => setConfirmLivreeId(null)}>Annuler</button></div></div>);
+      return (<div className="mt-2 flex flex-wrap gap-2"><button type="button" className="btn-red btn-sm min-h-[44px]" disabled={busy} onClick={() => setConfirmLivreeId(m.id)}>Marquer comme livrée</button><button type="button" className="btn-outline btn-sm min-h-[44px]" disabled={busy} onClick={() => act('echec')}>Signaler un échec</button></div>);
+    }
+    if (m.statut === 'echec') return (<div className="mt-2 flex flex-wrap gap-2"><button type="button" className="btn-red btn-sm min-h-[44px]" disabled={busy} onClick={() => act('reprise')}>Reprendre</button></div>);
+    return null;
+  };
 
   // Ouverture automatique : aucune candidature ou candidature refusée ; override manuel
   // pour « Compléter mes documents » (pending) et après un envoi réussi.
@@ -264,7 +342,7 @@ export default function DevenirLivreur() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6" aria-busy="true">
+      <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6" aria-busy="true">
         <span className="sr-only">Chargement de votre candidature…</span>
         <div className="skeleton h-4 w-36" />
         <div className="mt-6 flex items-start gap-4">
@@ -283,7 +361,7 @@ export default function DevenirLivreur() {
 
   if (isError) {
     return (
-      <div className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6">
+      <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
         <EmptyState
           icon={AlertTriangle}
           title="Impossible de charger votre candidature"
@@ -295,7 +373,7 @@ export default function DevenirLivreur() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6">
+    <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
       <nav aria-label="Fil d’Ariane" className="flex flex-wrap items-center gap-1 text-xs text-djassa-black/50">
         <Link to={dashboardPath || '/dashboard'} className="inline-flex min-h-[44px] items-center gap-1 px-1 transition hover:text-djassa-red">
           <ChevronLeft size={16} /> Mon espace
@@ -322,13 +400,170 @@ export default function DevenirLivreur() {
       </header>
 
       {statut === 'approved' && (
-        <StateCard icon={Check} tone="success" title="Candidature approuvée">
-          <p>Votre espace livreur est actif. Les missions et votre abonnement livreur se gèrent depuis l’application mobile Djassa.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Link to="/" className="btn-red btn-sm">Retour au marché</Link>
-            <Link to="/messages" className="btn-outline btn-sm">Mes messages</Link>
+        <>
+        <section className="rounded-[5px] bg-[var(--surface-1,#F6F6F6)] p-5">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-djassa-red font-spacegrotesk text-xl font-bold text-white" aria-hidden="true">
+              {livreurInitiales}
+            </div>
+            <div className="min-w-[200px] flex-1">
+              <h2 className="font-spacegrotesk text-[20px] font-bold">
+                Bonjour{livreurNom ? ` ${livreurNom.trim().split(/\s+/)[0]}` : ''}
+              </h2>
+              {(profil?.email ?? authUser?.email) && <p className="mt-1 text-sm text-neutral-600">{profil?.email ?? authUser?.email}</p>}
+              <div className="mt-2 flex flex-wrap gap-2">
+                <span className="rounded-full bg-djassa-red px-3 py-1 text-xs font-bold text-white">Statut : Actif</span>
+                {candidature?.vehicule && (
+                  <span className="rounded-full bg-white px-3 py-1 text-xs font-bold">
+                    Véhicule : {candidature.vehicule}{candidature.immatriculation ? ` • ${candidature.immatriculation}` : ''}
+                  </span>
+                )}
+                {candidature?.commune_residence && <span className="rounded-full bg-white px-3 py-1 text-xs font-bold">{candidature.commune_residence}</span>}
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-bold">Abonnement livreur : {hasActivePlan ? 'Actif' : 'Inactif'}</span>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link to="/" className="btn-red btn-sm">Retour au marché</Link>
+              <Link to="/messages" className="btn-outline btn-sm">Mes messages</Link>
+              <Link to="/support" className="btn-outline btn-sm">Service client</Link>
+            </div>
           </div>
-        </StateCard>
+          {(profil ?? authUser) && (
+            <dl className="mt-4 grid gap-1 text-sm sm:grid-cols-2">
+              {(profil?.role ?? authUser?.role) && <div><dt className="font-bold">Rôle</dt><dd>{profil?.role ?? authUser?.role}</dd></div>}
+              {(profil?.statut_livreur ?? authUser?.statut_livreur ?? candidature?.statut) && <div><dt className="font-bold">Statut livreur</dt><dd>{profil?.statut_livreur ?? authUser?.statut_livreur ?? candidature?.statut}</dd></div>}
+              {candidature?.zone && <div><dt className="font-bold">Zone</dt><dd>{candidature.zone}</dd></div>}
+              {zonesCandidature.length > 0 && <div><dt className="font-bold">Zones couvertes</dt><dd>{zonesCandidature.join(', ')}</dd></div>}
+            </dl>
+          )}
+        </section>
+
+        <section className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-[5px] bg-[var(--surface-1,#F6F6F6)] p-4">
+            <p className="text-sm font-bold">Livraisons aujourd’hui</p>
+            <p className="mt-2 font-spacegrotesk text-[26px] font-bold">{livreesAujourdhui}</p>
+            <p className="mt-1 text-xs text-neutral-600">{stats.livrees} livrée(s) au total · {stats.total} mission(s)</p>
+          </div>
+          <div className="rounded-[5px] bg-[var(--surface-1,#F6F6F6)] p-4">
+            <p className="text-sm font-bold">Taux d’acceptation</p>
+            <p className="mt-2 font-spacegrotesk text-[26px] font-bold">{tauxAcceptation}%</p>
+            <div className="mt-2 h-2 rounded-full bg-neutral-200">
+              <div className="h-2 rounded-full bg-djassa-red" style={{ width: `${tauxAcceptation}%` }} />
+            </div>
+            <p className="mt-1 text-xs text-neutral-600">Taux de réussite : {tauxReussite}%</p>
+          </div>
+          <div className="rounded-[5px] bg-[var(--surface-1,#F6F6F6)] p-4">
+            <p className="text-sm font-bold">Missions en cours</p>
+            <p className="mt-2 font-spacegrotesk text-[26px] font-bold">{stats.enCours}</p>
+            <p className="mt-1 text-xs text-neutral-600">{stats.aTraiter} à traiter · {stats.echecs} échec(s)</p>
+          </div>
+          <div className="rounded-[5px] bg-[var(--surface-1,#F6F6F6)] p-4">
+            <p className="text-sm font-bold">Solde disponible</p>
+            <p className="mt-2 font-spacegrotesk text-[26px] font-bold text-djassa-red">{formatFCFA(fonds)}</p>
+            <p className="mt-1 text-xs text-neutral-600">Crédité après validation du code PIN par le vendeur (escrow libéré).</p>
+          </div>
+        </section>
+
+        <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
+        <section className="rounded-[5px] bg-white p-5 shadow-card">
+          <h2 className="font-spacegrotesk text-[17px] font-bold">Commandes reçues ({missionsActives.length} en attente)</h2>
+          {missionsActives.length === 0 ? (
+            <p className="mt-2 text-sm text-neutral-600">Aucune commande en attente pour le moment.</p>
+          ) : (
+            <div className="mt-3 grid gap-3">
+              {missionsActives.map((m) => (
+                <div key={m.id} className="rounded-[5px] bg-[var(--surface-1,#F6F6F6)] p-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold">{m.transaction_ref}</span>
+                    <span className="pill-idle">{MISSION_LABELS[m.statut] ?? m.statut}</span>
+                    <span className="text-sm text-neutral-600">{fmtDate(m.created_at)}</span>
+                  </div>
+                  {m.motif_refus && <p className="mt-1 text-sm text-djassa-red">{m.motif_refus}</p>}
+                  {m.motif_annulation && <p className="mt-1 text-sm text-djassa-red">{m.motif_annulation}</p>}
+                  {missionButtons(m)}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-[5px] bg-white p-5 shadow-card">
+          <h2 className="font-spacegrotesk text-[17px] font-bold">Zones et tarifs de livraison</h2>
+          {zonesCandidature.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {zonesCandidature.map((z) => (
+                <span key={z} className="rounded-full bg-[var(--surface-1,#F6F6F6)] px-3 py-1 text-xs font-bold">{z}</span>
+              ))}
+            </div>
+          )}
+          {montantsTarifs.length > 0 && (
+            <p className="mt-2 text-sm text-neutral-600">{montantsTarifs.length} commune(s) · min {formatFCFA(Math.min(...montantsTarifs))} · max {formatFCFA(Math.max(...montantsTarifs))} · moy. {formatFCFA(Math.round(montantsTarifs.reduce((a, b) => a + b, 0) / montantsTarifs.length))}</p>
+          )}
+          {communesTarifs.length === 0 ? (
+            <p className="mt-2 text-sm text-neutral-600">Aucune commune couverte pour le moment.</p>
+          ) : (
+            <>
+              <div className="mt-3 grid gap-2">
+                {communesTarifs.map((commune) => (
+                  <label key={commune} className="flex min-w-0 items-center gap-3">
+                    <span className="min-w-0 flex-1 truncate text-sm font-bold" title={commune}>{commune}</span>
+                    <input
+                      className="input min-h-[44px] w-[112px] shrink-0"
+                      inputMode="numeric"
+                      value={amounts[commune] ?? ''}
+                      disabled={tarifsMutation.isPending}
+                      onChange={(e) => setAmounts((prev) => ({ ...prev, [commune]: e.target.value }))}
+                    />
+                    <span className="shrink-0 text-sm">FCFA</span>
+                  </label>
+                ))}
+              </div>
+              <button type="button" className="btn-red mt-4 min-h-[44px]" disabled={tarifsMutation.isPending} onClick={() => tarifsMutation.mutate()}>
+                Enregistrer les tarifs
+              </button>
+            </>
+          )}
+        </section>
+        </div>
+
+        <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
+        <section className="rounded-[5px] bg-white p-5 shadow-card">
+          <h2 className="font-spacegrotesk text-[17px] font-bold">Historique de livraison ({historique.length})</h2>
+          {historique.length === 0 ? (
+            <p className="mt-2 text-sm text-neutral-600">Aucune livraison terminée pour le moment.</p>
+          ) : (
+            <div className="mt-3 grid gap-2">
+              {historique.map((m) => (
+                <div key={m.id} className="flex flex-wrap items-center gap-2 rounded-[5px] bg-[var(--surface-1,#F6F6F6)] p-3">
+                  <span className="font-bold">{m.transaction_ref}</span>
+                  <span className="text-sm text-neutral-600">{fmtDate(m.created_at)}</span>
+                  <span className="pill-idle ml-auto">{MISSION_LABELS[m.statut] ?? m.statut}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-[5px] bg-white p-5 shadow-card">
+          <h2 className="font-spacegrotesk text-[17px] font-bold">Échecs &amp; annulées ({annuleesEchouees.length})</h2>
+          {annuleesEchouees.length === 0 ? (
+            <p className="mt-2 text-sm text-neutral-600">Aucune mission annulée ou en échec.</p>
+          ) : (
+            <div className="mt-3 grid gap-2">
+              {annuleesEchouees.map((m) => (
+                <div key={m.id} className="flex flex-wrap items-center gap-2 rounded-[5px] bg-[var(--surface-1,#F6F6F6)] p-3">
+                  <span className="font-bold">{m.transaction_ref}</span>
+                  <span className="text-sm text-neutral-600">{fmtDate(m.created_at)}</span>
+                  <span className="pill-idle ml-auto">{MISSION_LABELS[m.statut] ?? m.statut}</span>
+                  {m.motif_refus && <p className="w-full text-sm text-djassa-red">{m.motif_refus}</p>}
+                  {m.motif_annulation && <p className="w-full text-sm text-djassa-red">{m.motif_annulation}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+        </div>
+        </>
       )}
 
       {statut === 'pending' && (

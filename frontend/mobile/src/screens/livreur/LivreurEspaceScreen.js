@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  ActivityIndicator, Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -53,6 +53,7 @@ export default function LivreurEspaceScreen() {
   const [savingTarifs, setSavingTarifs] = useState(false);
   const [missions, setMissions] = useState([]);
   const [hasActivePlan, setHasActivePlan] = useState(false);
+  const [fonds, setFonds] = useState(0);
   const [selected, setSelected] = useState(null);
   const [suivi, setSuivi] = useState(null);
   const [photoUri, setPhotoUri] = useState(null);
@@ -63,11 +64,12 @@ export default function LivreurEspaceScreen() {
     setLoading(true);
     setLoadError(false);
     try {
-      const [tarifsRes, candidatureRes, missionsRes, meRes] = await Promise.all([
+      const [tarifsRes, candidatureRes, missionsRes, meRes, profilRes] = await Promise.all([
         api.get('/livreur/tarifs'),
         api.get('/livreur/candidature'),
         api.get('/livreur/missions'),
         api.get('/abonnements/me'),
+        api.get('/auth/me'),
       ]);
       const grille = tarifsRes.data?.data ?? [];
       setTarifs(grille);
@@ -77,6 +79,7 @@ export default function LivreurEspaceScreen() {
       setZones(candidatureRes.data?.data?.zones_couvertes ?? []);
       setMissions(missionsRes.data?.data ?? []);
       setHasActivePlan(Boolean(meRes.data?.has_active_livreur_plan));
+      setFonds(Number(profilRes.data?.data?.solde_portefeuille ?? profilRes.data?.data?.user?.solde_portefeuille ?? 0));
     } catch {
       setLoadError(true);
     } finally {
@@ -159,6 +162,21 @@ export default function LivreurEspaceScreen() {
     }
   };
 
+  const confirmerLivree = () => {
+    Alert.alert(
+      'Marquer comme livrée ?',
+      'Confirmez que le colis a été remis à l’acheteur. Le vendeur saisira ensuite le code PIN pour libérer les fonds.',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Confirmer',
+          style: 'default',
+          onPress: () => missionAction('livree', 'Mission marquée livrée. Le vendeur doit maintenant saisir le code PIN.'),
+        },
+      ],
+    );
+  };
+
   const presenterCod = async () => {
     if (!selected || busyAction) return;
     setBusyAction(true);
@@ -218,12 +236,35 @@ export default function LivreurEspaceScreen() {
   } else if (selected?.statut === 'acceptee') {
     actionButtons.push({ label: 'Démarrer la mission', run: () => missionAction('start', 'Mission démarrée.') });
   } else if (selected?.statut === 'en_cours') {
-    actionButtons.push({ label: 'Signaler un échec', ghost: true, run: () => missionAction('echec', 'Échec signalé.') });
+    actionButtons.push(
+      { label: 'Marquer comme livrée', run: confirmerLivree },
+      { label: 'Signaler un échec', ghost: true, run: () => missionAction('echec', 'Échec signalé.') },
+    );
   } else if (selected?.statut === 'echec') {
     actionButtons.push({ label: 'Reprendre la mission', run: () => missionAction('reprise', 'Mission reprise.') });
   }
 
   const livreurInitial = (suivi?.livreur?.prenom ?? '?').charAt(0).toUpperCase();
+
+  const stats = {
+    aTraiter: missions.filter((m) => m.statut === 'proposee').length,
+    enCours: missions.filter((m) => m.statut === 'acceptee' || m.statut === 'en_cours').length,
+    echecs: missions.filter((m) => m.statut === 'echec').length,
+    livrees: missions.filter((m) => m.statut === 'livree').length,
+  };
+  const totalMissions = missions.length;
+  const denomReussite =
+    stats.livrees +
+    stats.echecs +
+    missions.filter((m) => m.statut === 'refusee').length +
+    missions.filter((m) => m.statut === 'annulee').length;
+  const tauxReussite = denomReussite > 0 ? Math.round((stats.livrees / denomReussite) * 100) : 0;
+  const historique = missions
+    .filter((m) => ['livree', 'echec', 'refusee', 'annulee'].includes(m.statut))
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const montantsTarifs = tarifs
+    .map((t) => Number(t.montant_fcfa))
+    .filter((n) => Number.isFinite(n) && n > 0);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -242,7 +283,16 @@ export default function LivreurEspaceScreen() {
           </View>
         )}
 
+        <View style={styles.fondsCard}>
+          <Text style={styles.fondsLabel}>Mes fonds</Text>
+          <Text style={styles.fondsValeur}>{formatFCFA(fonds ?? 0)}</Text>
+          <Text style={styles.fondsTexte}>Soldes crédités après validation du code PIN par le vendeur (escrow libéré).</Text>
+        </View>
+
         <Text style={styles.sectionTitle}>Mes tarifs par commune</Text>
+        {montantsTarifs.length > 0 && (
+          <Text style={styles.tarifResume}>{montantsTarifs.length} commune(s) · min {formatFCFA(Math.min(...montantsTarifs))} · max {formatFCFA(Math.max(...montantsTarifs))} · moy. {formatFCFA(Math.round(montantsTarifs.reduce((a, b) => a + b, 0) / montantsTarifs.length))}</Text>
+        )}
         {communes.length === 0 ? (
           <Text style={styles.emptyText}>Aucune commune dans vos zones approuvées.</Text>
         ) : (
@@ -266,6 +316,30 @@ export default function LivreurEspaceScreen() {
               {savingTarifs ? <ActivityIndicator color={Couleurs.white} /> : <Text style={styles.primaryButtonText}>Enregistrer mes tarifs</Text>}
             </TouchableOpacity>
           </>
+        )}
+
+        <View style={styles.statsRow}>
+          <View style={styles.statCard}><Text style={styles.statValue}>{stats.aTraiter}</Text><Text style={styles.statLabel}>À traiter</Text></View>
+          <View style={styles.statCard}><Text style={styles.statValue}>{stats.enCours}</Text><Text style={styles.statLabel}>En cours</Text></View>
+          <View style={styles.statCard}><Text style={styles.statValue}>{stats.echecs}</Text><Text style={styles.statLabel}>Échecs</Text></View>
+          <View style={styles.statCard}><Text style={styles.statValue}>{stats.livrees}</Text><Text style={styles.statLabel}>Livrées</Text></View>
+        </View>
+
+        <Text style={styles.statsExtra}>Total : {totalMissions} missions · Taux de réussite : {tauxReussite}%</Text>
+
+        <Text style={styles.sectionTitle}>Historique des livraisons ({historique.length})</Text>
+        {historique.length === 0 ? (
+          <Text style={styles.emptyText}>Aucune livraison terminée pour le moment.</Text>
+        ) : (
+          historique.map((m) => (
+            <TouchableOpacity key={m.id} style={styles.missionCard} onPress={() => openMission(m)} accessibilityRole="button">
+              <View style={styles.missionTop}>
+                <Text style={styles.missionRef} numberOfLines={1}>{m.transaction_ref}</Text>
+                <View style={styles.statusChip}><Text style={styles.statusChipText}>{MISSION_LABELS[m.statut] ?? m.statut}</Text></View>
+              </View>
+              <Text style={styles.missionMeta}>{timeAgo(m.created_at)}</Text>
+            </TouchableOpacity>
+          ))
         )}
 
         <Text style={styles.sectionTitle}>Mes missions ({missions.length})</Text>
@@ -405,4 +479,14 @@ const styles = StyleSheet.create({
   codButton: { alignItems: 'center', justifyContent: 'center', backgroundColor: Couleurs.black, borderRadius: 14, height: 48, marginTop: 10 },
   codButtonText: { color: Couleurs.white, fontFamily: Polices.jakartaBold, fontSize: 13 },
   codState: { fontFamily: Polices.inter, fontSize: 12, color: Couleurs.slate, marginTop: 10 },
+  statsRow: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  statCard: { flex: 1, backgroundColor: Couleurs.surface1, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center' },
+  statValue: { fontFamily: Polices.jakartaBold, fontSize: 18, color: Couleurs.red },
+  statLabel: { fontFamily: Polices.inter, fontSize: 11, color: Couleurs.slate, marginTop: 2, textAlign: 'center' },
+  fondsCard: { backgroundColor: Couleurs.surface1, borderRadius: 18, padding: 16, marginTop: 14 },
+  fondsLabel: { fontFamily: Polices.jakartaBold, fontSize: 15, color: Couleurs.ink },
+  fondsValeur: { fontFamily: Polices.jakartaBold, fontSize: 22, color: Couleurs.red, marginTop: 6 },
+  fondsTexte: { fontFamily: Polices.inter, fontSize: 13, lineHeight: 18, color: Couleurs.slate, marginTop: 4 },
+  tarifResume: { fontFamily: Polices.inter, fontSize: 12, color: Couleurs.slate, marginTop: 2, marginBottom: 8 },
+  statsExtra: { fontFamily: Polices.inter, fontSize: 12, color: Couleurs.slate, marginTop: 8, textAlign: 'center' },
 });

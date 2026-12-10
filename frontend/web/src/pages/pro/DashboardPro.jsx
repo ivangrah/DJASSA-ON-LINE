@@ -140,7 +140,9 @@ export default function DashboardPro() {
     refetchInterval: 20_000,
   });
 
-  const hasBoutique = Boolean(data?.boutique);
+  // L’endpoint renvoie la ressource boutique seule ({ data: {...} }) : normaliser ici.
+  const boutique = data?.boutique ?? data?.data ?? null;
+  const hasBoutique = Boolean(boutique);
   const noBoutique = isError && error?.response?.status === 404;
 
   const { data: txData } = useQuery({
@@ -191,7 +193,7 @@ export default function DashboardPro() {
     return <DashboardSkeleton />;
   }
 
-  if (noBoutique || !data) {
+  if (noBoutique || !data || !boutique) {
     if (isAdmin) {
       return (
         <div className="space-y-5">
@@ -228,7 +230,6 @@ export default function DashboardPro() {
     return <OnboardingPro prenom={user?.nom?.split(' ')[0] ?? 'vendeur'} />;
   }
 
-  const boutique = data.boutique;
   const stats = data.stats ?? {};
   const stockCritique = data.stock_critique ?? [];
   const flashActives = data.ventes_flash_actives?.data ?? [];

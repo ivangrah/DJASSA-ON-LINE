@@ -1,4 +1,5 @@
 import LegalPage, { LegalSection } from '../../components/LegalPage';
+import { supportContactLine } from '../../lib/supportContact';
 
 const TOC = [
   { id: 'responsable', label: 'Responsable du traitement' },
@@ -30,7 +31,7 @@ export default function Confidentialite() {
         <p>
           Le responsable du traitement est Djassa Online, [À COMPLÉTER : raison sociale], dont le siège
           est situé [À COMPLÉTER : adresse], Abidjan, Côte d’Ivoire. Le contact pour toute question sur
-          vos données est le délégué à la protection des données (DPO) : [À COMPLÉTER : adresse e-mail du DPO].
+          vos données est le délégué à la protection des données (DPO) : {supportContactLine('le service client, depuis votre espace Djassa Online')}.
         </p>
       </LegalSection>
 
@@ -162,7 +163,7 @@ export default function Confidentialite() {
           CDP en cas de difficulté.
         </p>
         <p>
-          Pour exercer ces droits : [À COMPLÉTER : adresse e-mail du DPO] ou depuis votre espace. Une preuve
+          Pour exercer ces droits : {supportContactLine('le service client, depuis votre espace')} ou depuis votre espace. Une preuve
           d’identité peut être demandée en cas de doute raisonnable. Nous répondons dans les délais prévus
           par la loi.
         </p>
@@ -184,7 +185,7 @@ export default function Confidentialite() {
 
       <LegalSection id="contact" n={15} title="Contact">
         <p>
-          DPO / support : [À COMPLÉTER : adresse e-mail] · Adresse postale : [À COMPLÉTER : siège, Abidjan, Côte d’Ivoire].
+          DPO / support : {supportContactLine('le service client, depuis votre espace Djassa Online')} · Adresse postale : [À COMPLÉTER : siège, Abidjan, Côte d’Ivoire].
         </p>
       </LegalSection>
     </LegalPage>

@@ -12,63 +12,12 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useCart } from '../context/CartContext';
 import { CONDITION_LABELS, CONDITION_STYLES, formatFCFA, formatNumberFR, timeAgo } from '../lib/format';
+import { sellerName } from '../lib/seller';
 import { Avatar, EmptyState } from '../components/ui';
 import { useFlyToCart } from '../hooks/useFlyToCart';
 import BarterModal from '../components/BarterModal';
 import CheckoutModal from '../components/CheckoutModal';
 import ProductCardWide from '../components/ProductCardWide';
-
-/** Jeu de données réaliste mais hostile, injecté uniquement en dev via ?data=worst. */
-function worstCaseArticle(apiArticle) {
-  return {
-    ...apiArticle,
-    titre: 'Caisse à outils complète 108 pièces — modèle professionnel avec coffret renforcé, cliquets, douilles, clés mixtes, tournevis et pinces, livraison en main propre à Cocody',
-    description: (apiArticle.description || 'Kit outillage mécanique complet et rangé.').repeat(14),
-    prix: '99999999.99',
-    prix_actuel: '99999999.99',
-    vues: 1284,
-    stock: 1,
-    images: [],
-    specs: {
-      ...(apiArticle.specs ?? {}),
-      nombre_de_pieces_inclus: '108 pièces avec coffret de transport renforcé et garantie atelier',
-      reference_fournisseur_importee: 'NW-HOLD-108-PRO-2026-001-CI-ABJ',
-    },
-    boutique: apiArticle.boutique
-      ? { ...apiArticle.boutique, nom_boutique: 'Bakayoko Koffi — Quincaillerie Moderne & Services Industriels de Côte d’Ivoire' }
-      : null,
-    proprietaire: { ...(apiArticle.proprietaire ?? {}), nom: 'Aleksandra Wiśniewska-Kowalczyk' },
-  };
-}
-
-/** Bascule dev-only Demo / Worst case, ancrée hors du contenu testé. */
-function WorstCaseToggle() {
-  const [params, setParams] = useSearchParams();
-  const worst = params.get('data') === 'worst';
-
-  const set = (next) => setParams((prev) => {
-    const copy = new URLSearchParams(prev);
-    if (next === 'demo') copy.delete('data');
-    else copy.set('data', next);
-    return copy;
-  }, { replace: true });
-
-  return (
-    <div className="fixed bottom-20 right-3 z-[70] flex overflow-hidden rounded-[5px] bg-djassa-gray/80 p-0.5 font-sans text-xs text-djassa-black shadow-card ring-djassa-black/10 md:bottom-4">
-      {[['demo', 'Demo data'], ['worst', 'Worst case']].map(([value, label]) => (
-        <button
-          key={value}
-          type="button"
-          onClick={() => set(value)}
-          aria-pressed={worst === (value === 'worst')}
-          className={`rounded-[5px] px-3 py-1.5 font-semibold transition-colors ${worst === (value === 'worst') ? 'bg-white text-djassa-black' : 'text-djassa-black/60'}`}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 export default function ProductDetail() {
   const { id } = useParams();
@@ -90,25 +39,29 @@ export default function ProductDetail() {
     enabled: Boolean(id),
   });
   const apiArticle = data?.data;
-  const article = useMemo(() => {
-    if (!import.meta.env.DEV || !apiArticle) return apiArticle;
-    if (searchParams.get('data') !== 'worst') return apiArticle;
-    return worstCaseArticle(apiArticle);
-  }, [apiArticle, searchParams]);
+  const article = apiArticle;
   const images = article?.images?.length ? article.images : (article?.image_principale ? [article.image_principale] : []);
 
   const boutiqueId = article?.boutique?.id;
-  const { data: simData, isLoading: simLoading, fetchNextPage: fetchSimNext } = useInfiniteQuery({
+  const boutiqueSlug = article?.boutique?.slug;
+  const { data: simData, isLoading: simLoading, isFetching: simFetching, hasNextPage, fetchNextPage: fetchSimNext } = useInfiniteQuery({
     queryKey: ['products', 'boutique', boutiqueId],
     queryFn: async ({ pageParam }) => (await api.get('/products', {
-      params: { per_page: 8, sort: 'popular', category: article?.categorie, boutique_id: boutiqueId, page: pageParam },
+      // Le backend filtre par slug de boutique et pagine à 20 fixe :
+      // les anciens paramètres seraient silencieusement ignorés.
+      params: { boutique: boutiqueSlug, page: pageParam },
     })).data,
     initialPageParam: 1,
-    enabled: Boolean(boutiqueId),
+    getNextPageParam: (lastPage) => {
+      const meta = lastPage?.meta;
+      if (!meta || meta.current_page >= meta.last_page) return undefined;
+      return meta.current_page + 1;
+    },
+    enabled: Boolean(boutiqueSlug),
     staleTime: 60_000,
   });
   const similarArticles = useMemo(() => simData?.pages?.flatMap((p) => p.data ?? []) ?? [], [simData]);
-  const hasSimNext = Boolean(simData?.meta?.current_page < simData?.meta?.last_page);
+  const hasSimNext = Boolean(hasNextPage);
 
   useEffect(() => {
     setActiveImage(0);
@@ -200,7 +153,7 @@ export default function ProductDetail() {
     );
   }
 
-  const sellerName = article.boutique?.nom_boutique ?? article.proprietaire?.nom;
+  const vendeur = sellerName(article);
   const lowStock = Boolean(article.boutique && Number(article.stock) > 0 && Number(article.stock) <= 5);
 
   return (
@@ -335,13 +288,13 @@ export default function ProductDetail() {
                 <Avatar name={sellerName} size={42} tone="red" className="ring-2 ring-white/30" />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1.5 font-spacegrotesk text-[13px] font-extrabold">
-                    <span className="truncate" title={sellerName ?? undefined}>{sellerName}</span>
+                    <span className="truncate" title={vendeur}>{vendeur}</span>
                     {article.boutique?.verifie && <BadgeCheck size={16} className="shrink-0 fill-white text-djassa-red" aria-label="Vendeur vérifié" />}
                   </p>
                   <p className="mt-0.5 truncate text-xs text-white/80">
                     {article.boutique
                       ? `Boutique Pro${article.boutique.note_moyenne && Number(article.boutique.note_moyenne) > 0 ? ` · ★ ${Number(article.boutique.note_moyenne).toFixed(1)} (${article.boutique.nombre_avis} avis)` : ''}`
-                      : `Particulier · Score ${article.proprietaire?.score_confiance ?? 50}/100`}
+                      : 'Vendeur particulier'}
                   </p>
                 </div>
                 {article.boutique && (
@@ -467,15 +420,13 @@ export default function ProductDetail() {
               </div>
             )}
             {hasSimNext && (
-              <button type="button" onClick={() => fetchSimNext()} disabled={simLoading} className="mt-4 w-full rounded-[5px] py-2.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-red transition hover:bg-djassa-red hover:text-white disabled:cursor-not-allowed disabled:opacity-50">
+              <button type="button" onClick={() => fetchSimNext()} disabled={simFetching} className="mt-4 w-full rounded-[5px] py-2.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-djassa-red transition hover:bg-djassa-red hover:text-white disabled:cursor-not-allowed disabled:opacity-50">
                 Charger plus
               </button>
             )}
           </div>
         </section>
       )}
-
-      {import.meta.env.DEV && <WorstCaseToggle />}
 
       <BarterModal open={barterOpen} onClose={() => setBarterOpen(false)} targetArticle={article} onSuccess={() => navigate(`/messages?to=${article.proprietaire?.id}&article=${article.id}`)} />
       <CheckoutModal open={checkoutOpen} onClose={() => setCheckoutOpen(false)} article={article} onPaid={() => {}} />

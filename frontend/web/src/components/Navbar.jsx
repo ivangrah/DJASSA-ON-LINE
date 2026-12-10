@@ -80,6 +80,7 @@ export default function Navbar() {
     nav.actions.publish,
     { ...nav.actions.cart, label: `Panier${cartCount > 0 ? ` (${cartCount})` : ''}` },
     nav.actions.messages && { ...nav.actions.messages, label: `Messages${unread > 0 ? ` (${unread})` : ''}` },
+    nav.actions.support && { ...nav.actions.support, desc: 'Contacter le service client' },
     nav.space,
     ...nav.roleLinks,
   ].filter(Boolean);

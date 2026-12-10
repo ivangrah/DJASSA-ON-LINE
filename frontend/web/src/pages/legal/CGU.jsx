@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import LegalPage, { LegalSection } from '../../components/LegalPage';
+import { supportContactLine } from '../../lib/supportContact';
 
 const TOC = [
   { id: 'objet', label: 'Objet et acceptation' },
@@ -234,7 +235,7 @@ export default function CGU() {
           d’Abidjan sont compétentes, sauf règles impératives contraires.
         </p>
         <p>
-          Contact : [À COMPLÉTER : adresse e-mail du support] · Siège : [À COMPLÉTER : adresse, Abidjan, Côte d’Ivoire].
+          Contact : {supportContactLine('le service client, depuis votre espace Djassa Online')} · Siège : [À COMPLÉTER : adresse, Abidjan, Côte d’Ivoire].
         </p>
       </LegalSection>
     </LegalPage>

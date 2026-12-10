@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SupportTicket (SupportController / AdminSupportController)",
+  "description": "Ticket du service client Djassa. Ouvert par un demandeur de rôle particulier, vendeur_pro ou livreur ; traité par le rôle admin uniquement. Les identifiants du demandeur sont des UUID logiques (aucune FK cross-base) ; le rôle est figé en snapshot à l'ouverture. Le service client n'appelle jamais l'escrow : un ticket de catégorie probleme_paiement avec reference_metier est une demande d'arbitrage, les fonds restent bloqués tant que l'arbitrage admin n'est pas instruit.",
+  "type": "object",
+  "required": ["id", "demandeur_id", "demandeur_role", "categorie", "sujet", "statut", "priorite", "created_at"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "demandeur_id": {
+      "description": "UUID logique du demandeur. Résolu côté auth-subscription-service via l'API interne signée pour l'accusé de réception ; jamais de jointure SQL cross-base.",
+      "type": "string",
+      "format": "uuid"
+    },
+    "demandeur_role": {
+      "description": "Rôle figé à l'ouverture du ticket (snapshot) : le demandeur peut changer de rôle sans réécrire l'historique.",
+      "type": "string",
+      "enum": ["particulier", "vendeur_pro", "livreur"]
+    },
+    "categorie": {
+      "type": "string",
+      "enum": [
+        "probleme_commande",
+        "probleme_livraison",
+        "probleme_paiement",
+        "probleme_compte",
+        "probleme_boutique",
+        "contestation_produit",
+        "autre"
+      ]
+    },
+    "sujet": { "type": "string", "minLength": 3, "maxLength": 180 },
+    "statut": { "type": "string", "enum": ["ouvert", "traite", "clos"] },
+    "priorite": { "type": "string", "enum": ["basse", "normale", "haute"] },
+    "reference_metier": {
+      "description": "Référence libre du demandeur (numéro de commande, de transaction ou de livraison). Sert à rattacher le ticket à une opération existante ; ne déclenche aucun mouvement de fonds.",
+      "type": ["string", "null"],
+      "maxLength": 191
+    },
+    "assigned_admin_id": {
+      "description": "UUID logique de l'admin en charge du ticket. Informationnel : le traitement reste possible par tout admin.",
+      "type": ["string", "null"],
+      "format": "uuid"
+    },
+    "derniere_reponse_at": { "type": ["string", "null"] },
+    "clos_le": { "type": ["string", "null"] },
+    "created_at": { "type": ["string", "null"] },
+    "updated_at": { "type": ["string", "null"] },
+    "marqueur_arbitrage": {
+      "description": "Présent UNIQUEMENT pour le rôle admin (en-tête X-User-Role injecté par le gateway). Signale que le ticket relève de l'arbitrage admin et que les fonds restent bloqués.",
+      "type": ["string", "null"]
+    },
+    "messages": {
+      "description": "Messages du ticket, chargés à la demande (whenLoaded).",
+      "type": "array",
+      "items": { "$ref": "support_message.schema.json" }
+    }
+  }
+}

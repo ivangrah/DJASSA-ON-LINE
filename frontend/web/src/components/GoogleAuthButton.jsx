@@ -13,7 +13,11 @@ export default function GoogleAuthButton({ clientId, onSuccess, onError, text = 
   useEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
-    const measure = () => setWidth(Math.min(Math.floor(el.getBoundingClientRect().width), 400));
+    // Seuil 8px : éviter un remontage de GoogleLogin (et un nouvel initialize GSI) à chaque tick du ResizeObserver.
+    const measure = () => {
+      const nextWidth = Math.min(Math.floor(el.getBoundingClientRect().width), 400);
+      setWidth((prev) => (prev === 0 || Math.abs(nextWidth - prev) >= 8 ? nextWidth : prev));
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);

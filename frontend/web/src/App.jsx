@@ -38,6 +38,8 @@ const AdminSecurite = lazy(() => import('./pages/admin/AdminSecurite'));
 const AdminPublicites = lazy(() => import('./pages/admin/AdminPublicites'));
 const AdminCandidatures = lazy(() => import('./pages/admin/AdminCandidatures'));
 const AdminMissionsLivreur = lazy(() => import('./pages/admin/AdminMissionsLivreur'));
+const AdminSupport = lazy(() => import('./pages/admin/AdminSupport'));
+const Support = lazy(() => import('./pages/Support'));
 const Maintenance = lazy(() => import('./pages/Maintenance'));
 const CGU = lazy(() => import('./pages/legal/CGU'));
 const Confidentialite = lazy(() => import('./pages/legal/Confidentialite'));
@@ -108,6 +110,7 @@ export default function App() {
         <Route path="publicites" element={<AdminPublicites />} />
         <Route path="candidatures" element={<AdminCandidatures />} />
         <Route path="missions-livreur" element={<AdminMissionsLivreur />} />
+        <Route path="support" element={<AdminSupport />} />
       </Route>
 
       {/* --- Page Maintenance (hors shell) --- */}
@@ -133,6 +136,13 @@ export default function App() {
         <Route
           path="/devenir-livreur"
           element={<ParticulierOuLivreurRoute><DevenirLivreur /></ParticulierOuLivreurRoute>}
+        />
+        {/* Service client — accessible aux particuliers, vendeurs Pro et livreurs.
+            Le rôle admin ne peut pas ouvrir de ticket (403 côté service) : il
+            traite depuis /admin/support. */}
+        <Route
+          path="/support"
+          element={<RequireAuth><OnboardingGuard><Support /></OnboardingGuard></RequireAuth>}
         />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />

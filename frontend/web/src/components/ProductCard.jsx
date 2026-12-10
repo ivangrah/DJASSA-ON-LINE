@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, BadgeCheck, Heart, MapPin, MessageCircle, Zap } from 'lucide-react';
 import { CONDITION_LABELS, formatFCFA } from '../lib/format';
+import { sellerName } from '../lib/seller';
 import { burstParticles, pulseHeart } from '../utils/microInteractions';
 
 /**
@@ -14,13 +15,13 @@ export default function ProductCard({ article }) {
   const [imageOk, setImageOk] = useState(Boolean(article.image_principale || article.images?.[0]));
   const isFlash = Boolean(article.vente_flash && article.prix_flash);
   const trocable = article.est_trocable || ['troc', 'mixte'].includes(article.mode_transaction);
-  const isPro = Boolean(article.boutique);
+  const isPro = Boolean(article.boutique?.id || article.est_neuf_boutique);
   const prixActuel = Number(article.prix_actuel ?? article.prix);
   const prixOriginal = Number(article.prix);
   const discount = isFlash ? Math.round((1 - prixActuel / prixOriginal) * 100) : 0;
   const image = article.image_principale ?? article.images?.[0];
   // Repli explicite des deux côtés : un vendeur Pro sans nom_boutique ne doit pas planter la carte.
-  const sellerName = String((isPro ? article.boutique?.nom_boutique : article.proprietaire?.nom) ?? (isPro ? 'Boutique pro' : 'Particulier')).trim() || (isPro ? 'Boutique pro' : 'Particulier');
+  const vendeur = sellerName(article);
 
   const goTroc = (e) => {
     e.preventDefault();
@@ -102,9 +103,9 @@ export default function ProductCard({ article }) {
           </div>
           <span className="flex min-w-0 items-center gap-1">
             <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] text-xs font-extrabold text-white ${isPro ? 'bg-djassa-red' : 'bg-djassa-black'}`}>
-              {[...sellerName][0]?.toUpperCase()}
+              {[...vendeur][0]?.toUpperCase()}
             </span>
-            <span className="truncate text-xs font-semibold text-djassa-black/70" title={sellerName}>{sellerName}</span>
+            <span className="truncate text-xs font-semibold text-djassa-black/70" title={vendeur}>{vendeur}</span>
             {isPro && article.boutique?.verifie && <BadgeCheck size={16} strokeWidth={2.6} className="shrink-0 fill-djassa-red text-white" />}
           </span>
         </div>

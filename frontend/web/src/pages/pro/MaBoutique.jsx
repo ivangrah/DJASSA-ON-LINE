@@ -3,8 +3,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { gsap } from 'gsap';
 import {
-  ArrowRight, ArrowUpRight, BadgeCheck, Boxes, Check, ChevronRight, Crown,
-  ExternalLink, Minus, Package, Plus, PlusCircle, RefreshCw, ShieldCheck, Store,
+  AlertTriangle, ArrowRight, ArrowUpRight, BadgeCheck, Boxes, Check, ChevronDown, ChevronRight, Crown,
+  ExternalLink, ImagePlus, Minus, Package, Plus, PlusCircle, RefreshCw, ShieldCheck, Store,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
@@ -30,34 +30,46 @@ function BoutiqueForm({ value, onChange, onSubmit, submitting, editing = false }
     [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value,
   });
 
+  const champ = 'min-h-[48px] w-full rounded-xl border-none bg-[#F0F0F0] px-4 py-3 font-DM-Sans text-sm text-djassa-black shadow-none outline-none transition placeholder:text-djassa-black/35 focus:ring-2 focus:ring-djassa-red/25';
+  const labelCls = 'mb-2 block font-DM-Sans text-xs font-bold uppercase tracking-[0.08em] text-djassa-black/55';
+  const ast = <span className="text-djassa-red" aria-hidden="true">*</span>;
+
   return (
-    <form onSubmit={onSubmit} className="space-y-3.5">
+    <form onSubmit={onSubmit} className="space-y-5">
       <div>
-        <label htmlFor="nom_boutique" className="label">Nom de la boutique *</label>
-        <input id="nom_boutique" required minLength={3} maxLength={150} className="input" placeholder="Quincaillerie Moderne" value={value.nom_boutique} onChange={set('nom_boutique')} />
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <label htmlFor="telephone" className="label">Téléphone professionnel *</label>
-          <div className="relative"><span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-spacegrotesk text-sm font-semibold text-djassa-black">+225</span><input id="telephone" required className="input" style={{ paddingLeft: 64 }} placeholder="07 00 00 00 00" value={value.telephone} onChange={set('telephone')} /></div>
-        </div>
-        <div>
-          <label htmlFor="ville" className="label">Ville</label>
-          <input id="ville" className="input" placeholder="Abidjan" value={value.ville} onChange={set('ville')} />
+        <label htmlFor="nom_boutique" className={labelCls}>Nom de la boutique {ast}</label>
+        <div className="relative">
+          <span aria-hidden="true" className="absolute left-2.5 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-djassa-red" />
+          <input id="nom_boutique" required minLength={3} maxLength={150} style={{ paddingLeft: 24 }} className={champ} placeholder="Nom de votre boutique" value={value.nom_boutique} onChange={set('nom_boutique')} />
         </div>
       </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="telephone" className={labelCls}>Téléphone professionnel {ast}</label>
+          <div className="flex min-h-[48px] items-center rounded-xl bg-[#F0F0F0] transition focus-within:ring-2 focus-within:ring-djassa-red/25">
+            <span className="flex shrink-0 items-center gap-1 pl-4 pr-2.5 font-DM-Sans text-sm font-semibold text-djassa-black">+225<ChevronDown size={16} className="text-djassa-black/50" aria-hidden="true" /></span>
+            <span aria-hidden="true" className="h-6 w-px shrink-0 bg-djassa-black/10" />
+            <input id="telephone" required className="min-w-0 flex-1 bg-transparent px-3 py-3 font-DM-Sans text-sm text-djassa-black outline-none placeholder:text-djassa-black/35" placeholder="Votre numéro professionnel" value={value.telephone} onChange={set('telephone')} />
+          </div>
+        </div>
+        <div>
+          <label htmlFor="ville" className={labelCls}>Ville</label>
+          <input id="ville" className={champ} placeholder="Votre ville" value={value.ville} onChange={set('ville')} />
+        </div>
+      </div>
       <div>
-        <span className="label">Catégorie principale *</span>
-        <div className="flex flex-wrap gap-1.5">
+        <span className={labelCls}>Catégorie principale {ast}</span>
+        <div className="flex flex-wrap gap-2">
           {PUBLISH_CATEGORIES.map(({ key, label }) => (
             <button
               key={key}
               type="button"
+              aria-pressed={value.categorie === key}
               onClick={() => onChange({ ...value, categorie: key })}
-              className={`min-h-[44px] rounded-[5px] px-3 py-1.5 font-spacegrotesk text-xs font-extrabold transition ${
+              className={`inline-flex min-h-[44px] items-center rounded-full px-4 py-2 font-DM-Sans text-sm font-semibold transition ${
                 value.categorie === key
-                  ? 'bg-djassa-red text-white shadow-pop'
-                  : 'bg-djassa-cloud text-djassa-black/55 hover:text-djassa-black'
+                  ? 'bg-djassa-red text-white'
+                  : 'bg-[#F0F0F0] text-djassa-black/75 hover:bg-[#EFEFEF] hover:text-djassa-black'
               }`}
             >
               {label}
@@ -66,24 +78,24 @@ function BoutiqueForm({ value, onChange, onSubmit, submitting, editing = false }
         </div>
       </div>
       <div>
-        <label htmlFor="adresse" className="label">Adresse / quartier</label>
-        <input id="adresse" className="input" placeholder="Plateau, Abidjan" value={value.adresse} onChange={set('adresse')} />
+        <label htmlFor="adresse" className={labelCls}>Adresse / quartier</label>
+        <input id="adresse" className={champ} placeholder="Votre adresse ou quartier" value={value.adresse} onChange={set('adresse')} />
       </div>
       <div>
-        <label htmlFor="description" className="label">Description</label>
-        <textarea id="description" rows={3} maxLength={2000} className="input" placeholder="Présentez votre boutique, vos marques et vos services…" value={value.description} onChange={set('description')} />
+        <label htmlFor="description" className={labelCls}>Description</label>
+        <textarea id="description" rows={3} maxLength={2000} className={`${champ} min-h-[96px] resize-y`} placeholder="Décrivez votre boutique, vos produits et services…" value={value.description} onChange={set('description')} />
       </div>
-      <label className="flex cursor-pointer items-center justify-between gap-3 rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card p-3">
+      <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-xl bg-[#F6F6F6] p-4">
         <span>
-          <span className="block font-spacegrotesk text-xs font-extrabold">Accepter les trocs</span>
-          <span className="block text-xs text-djassa-black/45">Les particuliers pourront vous proposer un échange.</span>
+          <span className="block font-DM-Sans text-sm font-bold text-djassa-black">Accepter les trocs</span>
+          <span className="mt-0.5 block font-DM-Sans text-xs leading-relaxed text-djassa-black/50">Les particuliers pourront vous proposer un échange.</span>
         </span>
-        <input type="checkbox" className="h-5 w-5 accent-[#780000]" checked={value.accepte_troc} onChange={set('accepte_troc')} />
+        <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#780000]" checked={value.accepte_troc} onChange={set('accepte_troc')} />
       </label>
       <button
         type="submit"
         disabled={submitting}
-        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[5px] bg-djassa-red border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white shadow-pop transition hover:bg-djassa-red-dark active:scale-[0.99] disabled:opacity-50"
+        className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-djassa-red font-DM-Sans text-sm font-bold text-white shadow-pop transition hover:bg-djassa-red-dark active:scale-[0.99] disabled:opacity-50"
       >
         {submitting ? <Spinner size={16} className="" /> : editing ? <><Check size={16} /> Enregistrer les modifications</> : <><Store size={16} /> Créer ma boutique <ArrowRight size={16} /></>}
       </button>
@@ -101,6 +113,8 @@ export default function MaBoutique() {
   const [createForm, setCreateForm] = useState(EMPTY_CREATE);
   const [editForm, setEditForm] = useState(null);
   const [productFilter, setProductFilter] = useState('neuf');
+  const banniereInputRef = useRef(null);
+  const [banniereError, setBanniereError] = useState('');
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['boutique', 'dashboard'],
@@ -152,6 +166,24 @@ export default function MaBoutique() {
     onError: (err) => toast.error(err.response?.data?.message ?? 'Impossible de mettre à jour la boutique.'),
   });
 
+  const uploadBanniere = useMutation({
+    mutationFn: async (file) => {
+      if (!boutique?.id) throw new Error('Boutique introuvable.');
+      const formData = new FormData();
+      formData.append('banniere', file);
+      return (await api.post(`/boutiques/${boutique.id}/banniere`, formData)).data;
+    },
+    onSuccess: async () => {
+      setBanniereError('');
+      toast.success('Photo de couverture mise à jour.');
+      await queryClient.invalidateQueries({ queryKey: ['boutique', 'dashboard'] });
+      await queryClient.invalidateQueries({ queryKey: ['boutique'] });
+    },
+    onError: (err) => {
+      setBanniereError(err.response?.data?.message ?? 'Impossible de téléverser la couverture.');
+    },
+  });
+
   const updateProduct = useMutation({
     mutationFn: async ({ id, payload }) => (await api.put(`/products/${id}`, payload)).data,
     onSuccess: () => {
@@ -189,45 +221,48 @@ export default function MaBoutique() {
     }
 
     return (
-      <div ref={root} className="space-y-5">
+      <div ref={root} className="space-y-6 lg:space-y-8">
         <div className="boutique-reveal">
-          <PageHead
-            eyebrow="Étape prioritaire · Offre Pro active"
-            title="Créons votre boutique"
-            subtitle="Quelques informations suffisent pour ouvrir votre vitrine officielle. Le badge Vendeur Vérifié sera ajouté après validation KYC."
-          />
+          <p className="font-DM-Sans text-xs font-bold uppercase tracking-[0.18em] text-djassa-red">Étape prioritaire · Offre Pro active</p>
+          <h1 className="mt-2 font-display text-4xl font-bold leading-[1.05] tracking-[-0.03em] text-djassa-black lg:text-[44px]">Créons votre boutique</h1>
+          <p className="mt-3 max-w-2xl font-DM-Sans text-base leading-relaxed text-djassa-black/55">Quelques informations suffisent pour ouvrir votre vitrine officielle. Le badge Vendeur Vérifié sera ajouté après validation KYC.</p>
         </div>
 
-        <div className="boutique-reveal grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <Panel title="Informations de la boutique" hint="Les champs marqués * sont obligatoires">
+        <div className="boutique-reveal grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <section className="rounded-[20px] border border-[rgba(18,18,18,0.08)] bg-white p-5 shadow-card sm:p-8">
+            <h2 className="font-display text-xl font-bold tracking-tight text-djassa-black">Informations de la boutique</h2>
+            <p className="mt-1 font-DM-Sans text-sm text-djassa-black/50">Les champs marqués <span className="text-djassa-red">*</span> sont obligatoires</p>
+            <div className="mt-6">
             <BoutiqueForm
               value={createForm}
               onChange={setCreateForm}
               onSubmit={(e) => { e.preventDefault(); if (!isValidPhoneCI(createForm.telephone)) { toast.error('Numéro invalide : 10 chiffres après +225, commençant par 0.'); return; } createBoutique.mutate({ ...createForm, telephone: toPhoneCI(createForm.telephone) }); }}
               submitting={createBoutique.isPending}
             />
-          </Panel>
-
-          <div className="boutique-reveal space-y-3">
-            <div className="relative overflow-hidden rounded-[5px] bg-djassa-black border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] p-5 text-white shadow-card">
-              <Crown size={20} className="relative text-djassa-red" />
-              <p className="relative mt-3 font-spacegrotesk text-[16px] font-extrabold leading-tight">Votre offre Pro est active</p>
-              <p className="relative mt-1 text-xs leading-relaxed text-white/50">
-                Dès la boutique créée, vous pourrez publier des articles neufs, gérer les stocks et éditer vos factures PDF.
-              </p>
-              {user?.abonnement_actif_jusqu_au && (
-                <div className="relative mt-3 flex items-center gap-2 rounded-[5px] bg-white/5 px-3 py-2 text-xs text-white/60">
-                  <ShieldCheck size={16} className="text-djassa-red" />
-                  Active jusqu’au {new Date(user.abonnement_actif_jusqu_au).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
-                </div>
-              )}
             </div>
-            <div className="rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card p-5">
-              <p className="font-spacegrotesk text-[12px] font-extrabold">Ce que vous allez débloquer</p>
-              <ul className="mt-3 space-y-2 text-xs text-djassa-black/60">
+          </section>
+
+          <div className="boutique-reveal space-y-4">
+            <div className="overflow-hidden rounded-[20px] border border-[rgba(18,18,18,0.08)] bg-white shadow-card">
+              <div aria-hidden="true" className="h-11 bg-djassa-red" />
+              <div className="p-5 sm:p-6">
+                <p className="font-display text-lg font-bold tracking-tight text-djassa-black">Votre offre Pro est active</p>
+                <p className="mt-2 font-DM-Sans text-sm leading-relaxed text-djassa-black/60">
+                  Dès la boutique créée, vous pourrez publier des articles neufs, gérer les stocks et éditer vos factures PDF.
+                </p>
+                <p className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-djassa-red px-4 py-2 font-DM-Sans text-sm font-bold text-white">
+                  {user?.abonnement_actif_jusqu_au
+                    ? <>Active jusqu’au {new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(user.abonnement_actif_jusqu_au))}</>
+                    : 'Offre Pro active'}
+                </p>
+              </div>
+            </div>
+            <div className="rounded-[20px] bg-[#F6F6F6] p-5 sm:p-6">
+              <p className="font-display text-base font-bold tracking-tight text-djassa-black">Ce que vous allez débloquer</p>
+              <ul className="mt-4 space-y-3.5 font-DM-Sans text-sm leading-relaxed text-djassa-black/75">
                 {['Vitrine publique avec nom, logo et description', 'Publication d’articles neufs avec stock', 'Badge Vendeur Vérifié après KYC', 'Factures et reçus PDF professionnels'].map((item) => (
-                  <li key={item} className="flex items-start gap-2">
-                    <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] bg-djassa-red/10 text-djassa-red"><Check size={16} strokeWidth={3} /></span>
+                  <li key={item} className="flex items-start gap-2.5">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-djassa-red text-djassa-red"><Check size={16} strokeWidth={3} /></span>
                     {item}
                   </li>
                 ))}
@@ -323,6 +358,49 @@ export default function MaBoutique() {
         </Panel>
 
         <div className="space-y-3">
+          <div className="rounded-[5px] bg-white border-solid border-[0.5px] border-[rgba(18,18,18,0.08)] shadow-card p-5">
+            <p className="font-spacegrotesk text-[12px] font-extrabold">Photo de couverture</p>
+            <p className="mt-1 font-DM-Sans text-xs leading-relaxed text-djassa-black/55">Image de vitrine affichée en haut de votre boutique publique.</p>
+            <div className="mt-3">
+              {boutique.banniere ? (
+                <img src={boutique.banniere} alt="" className="h-40 w-full rounded-[5px] object-cover" loading="lazy" decoding="async" />
+              ) : (
+                <div className="flex h-40 items-center justify-center rounded-[5px] bg-[#EFEFEF] px-4 text-center">
+                  <p className="font-DM-Sans text-sm text-djassa-black/60">Aucune couverture — ajoutez une image de vitrine</p>
+                </div>
+              )}
+            </div>
+            <input
+              ref={banniereInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              aria-label="Choisir une photo de couverture"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                setBanniereError('');
+                uploadBanniere.mutate(file);
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => banniereInputRef.current?.click()}
+              disabled={uploadBanniere.isPending}
+              className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[5px] bg-djassa-red px-4 py-2.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-djassa-red-dark disabled:opacity-60"
+            >
+              {uploadBanniere.isPending
+                ? <><Spinner size={16} /> Envoi en cours…</>
+                : <><ImagePlus size={20} aria-hidden="true" /> {boutique.banniere ? 'Changer la couverture' : 'Ajouter une couverture'}</>}
+            </button>
+            {banniereError && (
+              <p role="alert" className="mt-3 flex items-start gap-1.5 rounded-[5px] bg-amber-50 px-3 py-2.5 font-DM-Sans text-xs font-semibold text-amber-900">
+                <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{banniereError}</span>
+              </p>
+            )}
+          </div>
           <div className="relative overflow-hidden rounded-[5px] bg-djassa-black border-solid border-[0.5px] border-[rgba(255,255,255,0.12)] p-5 text-white">
             <Store size={20} className="relative text-djassa-red" />
             <p className="relative mt-3 truncate font-spacegrotesk text-[15px] font-extrabold">{boutique.nom_boutique}</p>

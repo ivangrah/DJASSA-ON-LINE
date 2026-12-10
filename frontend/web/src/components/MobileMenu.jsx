@@ -39,6 +39,7 @@ export default function MobileMenu() {
     ...nav.links,
     ...(nav.actions.publish ? [{ ...nav.actions.publish, desc: 'Vendre ou troquer', accent: true }] : []),
     ...(nav.actions.messages ? [{ ...nav.actions.messages, desc: 'Vos conversations' }] : []),
+    ...(nav.actions.support ? [{ ...nav.actions.support, desc: 'Contacter le service client' }] : []),
     {
       ...nav.actions.cart,
       desc: cartCount ? `${cartCount} article${cartCount > 1 ? 's' : ''}` : 'Vos achats',

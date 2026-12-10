@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { FALLBACK_ADS } from '../lib/adsFallback';
 import { isExternalUrl, publicitesFromResponse, safeUrl, sortPublicites } from '../lib/affichage';
 import { CONDITION_LABELS, formatFCFA } from '../lib/format';
+import { sellerLabel } from '../lib/seller';
 
 // Publicités de secours quand le catalogue n'a pas encore chargé assez d'annonces
 // (données dans src/lib/adsFallback.js, normalisées au format interne `ads`).
@@ -47,9 +48,7 @@ export default function AdCarousel({ products = [], onBrowse }) {
         image: p.image,
         kicker: p.condition ? CONDITION_LABELS[p.condition] ?? 'Annonce Djassa' : 'Annonce Djassa',
         title: p.titre ?? 'Annonce Djassa',
-        sub: [p.boutique?.nom_boutique ?? p.proprietaire?.nom ?? 'Particulier', p.quartier]
-          .filter(Boolean)
-          .join(' · '),
+        sub: sellerLabel(p),
         price: formatFCFA(p.prix_actuel ?? p.prix),
       }));
 
@@ -99,7 +98,7 @@ export default function AdCarousel({ products = [], onBrowse }) {
       onFocus={() => setHoverOrFocus(true)}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHoverOrFocus(false); }}
     >
-      <div className="grid w-full grid-cols-1 md:grid-cols-[1.15fr_1fr]">
+      <div className="grid w-full grid-cols-1 md:grid-cols-[1.3fr_0.85fr]">
         {/* Texte de la pub — fond plein, aucun chevauchement avec le visuel */}
         <div className="relative z-10 flex flex-col justify-center px-6 py-8 sm:px-10 md:min-h-[340px] lg:px-16 lg:py-12">
           <span className="inline-flex w-fit max-w-full items-center gap-2 rounded-[5px] bg-djassa-red px-3 py-1.5 font-spacegrotesk text-xs font-extrabold uppercase tracking-[0.22em] text-white">
@@ -169,7 +168,7 @@ export default function AdCarousel({ products = [], onBrowse }) {
         </div>
 
         {/* Visuel de la pub — cadre dédié à droite */}
-        <div className="relative h-52 w-full sm:h-64 md:h-auto md:min-h-[340px]">
+        <div className="relative mx-auto h-52 w-full max-w-[560px] sm:h-64 md:h-[300px] md:max-w-[520px] md:self-center">
           {ads.map((a, i) => (
             a.image ? (
               <img
