@@ -484,6 +484,30 @@
       "note": "Réseau Docker privé (port 8081) + signature X-Djassa-Signature ; jamais exposé publiquement"
     },
     {
+      "path": "/internal/livreur/designe-auto",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": false,
+      "signed": "hmac-sha256",
+      "note": "Réseau Docker privé (port 8081) + signature X-Djassa-Signature ; jamais exposé publiquement ; désignation lecture seule du meilleur candidat éligible (422 si aucun candidat)"
+    },
+    {
+      "path": "/internal/livreur/missions",
+      "method": "POST",
+      "service": "auth-subscription-service",
+      "auth": false,
+      "signed": "hmac-sha256",
+      "note": "Réseau Docker privé (port 8081) + signature X-Djassa-Signature ; jamais exposé publiquement ; création système de mission livreur après création de la transaction escrow"
+    },
+    {
+      "path": "/internal/livreur/missions/par-transaction/{transaction_ref}",
+      "method": "GET",
+      "service": "auth-subscription-service",
+      "auth": false,
+      "signed": "hmac-sha256",
+      "note": "Réseau Docker privé (port 8081) + signature X-Djassa-Signature ; jamais exposé publiquement ; lecture de la mission par référence de transaction"
+    },
+    {
       "path": "/messages/conversations",
       "method": "GET",
       "service": "notification-chat-service",

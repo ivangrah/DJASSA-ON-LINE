@@ -3,7 +3,7 @@
 declare(strict_types=1);
 /**
  * Routes de l'espace livreur (V1.3) — déclaration alignée sur
- * `php artisan route:list --path=livreur` du service auth (17 routes).
+ * `php artisan route:list --path=livreur` du service auth (18 routes).
  * Le gateway injecte X-User-Id / X-User-Role après validation JWT (auth_request) ;
  * le service Laravel re-vérifie le statut en base via le middleware `livreur`.
  */
@@ -17,6 +17,7 @@ return [
     ['verb' => 'POST', 'path' => '/api/v1/livreur/missions/{id}/start', 'handler' => 'auth-subscription-service@LivreurMissionController@demarrer'],
     ['verb' => 'POST', 'path' => '/api/v1/livreur/missions/{id}/echec', 'handler' => 'auth-subscription-service@LivreurMissionController@signalerEchec'],
     ['verb' => 'POST', 'path' => '/api/v1/livreur/missions/{id}/reprise', 'handler' => 'auth-subscription-service@LivreurMissionController@reprendre'],
+    ['verb' => 'POST', 'path' => '/api/v1/livreur/missions/{id}/livree', 'handler' => 'auth-subscription-service@LivreurMissionController@marquerLivree'],
     ['verb' => 'GET',  'path' => '/api/v1/admin/livreur/candidatures', 'handler' => 'auth-subscription-service@AdminCandidatureLivreurController@index'],
     ['verb' => 'GET',  'path' => '/api/v1/admin/livreur/candidatures/{id}', 'handler' => 'auth-subscription-service@AdminCandidatureLivreurController@show'],
     ['verb' => 'POST', 'path' => '/api/v1/admin/livreur/candidatures/{id}/approve', 'handler' => 'auth-subscription-service@AdminCandidatureLivreurController@approve'],
