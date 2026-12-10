@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\MouvementsEscrow;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\EscrowForceReleaseRequest;
 use App\Http\Requests\EscrowPayoutRequest;
 use App\Http\Requests\EscrowRefundRequest;
 use App\Http\Requests\VerifyPinRequest;
@@ -179,6 +180,25 @@ class TransactionController extends Controller
         }
 
         return response()->json($resultat, $this->statutHttp($resultat['statut']));
+    }
+
+    /** Libération forcée d'un séquestre disputé par arbitrage administrateur. */
+    public function forceRelease(EscrowForceReleaseRequest $request, Transaction $transaction): JsonResponse
+    {
+        try {
+            $resultat = $this->escrow->libererParArbitrageAdmin(
+                $transaction,
+                (string) $request->validated('motif'),
+                (string) $request->validated('idempotency_key'),
+                $this->acteur($request),
+            );
+        } catch (RuntimeException $e) {
+            $status = in_array($e->getCode(), [409, 423, 429], true) ? $e->getCode() : 422;
+
+            return response()->json(['message' => $e->getMessage()], $status);
+        }
+
+        return response()->json($resultat);
     }
 
     /**

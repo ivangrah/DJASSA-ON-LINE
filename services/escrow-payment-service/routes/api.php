@@ -35,6 +35,7 @@ Route::prefix('api/v1/escrow')->group(function () {
     Route::prefix('admin')->group(function () {
         Route::post('/transactions/{transaction}/refund', [TransactionController::class, 'refund']);
         Route::post('/transactions/{transaction}/payout', [TransactionController::class, 'payout']);
+        Route::post('/transactions/{transaction}/force-release', [TransactionController::class, 'forceRelease']);
         Route::get('/webhooks', [TransactionController::class, 'webhooks']);
     });
 });

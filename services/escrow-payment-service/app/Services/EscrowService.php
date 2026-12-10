@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Http\Resources\TransactionResource;
 use App\Models\Remboursement;
 use App\Models\Reversement;
 use App\Models\Transaction;
+use App\Support\SecurityLog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -349,6 +351,166 @@ class EscrowService
         }
 
         return $tx;
+    }
+
+    /**
+     * Arbitrage admin d'un litige : disputed → released, sans PIN.
+     *
+     * Même patron que verifierPin : verrou de ligne sur l'état relu en base,
+     * releaseFunds GeniusPay avant transition (échec = aucun changement
+     * d'état), répartition effective figée, puis effets APRÈS le commit
+     * (statut article, offre de troc, événement, crédits wallet idempotents
+     * par clé escrow-release:{transaction}:{role}). Un rejeu sur une
+     * transaction déjà released ne rappelle jamais GeniusPay et ne republie
+     * jamais l'événement : seuls les crédits wallet sont rejoués, dédupliqués
+     * côté auth par leur clé. Le motif_litige d'origine n'est jamais écrasé.
+     *
+     * Idempotence par état + clés wallet déterministes (escrow-release:{tx}:{role}) ;
+     * la clé client est exigée mais NON persistée ni détectée en réemploi
+     * cross-transaction — réserve d'audit tracée, stockage dédié en lot pré-prod
+     * séparé. Un rejeu sur transaction déjà libérée répond 200 idempotent sans
+     * second appel GeniusPay.
+     *
+     * @return array{statut: string, idempotent: bool, transaction: array<string, mixed>}
+     */
+    public function libererParArbitrageAdmin(Transaction $transaction, string $motif, string $idempotencyKey, ?string $acteurId = null): array
+    {
+        if ($idempotencyKey === '') {
+            throw new RuntimeException('Clé d’idempotence obligatoire pour une libération par arbitrage administratif.');
+        }
+
+        $motifArbitrage = mb_substr($motif, 0, 255);
+
+        $resultat = DB::transaction(function () use ($transaction): array {
+            /** @var Transaction $tx */
+            $tx = Transaction::query()->lockForUpdate()->findOrFail($transaction->id);
+
+            if ($tx->escrow_status === Transaction::ESCROW_RELEASED) {
+                // Rejeu idempotent : la libération est déjà committée, les
+                // crédits wallet sont rejoués hors transaction ci-dessous
+                // (même liste que la branche released de verifierPin).
+                [$partVendeurIdem, $partLivreurIdem, $commissionIdem] = $this->repartitionEffective($tx);
+                $creditsIdem = [];
+                if ($partVendeurIdem > 0) {
+                    $creditsIdem[] = ['user_id' => $tx->vendeur_id, 'montant' => $partVendeurIdem, 'role' => Reversement::ROLE_VENDEUR];
+                }
+                if ($tx->livreur_id !== null && $partLivreurIdem > 0) {
+                    $creditsIdem[] = ['user_id' => (string) $tx->livreur_id, 'montant' => $partLivreurIdem, 'role' => Reversement::ROLE_LIVREUR];
+                }
+
+                return [
+                    'transaction' => $tx,
+                    'credits' => $creditsIdem,
+                    'transitionne' => false,
+                    'idempotent' => true,
+                    'part_vendeur' => $partVendeurIdem,
+                    'part_livreur' => $partLivreurIdem,
+                    'commission' => $commissionIdem,
+                ];
+            }
+
+            if ($tx->escrow_status !== Transaction::ESCROW_DISPUTED) {
+                throw new RuntimeException('Seul un séquestre disputé peut être libéré par arbitrage administratif', 409);
+            }
+            if (! $tx->peutTransitionnerVers(Transaction::ESCROW_RELEASED)) {
+                throw new RuntimeException('Seul un séquestre disputé peut être libéré par arbitrage administratif', 409);
+            }
+            // Aucun déblocage sans preuve de remise quand une mission livreur existe.
+            if ($tx->remise_requise && $tx->remise_confirmee_at === null) {
+                throw new RuntimeException('Remise non confirmée : la libération des fonds est impossible avant confirmation de la livraison.', 409);
+            }
+
+            if (! $this->geniusPay->releaseFunds($tx->geniuspay_ref ?? ('LOCAL-'.$tx->id))) {
+                throw new RuntimeException('GeniusPay n’a pas confirmé la libération des fonds.');
+            }
+
+            [$partVendeur, $partLivreur, $commission] = $this->repartitionEffective($tx);
+
+            $tx->update([
+                'escrow_status' => Transaction::ESCROW_RELEASED,
+                'released_at' => now(),
+                'commission_encaissee' => $commission, // comptabilisée seulement à la libération
+                // motif_litige volontairement inchangé : trace du litige d'origine.
+            ]);
+
+            $credits = [];
+            if ($partVendeur > 0) {
+                $credits[] = ['user_id' => $tx->vendeur_id, 'montant' => $partVendeur, 'role' => Reversement::ROLE_VENDEUR];
+            }
+            if ($tx->livreur_id !== null && $partLivreur > 0) {
+                $credits[] = ['user_id' => (string) $tx->livreur_id, 'montant' => $partLivreur, 'role' => Reversement::ROLE_LIVREUR];
+            }
+
+            return [
+                'transaction' => $tx->refresh(),
+                'credits' => $credits,
+                'transitionne' => true,
+                'idempotent' => false,
+                'part_vendeur' => $partVendeur,
+                'part_livreur' => $partLivreur,
+                'commission' => $commission,
+            ];
+        });
+
+        $tx = $resultat['transaction'];
+
+        if ($resultat['transitionne']) {
+            // Hors transaction ouverte : effets cross-domaines après commit,
+            // comme verifierPin — un échec ici ne rollbacke pas la libération
+            // committée, un rejeu idempotent la complète.
+            if ($tx->article_id) {
+                $this->internal->setArticleStatut($tx->article_id, 'sold');
+            }
+            if ($tx->offre_troc_id) {
+                $this->internal->completeOffre($tx->offre_troc_id);
+            }
+            $this->events->publish('escrow.released', [
+                'transaction_id' => $tx->id,
+                'vendeur_id' => $tx->vendeur_id,
+                'montant' => (string) $tx->montant,
+                'montant_bloque' => (string) $tx->montant,
+                'part_vendeur' => (string) $resultat['part_vendeur'],
+                'part_livreur' => (string) $resultat['part_livreur'],
+                'commission' => (string) $resultat['commission'],
+                'rembourse' => (string) $tx->rembourse,
+                'article_id' => $tx->article_id,
+                'offre_troc_id' => $tx->offre_troc_id,
+                'user_id' => $tx->vendeur_id,
+                'acheteur_id' => $tx->acheteur_id,
+                'liberation' => 'arbitrage_admin',
+                'admin_id' => $acteurId,
+            ]);
+
+            // Journal de sécurité uniquement sur la transition réelle :
+            // le rejeu idempotent ne bouge pas d'argent.
+            SecurityLog::event('escrow.admin_force_release', [
+                'transaction_id' => $tx->id,
+                'admin_id' => $acteurId,
+                'motif' => $motifArbitrage,
+                'idempotent' => $resultat['idempotent'],
+                'idempotency_key_hash' => hash('sha256', $idempotencyKey),
+            ], 'warning');
+        }
+
+        // Crédit wallet idempotent par (transaction, bénéficiaire, rôle),
+        // rejoué à l'identique sur le rejeu — jamais un second crédit (ledger auth).
+        foreach ($resultat['credits'] as $credit) {
+            $this->internal->creditWallet(
+                $credit['user_id'],
+                $credit['montant'],
+                'escrow-release:'.$tx->id.':'.$credit['role'],
+                'credit',
+                $tx->id,
+                'transaction',
+                $tx->id,
+            );
+        }
+
+        return [
+            'statut' => Transaction::ESCROW_RELEASED,
+            'idempotent' => $resultat['idempotent'],
+            'transaction' => TransactionResource::make($tx->refresh())->resolve(),
+        ];
     }
 
     /**

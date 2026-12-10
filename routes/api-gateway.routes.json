@@ -443,6 +443,15 @@
       "throttle": "10/min"
     },
     {
+      "path": "/escrow/admin/transactions/{transaction}/force-release",
+      "method": "POST",
+      "service": "escrow-payment-service",
+      "auth": true,
+      "role": "admin",
+      "note": "Arbitrage admin : libération séquestre disputé au vendeur ; motif + Idempotency-Key obligatoires",
+      "throttle": "10/min"
+    },
+    {
       "path": "/internal/escrow/transactions/{id}/refund",
       "method": "POST",
       "service": "escrow-payment-service",
