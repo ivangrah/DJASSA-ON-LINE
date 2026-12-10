@@ -1,0 +1,30 @@
+# À adapter : logpath (volume partagé conteneur -> hôte), zone et token Cloudflare.
+# ATTENTION : derrière Cloudflare, bannir l'IP dans iptables ne sert à rien (le trafic vient des IP de
+# Cloudflare) ; il faut bannir via l'API Cloudflare, et que Laravel journalise la vraie IP du client
+# (trustProxies sur les plages Cloudflare, en-tête CF-Connecting-IP).
+
+[djassa-security-auth]
+enabled  = true
+filter   = djassa-security-auth
+logpath  = /var/log/djassa/*/security-*.log
+backend  = polling
+maxretry = 15
+findtime = 10m
+bantime  = 1h
+# Ne jamais bannir la boucle locale ni les réseaux Docker/privés (la gateway et les services internes
+# appellent escrow : une rafale de 401 internes bannirait toute la stack). Ajoute ton IP d'admin.
+ignoreip = 127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+action   = cloudflare-token[cftoken="CHANGE_ME_TOKEN", cfzone="CHANGE_ME_ZONE_ID"]
+# Alternative sans Cloudflare (accès direct à l'IP du VPS), les ports publiés par Docker contournent INPUT :
+# action = iptables-multiport[name=djassa-auth, port="http,https", chain=DOCKER-USER]
+
+[djassa-security-probe]
+enabled  = true
+filter   = djassa-security-probe
+logpath  = /var/log/djassa/*/security-*.log
+backend  = polling
+maxretry = 5
+findtime = 10m
+bantime  = 6h
+ignoreip = 127.0.0.1/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+action   = cloudflare-token[cftoken="CHANGE_ME_TOKEN", cfzone="CHANGE_ME_ZONE_ID"]
