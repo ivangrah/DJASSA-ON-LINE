@@ -154,4 +154,73 @@ class BoutiqueBanniereLiaisonTest extends TestCase
 
         $this->assertNull($boutique->fresh()->banniere);
     }
+
+    public function test_update_banniere_javascript_rejete_422(): void
+    {
+        $boutique = $this->boutiqueDe(self::PRO);
+
+        $this->withGatewayIdentity(self::PRO, 'vendeur_pro')
+            ->putJson('/api/v1/boutiques/'.$boutique->id, ['banniere' => 'javascript:alert(1)'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('banniere');
+
+        $this->assertNull($boutique->fresh()->banniere);
+    }
+
+    public function test_update_banniere_http_rejete_422(): void
+    {
+        $boutique = $this->boutiqueDe(self::PRO);
+
+        $this->withGatewayIdentity(self::PRO, 'vendeur_pro')
+            ->putJson('/api/v1/boutiques/'.$boutique->id, ['banniere' => 'http://evil.example/x.png'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('banniere');
+    }
+
+    public function test_update_banniere_https_acceptee(): void
+    {
+        $boutique = $this->boutiqueDe(self::PRO);
+
+        $this->withGatewayIdentity(self::PRO, 'vendeur_pro')
+            ->putJson('/api/v1/boutiques/'.$boutique->id, ['banniere' => 'https://cdn.example/x.png'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.banniere', 'https://cdn.example/x.png');
+
+        $this->assertDatabaseHas('boutiques', ['id' => $boutique->id, 'banniere' => 'https://cdn.example/x.png']);
+    }
+
+    public function test_update_banniere_chemin_uploads_accepte(): void
+    {
+        $boutique = $this->boutiqueDe(self::PRO);
+
+        $this->withGatewayIdentity(self::PRO, 'vendeur_pro')
+            ->putJson('/api/v1/boutiques/'.$boutique->id, ['banniere' => '/uploads/abc.png'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.banniere', '/uploads/abc.png');
+    }
+
+    public function test_second_upload_supprime_le_premier_fichier(): void
+    {
+        $boutique = $this->boutiqueDe(self::PRO);
+
+        $premier = $this->fichierTemporaire($this->pngValide(), 'banniere1.png', 'image/png');
+        $this->withGatewayIdentity(self::PRO, 'vendeur_pro')
+            ->withHeaders(['Accept' => 'application/json'])
+            ->post('/api/v1/boutiques/'.$boutique->id.'/banniere', ['banniere' => $premier])
+            ->assertStatus(200);
+        $premierPersist = (string) $boutique->fresh()->banniere;
+        $this->assertFileExists(public_path($premierPersist));
+
+        $second = $this->fichierTemporaire($this->pngValide(), 'banniere2.png', 'image/png');
+        $this->withGatewayIdentity(self::PRO, 'vendeur_pro')
+            ->withHeaders(['Accept' => 'application/json'])
+            ->post('/api/v1/boutiques/'.$boutique->id.'/banniere', ['banniere' => $second])
+            ->assertStatus(200);
+        $secondPersist = (string) $boutique->fresh()->banniere;
+
+        $this->assertNotSame($premierPersist, $secondPersist);
+        $this->assertFileDoesNotExist(public_path($premierPersist));
+        $this->assertFileExists(public_path($secondPersist));
+        $this->tracked[] = public_path($secondPersist);
+    }
 }

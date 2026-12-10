@@ -79,8 +79,9 @@ class BoutiqueController extends Controller
             'nom_boutique'=>'sometimes|string|min:3|max:150','description'=>'nullable|string|max:2000',
             'telephone'=>['sometimes','nullable','string', new \App\Rules\TelephoneIvoirien()],
             'ville'=>'sometimes|string|max:100','accepte_troc'=>'sometimes|boolean',
-            // Chemin /uploads/... renvoyé par l'upload ou URL https : chaîne bornée simple.
-            'banniere'=>['nullable','string','max:2048'],
+            // Chemin /uploads/... renvoyé par l'upload ou URL https uniquement :
+            // rejette http://, data:, javascript:, //protocole-relative, espaces.
+            'banniere'=>['nullable','string','max:2048','regex:/^(\/uploads\/[A-Za-z0-9._-]+|https:\/\/[^\s]+)$/'],
         ]);
         if (array_key_exists('telephone', $data)) {
             $data['telephone'] = $data['telephone'] !== null ? \App\Rules\TelephoneIvoirien::normaliser($data['telephone']) : null;
@@ -107,11 +108,34 @@ class BoutiqueController extends Controller
             'image/avif' => 'avif', default => 'img',
         };
         \Illuminate\Support\Facades\File::ensureDirectoryExists(public_path('uploads'));
+        $ancienneBanniere = (string) ($boutique->banniere ?? '');
         $name = Str::uuid()->toString().'.'.$ext;
         $file->move(public_path('uploads'), $name);
         $boutique->update(['banniere' => '/uploads/'.$name]);
+        $this->supprimerAncienneBanniere($ancienneBanniere, (string) $boutique->id);
         $this->cache->forget('boutiques:');
         $this->cache->forget('boutique:');
         return BoutiqueResource::make($boutique->refresh());
+    }
+
+    /**
+     * Supprime l'ancien fichier bannière après remplacement réussi.
+     * Uniquement une ancienne valeur /uploads/... résolue SOUS public/uploads
+     * (realpath + préfixe vérifié : jamais hors de public_path, jamais une URL).
+     * Échec = warning journalisé, jamais d'échec de l'upload.
+     */
+    private function supprimerAncienneBanniere(string $ancienneValeur, string $boutiqueId): void
+    {
+        if (! str_starts_with($ancienneValeur, '/uploads/')) {
+            return;
+        }
+        $base = realpath(public_path('uploads'));
+        $cible = $base !== false ? realpath(public_path($ancienneValeur)) : false;
+        if ($cible === false || ! str_starts_with($cible, $base.DIRECTORY_SEPARATOR)) {
+            return; // absent ou hors du dossier uploads : rien à supprimer
+        }
+        if (! @unlink($cible)) {
+            \Illuminate\Support\Facades\Log::warning('[Boutique] Ancienne bannière non supprimée', ['boutique_id' => $boutiqueId]);
+        }
     }
 }
