@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle, ArrowRight, Banknote, CalendarClock, ExternalLink, Handshake, Lock, MapPin,
-  ShieldCheck, Smartphone, Wallet,
+  ShieldCheck, Smartphone, Truck, Wallet,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { safeUrl } from '../lib/affichage';
@@ -43,18 +43,55 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
   const [rdvAt, setRdvAt] = useState('');
   const [formError, setFormError] = useState('');
   const [communeDest, setCommuneDest] = useState('');
+  const [communeDebouncee, setCommuneDebouncee] = useState('');
 
-  if (!article) return null;
+  // Debounce 300 ms manuel du devis livreur (aucune dépendance ajoutée) :
+  // la requête ne part qu’après stabilisation de la commune choisie.
+  useEffect(() => {
+    const timer = setTimeout(() => setCommuneDebouncee(communeDest.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [communeDest]);
 
-  const prix = Number(article.prix_actuel ?? article.prix);
+  // Calculs null-safe : les hooks ci-dessous doivent précéder le retour anticipé si article est absent.
+  const prix = Number(article?.prix_actuel ?? article?.prix ?? 0);
   const frais = Math.round(prix * 0.03);
   const total = prix + frais;
   // Aucune livraison facturée (le champ viendra du catalogue) → remise en main propre possible.
-  const livraisonFcfa = Number(article.livraison_fcfa ?? article.frais_livraison ?? 0);
+  const livraisonFcfa = Number(article?.livraison_fcfa ?? article?.frais_livraison ?? 0);
   const cashAvailable = !(livraisonFcfa > 0);
   const effectivePayMode = cashAvailable ? payMode : 'escrow';
   // ProductResource expose boutique_id (l.22) et boutique.id (l.36) : livraison proposable dans les deux cas.
-  const livraisonProposee = Boolean(article.boutique_id || article.boutique?.id) || livraisonFcfa > 0;
+  const livraisonProposee = Boolean(article?.boutique_id || article?.boutique?.id) || livraisonFcfa > 0;
+
+  // Devis livreur informatif uniquement (le backend tranchera au init) :
+  // clé par commune → pas de course entre communes, l’obsolète est ignorée par react-query.
+  const devisQuery = useQuery({
+    queryKey: ['livreur-devis', communeDest],
+    queryFn: async ({ signal }) => (await api.get('/livreur/designe-auto', {
+      params: { commune_destination: communeDebouncee },
+      signal,
+    })).data,
+    enabled: step === 'recap'
+      && effectivePayMode === 'escrow'
+      && livraisonProposee
+      && Boolean(communeDebouncee)
+      && communeDebouncee === communeDest.trim(),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const devisData = devisQuery.data?.data ?? devisQuery.data ?? null;
+  const livreurDisponible = devisData?.disponible === true;
+  const tarifLivreurSnapshot = livreurDisponible ? (Number(devisData.tarif_snapshot_fcfa) || 0) : 0;
+  // Total estimé du récap : base front existante (prix + frais 3 %) + tarif devis si disponible.
+  const totalEstime = total + tarifLivreurSnapshot;
+  const devisAttendu = step === 'recap'
+    && effectivePayMode === 'escrow'
+    && livraisonProposee
+    && Boolean(communeDest.trim());
+  const devisEnCours = devisAttendu
+    && (communeDest.trim() !== communeDebouncee || (devisQuery.isFetching && !devisQuery.data));
+
+  if (!article) return null;
 
   const startPayment = async () => {
     setBusy(true);
@@ -166,10 +203,38 @@ export default function CheckoutModal({ open, onClose, article, onPaid }) {
             ) : (
               <div className="flex items-center justify-between"><dt className="text-djassa-black/70">Paiement en espèces</dt><dd className="font-semibold text-djassa-black">Directement au vendeur</dd></div>
             )}
+            {devisAttendu && (
+              <>
+                {devisEnCours ? (
+                  <div className="flex items-center justify-between gap-3" aria-live="polite">
+                    <dt className="text-djassa-black/70">Livraison</dt>
+                    <dd className="font-DM-Sans text-xs text-djassa-black/70">Estimation du tarif livreur…</dd>
+                  </div>
+                ) : devisQuery.isError ? (
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="shrink-0 text-djassa-black/70">Livraison</dt>
+                    <dd className="min-w-0 font-DM-Sans text-xs text-djassa-black/70">Tarif livreur indisponible pour le moment</dd>
+                  </div>
+                ) : livreurDisponible ? (
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="flex min-w-0 items-center gap-1.5 text-djassa-black/70">
+                      <Truck size={16} className="shrink-0" aria-hidden="true" />
+                      <span className="min-w-0 [overflow-wrap:anywhere]">Livraison — livreur désigné automatiquement</span>
+                    </dt>
+                    <dd className="shrink-0 font-semibold text-djassa-black">{formatFCFA(tarifLivreurSnapshot)}</dd>
+                  </div>
+                ) : devisData && devisData.disponible === false ? (
+                  <div className="flex items-start gap-2 rounded-[5px] bg-amber-50 px-3 py-2.5 text-xs text-amber-900" role="status">
+                    <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <span>Aucun livreur disponible pour cette commune : laissez le champ vide pour une remise en main propre.</span>
+                  </div>
+                ) : null}
+              </>
+            )}
             <div className="my-2" />
             <div className="flex items-center justify-between">
               <dt className="font-spacegrotesk font-extrabold text-djassa-black">{effectivePayMode === 'escrow' ? 'Total' : 'Total en espèces'}</dt>
-              <dd className="font-spacegrotesk text-lg font-extrabold text-djassa-red">{formatFCFA(effectivePayMode === 'escrow' ? total : prix)}</dd>
+              <dd className="font-spacegrotesk text-lg font-extrabold text-djassa-red">{formatFCFA(effectivePayMode === 'escrow' ? totalEstime : prix)}</dd>
             </div>
           </dl>
 
