@@ -18,6 +18,13 @@ class FakeInternalApiClient extends InternalApiClient
     /** Tarif livreur simulé (null = 404 tarif_introuvable côté auth). */
     public ?array $livreurTarif = null;
     public ?\Throwable $livreurTarifException = null;
+    /** Désignation auto simulée (null = 422 aucun candidat côté auth). */
+    public ?array $livreurDesigneAuto = null;
+    public ?\Throwable $livreurDesigneAutoException = null;
+    /** Appels designeLivreurAuto capturés : [commune_destination, commune_enlevement]. */
+    public array $designeAutoAppels = [];
+    /** Missions créées capturées : [transaction_ref, commune_enlevement, commune_destination, livreur_id]. */
+    public array $missionsCreees = [];
     /** Mission livreur simulée par transaction (null = 404 par-transaction). */
     public ?array $missionParTransaction = null;
     public ?\Throwable $missionCreationException = null;
@@ -35,9 +42,20 @@ class FakeInternalApiClient extends InternalApiClient
 
         return $this->livreurTarif;
     }
-    public function creerMissionLivraison(string $transactionRef, ?string $communeEnlevement, ?string $communeDestination): array
+    public function designeLivreurAuto(string $communeDestination, ?string $communeEnlevement): ?array
     {
+        $this->designeAutoAppels[] = ['commune_destination' => $communeDestination, 'commune_enlevement' => $communeEnlevement];
+        if ($this->livreurDesigneAutoException !== null) {
+            throw $this->livreurDesigneAutoException;
+        }
+
+        return $this->livreurDesigneAuto;
+    }
+    public function creerMissionLivraison(string $transactionRef, ?string $communeEnlevement, ?string $communeDestination, ?string $livreurId = null): array
+    {
+        // Tuple $calls inchangé (3 éléments) : ConversionCodMissionTest l'assume tel quel.
         $this->calls[] = ['creerMissionLivraison', $transactionRef, $communeEnlevement, $communeDestination];
+        $this->missionsCreees[] = [$transactionRef, $communeEnlevement, $communeDestination, $livreurId];
         if ($this->missionCreationException !== null) {
             throw $this->missionCreationException;
         }

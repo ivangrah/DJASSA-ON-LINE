@@ -93,6 +93,33 @@ class InternalApiClient
         }
     }
 
+    /**
+     * Auth : désignation auto lecture seule d'un livreur pour une destination
+     * (POST /internal/livreur/designe-auto), AVANT création de la transaction.
+     *
+     * @return array{livreur_id: string, tarif_snapshot_fcfa: int}|null
+     *         null si 422 aucun candidat ; toute autre erreur technique lève
+     *         RuntimeException (code HTTP conservé, 502 sur timeout).
+     */
+    public function designeLivreurAuto(string $communeDestination, ?string $communeEnlevement): ?array
+    {
+        $payload = array_filter([
+            'commune_destination' => $communeDestination,
+            'commune_enlevement' => $communeEnlevement,
+        ], fn ($v) => $v !== null);
+
+        try {
+            return $this->demballer($this->request('post', '/livreur/designe-auto', $payload));
+        } catch (RuntimeException $e) {
+            if ($e->getCode() === 422) {
+                return null;
+            }
+            throw $e;
+        } catch (ConnectionException $e) {
+            throw new RuntimeException('Service auth injoignable pour la désignation livreur.', 502, $e);
+        }
+    }
+
     /** Catalogue : statut d'un article après libération du séquestre. */
     public function setArticleStatut(string $articleId, string $statut): array
     {
@@ -152,12 +179,13 @@ class InternalApiClient
      *
      * @return array<string, mixed> mission déballée ({id, statut, livreur_id, mode_attribution})
      */
-    public function creerMissionLivraison(string $transactionRef, ?string $communeEnlevement, ?string $communeDestination): array
+    public function creerMissionLivraison(string $transactionRef, ?string $communeEnlevement, ?string $communeDestination, ?string $livreurId = null): array
     {
         $payload = array_filter([
             'transaction_ref' => $transactionRef,
             'commune_enlevement' => $communeEnlevement,
             'commune_destination' => $communeDestination,
+            'livreur_id' => $livreurId,
         ], fn ($v) => $v !== null);
 
         try {

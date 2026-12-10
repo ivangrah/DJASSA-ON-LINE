@@ -187,7 +187,39 @@ class PaymentController extends Controller
         $commune = trim((string) ($request->validated('commune_destination') ?? ''));
         $tarifSnapshot = null;
         $livreurId = $request->validated('livreur_id');
-        if ($commune !== '' && ! empty($livreurId)) {
+        $designeAuto = false;
+        if ($commune !== '' && empty($livreurId)) {
+            // Lot livreur auto : commune seule, pas de livreur client → désignation
+            // AVANT toute création de TX (le tarif désigné sera facturé et la
+            // mission créée avec ce même livreur). Aucun HTTP sous TX PG ici.
+            try {
+                $designe = $this->internal->designeLivreurAuto($commune, $communeEnlevement);
+            } catch (\RuntimeException|ConnectionException) {
+                return response()->json([
+                    'message' => 'Tarif livreur momentanément indisponible.',
+                    'erreur' => 'tarif_livreur_indisponible',
+                ], 502);
+            }
+            if ($designe === null) {
+                return response()->json([
+                    'message' => 'Aucun livreur disponible pour livrer vers cette commune.',
+                    'erreur' => 'livreur_auto_introuvable',
+                ], 422);
+            }
+            $livreurDesigneId = $designe['livreur_id'] ?? null;
+            $montantDesigne = $designe['tarif_snapshot_fcfa'] ?? null;
+            if (! is_string($livreurDesigneId) || $livreurDesigneId === '' || ! is_numeric($montantDesigne) || (float) $montantDesigne < 0) {
+                return response()->json([
+                    'message' => 'Tarif livreur momentanément indisponible.',
+                    'erreur' => 'tarif_livreur_indisponible',
+                ], 502);
+            }
+            $livreurId = $livreurDesigneId;
+            $tarifSnapshot = (int) round((float) $montantDesigne);
+            $designeAuto = true;
+        }
+        // Cas auto : le bloc tarif ci-dessous n'est ni appelé ni écrasant.
+        if ($commune !== '' && ! empty($livreurId) && ! $designeAuto) {
             try {
                 $tarifReponse = $this->internal->getLivreurTarif((string) $livreurId, $commune);
             } catch (\RuntimeException|ConnectionException) {
@@ -344,7 +376,7 @@ class PaymentController extends Controller
             // Lot 3 : création système de la mission livreur, best-effort
             // APRÈS le commit (jamais dans la TX PG, jamais bloquant).
             if ($commune !== '') {
-                $this->declencherCreationMission($transaction, $commune, $communeEnlevement);
+                $this->declencherCreationMission($transaction, $commune, $communeEnlevement, $livreurId ? (string) $livreurId : null);
             }
 
             $enc = $transaction->encaissementCod()->firstOrFail();
@@ -399,7 +431,7 @@ class PaymentController extends Controller
         // Lot 3 : création système de la mission livreur, best-effort après
         // création de la transaction (jamais bloquant pour le checkout).
         if ($commune !== '') {
-            $this->declencherCreationMission($transaction, $commune, $communeEnlevement);
+            $this->declencherCreationMission($transaction, $commune, $communeEnlevement, $livreurId ? (string) $livreurId : null);
         }
 
         $reference = 'DJASSA-'.strtoupper($type).'-'.$transaction->id;
@@ -556,10 +588,10 @@ class PaymentController extends Controller
      * est loggé (transaction_id seul) et absorbé : le checkout ne change
      * jamais pour ça ; la mission se créera au plus tard à la conversion.
      */
-    private function declencherCreationMission(Transaction $transaction, string $communeDestination, ?string $communeEnlevement): void
+    private function declencherCreationMission(Transaction $transaction, string $communeDestination, ?string $communeEnlevement, ?string $livreurId = null): void
     {
         try {
-            $this->internal->creerMissionLivraison((string) $transaction->id, $communeEnlevement, $communeDestination);
+            $this->internal->creerMissionLivraison((string) $transaction->id, $communeEnlevement, $communeDestination, $livreurId);
         } catch (\Throwable $e) {
             Log::warning('[Checkout] Création de la mission livreur échouée (best-effort)', [
                 'transaction_id' => $transaction->id,

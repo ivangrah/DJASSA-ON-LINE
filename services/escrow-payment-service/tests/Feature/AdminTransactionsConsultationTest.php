@@ -32,7 +32,7 @@ class AdminTransactionsConsultationTest extends TestCase
 
     private function entetes(string $userId, string $role): array
     {
-        return ['X-User-Id' => $userId, 'X-User-Role' => $role];
+        return $this->gatewayIdentityHeaders($userId, $role);
     }
 
     public function test_admin_voit_toutes_les_transactions_et_peut_filtrer(): void

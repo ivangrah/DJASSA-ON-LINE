@@ -12,6 +12,7 @@ abstract class TestCase extends BaseTestCase
 {
     protected FakeEventPublisher $events;
     protected FakeInternalApiClient $internal;
+    protected string $gatewayIdentitySecretKey;
 
     protected function setUp(): void
     {

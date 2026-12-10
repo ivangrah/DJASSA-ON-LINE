@@ -82,6 +82,40 @@ final class SecurityTelemetryTest extends TestCase
         $this->assertSame('../', $call['context']['data']['match']);
     }
 
+    public function test_svg_onload_payload_is_logged_as_xss_but_not_blocked(): void
+    {
+        $this->get('/_t/ok?q='.urlencode('<svg onload=alert(1)>'))->assertOk();
+
+        $call = $this->appel('input.suspicious');
+        $this->assertNotNull($call);
+        $this->assertSame('xss', $call['context']['data']['category']);
+        $this->assertSame('<svg', $call['context']['data']['match']);
+    }
+
+    public function test_iframe_payload_is_logged_as_xss(): void
+    {
+        $this->get('/_t/ok?q='.urlencode('<iframe src=x>'))->assertOk();
+        $this->assertSame('xss', $this->appel('input.suspicious')['context']['data']['category']);
+        $this->assertSame('<iframe', $this->appel('input.suspicious')['context']['data']['match']);
+    }
+
+    public function test_generic_event_handler_alone_is_logged_as_xss(): void
+    {
+        $this->get('/_t/ok?q='.urlencode('onload=alert(1)'))->assertOk();
+
+        $call = $this->appel('input.suspicious');
+        $this->assertNotNull($call);
+        $this->assertSame('xss', $call['context']['data']['category']);
+        $this->assertSame('onload=', $call['context']['data']['match']);
+    }
+
+    public function test_legitimate_prose_is_not_logged_as_suspicious(): void
+    {
+        $this->get('/_t/ok?q='.urlencode('Je vends un vélo en bon état, onload'))->assertOk();
+
+        $this->assertNull($this->appel('input.suspicious'));
+    }
+
     public function test_secret_query_values_are_never_logged(): void
     {
         $this->get('/_t/ok?token=SECRET123&q=%3Cscript%3E')->assertOk();
