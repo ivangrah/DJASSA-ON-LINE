@@ -216,15 +216,18 @@ services:
         frontend-src: ./frontend/web
     ports: !override
       - "8080:8080"
-    # Seul montage du conteneur : le journal sécurité gateway
-    # (/var/log/djassa-gateway/security-access.log, voir nginx.prod.conf)
-    # persiste sur l'hôte. Montage INSCRIPTIBLE côté conteneur : nginx ouvre
-    # ses fichiers de log au démarrage et échouerait sur un bind en lecture
-    # seule. La lecture seule est côté HÔTE (utilisateur/groupe de triage sur
-    # le répertoire, jamais en écriture) : voir ops/RUNBOOK-deploiement.md §1/§6.
-    # Le répertoire hôte doit exister avant `up`.
+    # Seul montage du conteneur : les journaux gateway
+    # (/var/log/djassa-gateway/security-access.log et access.log pour la
+    # règle de fraîcheur du triage, voir nginx.prod.conf) persistent sur
+    # l'hôte, en bind absolu comme les volumes logs des autres services.
+    # Montage INSCRIPTIBLE côté conteneur : nginx ouvre ses fichiers de log
+    # au démarrage et échouerait sur un bind en lecture seule. La lecture
+    # seule est côté HÔTE (utilisateur/groupe de triage sur le répertoire,
+    # jamais en écriture) : voir ops/RUNBOOK-deploiement.md §1/§6.
+    # Le répertoire hôte doit exister avant `up` ; DJASSA_GATEWAY_LOG_DIR
+    # permet de le relocaliser sans modifier ce fichier.
     volumes: !override
-      - "${DJASSA_GATEWAY_LOG_DIR:-/var/log/djassa/api-gateway}:/var/log/djassa-gateway"
+      - "${DJASSA_GATEWAY_LOG_DIR:-/var/log/djassa-gateway}:/var/log/djassa-gateway"
     environment:
       DJASSA_GATEWAY_VALIDATE_SECRET: "${DJASSA_GATEWAY_VALIDATE_SECRET:?DJASSA_GATEWAY_VALIDATE_SECRET requis en production}"
     restart: unless-stopped
