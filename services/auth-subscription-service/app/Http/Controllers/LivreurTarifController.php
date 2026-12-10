@@ -90,6 +90,27 @@ class LivreurTarifController extends Controller
         return response()->json(['data' => $this->grille($user->id)]);
     }
 
+    /**
+     * Devis tarif livreur pour le récap commande (Bankai §2) : meilleur candidat
+     * auto pour la commune, LECTURE SEULE. Réponse toujours 200 si la commune
+     * est valide : {data:{disponible, tarif_snapshot_fcfa}} — jamais livreur_id
+     * ni aucune donnée du livreur.
+     */
+    public function devis(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'commune_destination' => ['required', 'string', 'max:100'],
+        ]);
+
+        $designe = app(\App\Services\MissionLivreurService::class)
+            ->designerAutomatiquement(null, $data['commune_destination']);
+
+        return response()->json(['data' => [
+            'disponible' => $designe !== null,
+            'tarif_snapshot_fcfa' => $designe['tarif_snapshot_fcfa'] ?? null,
+        ]]);
+    }
+
     private function approvedOrRefusal(User $user): ?JsonResponse
     {
         if ($user->statut_livreur !== 'approved') {

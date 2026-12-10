@@ -87,6 +87,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Actions livreur (V1.3) : machine d'états de la mission, sans aucun accès escrow.
     // Tarifs forfaitaires par commune (Lot 2.2) : dès l'approbation, zones approuvées uniquement.
     Route::get('/api/v1/livreur/tarifs', [\App\Http\Controllers\LivreurTarifController::class, 'index']);
+    // Devis lecture seule pour le récap commande : authentifié simple (groupe),
+    // renvoie disponibilité + tarif seulement, jamais d'identité livreur.
+    Route::get('/api/v1/livreur/designe-auto', [\App\Http\Controllers\LivreurTarifController::class, 'devis']);
     Route::put('/api/v1/livreur/tarifs', [\App\Http\Controllers\LivreurTarifController::class, 'replace']);
     // Suivi pour les parties de l'achat (acheteur/vendeur escrow, livreur assigné) — sans middleware livreur.
     Route::get('/api/v1/livreur/missions/{id}/suivi', [LivreurMissionController::class, 'suivi']);
