@@ -13,6 +13,8 @@ Le service compose `db-backup` (image dédiée `djassa-db-backup:16`, construite
 | Format | `pg_dump --format=custom --no-owner`, écrit en `.tmp` puis vérifié (`pg_restore --list`) puis renommé |
 | Rétention | 7 jours par défaut (`BACKUP_RETENTION_DAYS`) : les dumps de plus de 7 jours sont purgés au cycle suivant |
 | Intervalle | 86400 s par défaut (`BACKUP_INTERVAL_SECONDS`) |
+| Pré-vol DNS | attente `getent hosts $PGHOST` bornée (30 tentatives × 2 s) avant le 1er dump ; retry par base (3 tentatives × 5 s) |
+| État de cycle | fichier daté `backup_state_<horodatage>.txt` dans le volume (OK/ECHEC par base, aucun secret) : `docker exec djassa-db-backup-1 cat /backups/backup_state_<horodatage>.txt` |
 | Logs | `docker logs djassa-db-backup-1` (une ligne par base et par cycle) |
 | Reprise | `restart: unless-stopped` |
 

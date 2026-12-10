@@ -39,6 +39,7 @@
 #   BREVO_API_KEY / BREVO_SENDER_EMAIL
 #   FRONTEND_URL                       (origine CORS du front)
 #   DJASSA_AUTH_BREVO_API_KEY          (OTP e-mail auth)
+#   SECURITY_LOG_PEPPER                (hachage journal sécurité, tous services web/workers)
 
 name: djassa-prod
 
@@ -66,8 +67,13 @@ x-env-common: &djassa-env-common
   # Pas de table `cache` dans les bases fraîches (même choix que les workers
   # d'événements du compose de dev) : cache fichier plutôt que store database.
   CACHE_STORE: file
+  SECURITY_TRUSTED_REQUEST_ID_SOURCES: "172.20.0.0/16"
   # Origine autorisée par CORS : sans elle, le défaut localhost:5173 bloquerait le front réel.
   FRONTEND_URL: "${FRONTEND_URL:?FRONTEND_URL requis en production}"
+  # Pepper du journal sécurité (hachage IP/identifiants, triage) : fail-closed,
+  # propagé à TOUS les services web et workers via les ancres x-env-* (héritage
+  # de x-env-common). Aucune valeur par défaut en production.
+  SECURITY_LOG_PEPPER: "${SECURITY_LOG_PEPPER:?SECURITY_LOG_PEPPER requis en production}"
 
 x-env-auth: &djassa-env-auth
   <<: *djassa-env-common
@@ -163,6 +169,12 @@ services:
       DB_USER: postgres
       DB_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requis en production}"
       DATABASE_URLS: "postgres://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD-requis-en-production}@postgres:5432/postgres,postgres://djassa_auth:${DJASSA_DB_PASSWORD_AUTH:?DJASSA_DB_PASSWORD_AUTH-requis-en-production}@postgres:5432/djassa_auth_db,postgres://djassa_catalog:${DJASSA_DB_PASSWORD_CATALOG:?DJASSA_DB_PASSWORD_CATALOG-requis-en-production}@postgres:5432/djassa_catalog_db,postgres://djassa_troc:${DJASSA_DB_PASSWORD_TROC:?DJASSA_DB_PASSWORD_TROC-requis-en-production}@postgres:5432/djassa_troc_db,postgres://djassa_escrow:${DJASSA_DB_PASSWORD_ESCROW:?DJASSA_DB_PASSWORD_ESCROW-requis-en-production}@postgres:5432/djassa_escrow_db,postgres://djassa_chat:${DJASSA_DB_PASSWORD_CHAT:?DJASSA_DB_PASSWORD_CHAT-requis-en-production}@postgres:5432/djassa_chat_db"
+      # Mêmes réglages que le dev corrigé (edoburu/pgbouncer v1.26 lit ces noms
+      # SANS préfixe PGBOUNCER_) : pool transaction, budget 6 bases x 13 = 78 <= 80.
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: 200
+      DEFAULT_POOL_SIZE: 13
+      MAX_PREPARED_STATEMENTS: 200
     ports: !override []
     restart: unless-stopped
     logging: *djassa-logging
@@ -197,9 +209,22 @@ services:
     build:
       context: .
       dockerfile: docker/gateway/Dockerfile
+      # Le .dockerignore racine exclut frontend/ du contexte principal : le
+      # front est fourni au multi-stage du Dockerfile comme contexte nommé
+      # (racine = frontend/web). BuildKit/buildx requis.
+      additional_contexts:
+        frontend-src: ./frontend/web
     ports: !override
       - "8080:8080"
-    volumes: !override []
+    # Seul montage du conteneur : le journal sécurité gateway
+    # (/var/log/djassa-gateway/security-access.log, voir nginx.prod.conf)
+    # persiste sur l'hôte. Montage INSCRIPTIBLE côté conteneur : nginx ouvre
+    # ses fichiers de log au démarrage et échouerait sur un bind en lecture
+    # seule. La lecture seule est côté HÔTE (utilisateur/groupe de triage sur
+    # le répertoire, jamais en écriture) : voir ops/RUNBOOK-deploiement.md §1/§6.
+    # Le répertoire hôte doit exister avant `up`.
+    volumes: !override
+      - "${DJASSA_GATEWAY_LOG_DIR:-/var/log/djassa/api-gateway}:/var/log/djassa-gateway"
     environment:
       DJASSA_GATEWAY_VALIDATE_SECRET: "${DJASSA_GATEWAY_VALIDATE_SECRET:?DJASSA_GATEWAY_VALIDATE_SECRET requis en production}"
     restart: unless-stopped
@@ -223,7 +248,8 @@ services:
     command: ["php-fpm", "--nodaemonize"]
     expose:
       - "9000"
-    volumes: !override []
+    volumes: !override
+      - /var/log/djassa/auth-subscription-service:/var/www/services/auth-subscription-service/storage/logs/security
     environment:
       <<: *djassa-env-auth
       DJASSA_SERVICE: auth-subscription-service
@@ -247,7 +273,8 @@ services:
     command: ["php-fpm", "--nodaemonize"]
     expose:
       - "9000"
-    volumes: !override []
+    volumes: !override
+      - /var/log/djassa/catalog-boutique-service:/var/www/services/catalog-boutique-service/storage/logs/security
     environment:
       <<: *djassa-env-catalog
       DJASSA_SERVICE: catalog-boutique-service
@@ -270,7 +297,8 @@ services:
     command: ["php-fpm", "--nodaemonize"]
     expose:
       - "9000"
-    volumes: !override []
+    volumes: !override
+      - /var/log/djassa/troc-engine-service:/var/www/services/troc-engine-service/storage/logs/security
     environment:
       <<: *djassa-env-troc
       DJASSA_SERVICE: troc-engine-service
@@ -293,7 +321,8 @@ services:
     command: ["php-fpm", "--nodaemonize"]
     expose:
       - "9000"
-    volumes: !override []
+    volumes: !override
+      - /var/log/djassa/escrow-payment-service:/var/www/services/escrow-payment-service/storage/logs/security
     environment:
       <<: *djassa-env-escrow
       DJASSA_SERVICE: escrow-payment-service
@@ -316,7 +345,8 @@ services:
     command: ["php-fpm", "--nodaemonize"]
     expose:
       - "9000"
-    volumes: !override []
+    volumes: !override
+      - /var/log/djassa/notification-chat-service:/var/www/services/notification-chat-service/storage/logs/security
     environment:
       <<: *djassa-env-chat
       DJASSA_SERVICE: notification-chat-service
@@ -461,3 +491,12 @@ volumes:
 networks:
   default:
     name: djassa-prod-net
+    # Subnet FIGÉ : les services supposent 172.20.0.0/16
+    # (SECURITY_TRUSTED_REQUEST_ID_SOURCES dans x-env-common). Ne jamais le
+    # laisser à l'attribution automatique, sinon ces en-têtes ne font plus foi.
+    # ATTENTION : dev et prod ne doivent PAS tourner simultanément sur le même
+    # hôte avec ce subnet (conflit d'adressage si le dev l'obtient aussi).
+    # Usage prod = serveur dédié, compose mergé seul sur la machine.
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

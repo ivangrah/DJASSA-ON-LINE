@@ -66,10 +66,15 @@ services:
       LISTEN_PORT: 6432
       AUTH_TYPE: scram-sha-256
       # Pool toutes les bases du cluster postgres (auth, catalog, troc, escrow, chat)
+      # edoburu/pgbouncer v1.26 : l'entrypoint lit POOL_MODE / MAX_CLIENT_CONN /
+      # DEFAULT_POOL_SIZE / MAX_PREPARED_STATEMENTS (SANS préfixe PGBOUNCER_) ;
+      # les anciens noms PGBOUNCER_* étaient ignorés -> défauts session/20/100.
+      # Budget : 6 paires (user, base) max × 13 = 78 <= 80 (PG max_connections=100).
       PGBOUNCER_DATABASE: "*"
-      PGBOUNCER_POOL_MODE: transaction
-      PGBOUNCER_MAX_CLIENT_CONN: 200
-      PGBOUNCER_DEFAULT_POOL_SIZE: 13
+      POOL_MODE: transaction
+      MAX_CLIENT_CONN: 200
+      DEFAULT_POOL_SIZE: 13
+      MAX_PREPARED_STATEMENTS: 200
     ports:
       - "127.0.0.1:6432:6432"
     depends_on: { postgres: { condition: service_healthy } }
@@ -78,7 +83,7 @@ services:
   api-gateway:
     image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"          # loopback uniquement : jamais joignable depuis le LAN
     expose:
       - "8081"
     volumes:
@@ -93,9 +98,12 @@ services:
     volumes:
       - .:/repo
       - ./services/auth-subscription-service/.env.docker:/repo/services/auth-subscription-service/.env:ro
+      - /var/log/djassa/auth-subscription-service:/repo/services/auth-subscription-service/storage/logs/security
     command: php artisan serve --host=0.0.0.0 --port=8080
     environment:
       APP_ENV: local
+      SECURITY_LOG_PEPPER: "${SECURITY_LOG_PEPPER:-}"
+      SECURITY_TRUSTED_REQUEST_ID_SOURCES: "172.20.0.0/16"
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_auth_db
@@ -121,9 +129,12 @@ services:
     volumes:
       - .:/repo
       - ./services/catalog-boutique-service/.env.docker:/repo/services/catalog-boutique-service/.env:ro
+      - /var/log/djassa/catalog-boutique-service:/repo/services/catalog-boutique-service/storage/logs/security
     command: php artisan serve --host=0.0.0.0 --port=8080
     environment:
       APP_ENV: local
+      SECURITY_LOG_PEPPER: "${SECURITY_LOG_PEPPER:-}"
+      SECURITY_TRUSTED_REQUEST_ID_SOURCES: "172.20.0.0/16"
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_catalog_db
@@ -145,9 +156,12 @@ services:
     volumes:
       - .:/repo
       - ./services/troc-engine-service/.env.docker:/repo/services/troc-engine-service/.env:ro
+      - /var/log/djassa/troc-engine-service:/repo/services/troc-engine-service/storage/logs/security
     command: php artisan serve --host=0.0.0.0 --port=8080
     environment:
       APP_ENV: local
+      SECURITY_LOG_PEPPER: "${SECURITY_LOG_PEPPER:-}"
+      SECURITY_TRUSTED_REQUEST_ID_SOURCES: "172.20.0.0/16"
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_troc_db
@@ -169,9 +183,12 @@ services:
     volumes:
       - .:/repo
       - ./services/escrow-payment-service/.env.docker:/repo/services/escrow-payment-service/.env:ro
+      - /var/log/djassa/escrow-payment-service:/repo/services/escrow-payment-service/storage/logs/security
     command: php artisan serve --host=0.0.0.0 --port=8080
     environment:
       APP_ENV: local
+      SECURITY_LOG_PEPPER: "${SECURITY_LOG_PEPPER:-}"
+      SECURITY_TRUSTED_REQUEST_ID_SOURCES: "172.20.0.0/16"
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_escrow_db
@@ -182,7 +199,6 @@ services:
       QUEUE_CONNECTION: redis
       REDIS_CLIENT: predis
       PIN_PEPPER: ${PIN_PEPPER:?PIN_PEPPER-requis}
-      BREVO_API_KEY: ${BREVO_API_KEY:-}
       DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
       DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}
       DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY: "${DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY:?DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY-requis}"
@@ -199,6 +215,7 @@ services:
     command: php artisan queue:work redis --tries=3 --timeout=90
     environment:
       APP_ENV: local
+      SECURITY_LOG_PEPPER: "${SECURITY_LOG_PEPPER:-}"
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_auth_db
@@ -224,6 +241,7 @@ services:
     command: php artisan schedule:work
     environment:
       APP_ENV: local
+      SECURITY_LOG_PEPPER: "${SECURITY_LOG_PEPPER:-}"
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_escrow_db
@@ -234,7 +252,6 @@ services:
       QUEUE_CONNECTION: redis
       REDIS_CLIENT: predis
       PIN_PEPPER: ${PIN_PEPPER:?PIN_PEPPER-requis}
-      BREVO_API_KEY: ${BREVO_API_KEY:-}
       DJASSA_INTERNAL_API_URL: http://api-gateway:8081/internal
       DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
@@ -252,6 +269,7 @@ services:
     command: php artisan auth:consume-events
     environment:
       APP_ENV: local
+      SECURITY_LOG_PEPPER: "${SECURITY_LOG_PEPPER:-}"
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_auth_db
@@ -277,6 +295,7 @@ services:
     command: php artisan catalog:consume-events
     environment:
       APP_ENV: local
+      SECURITY_LOG_PEPPER: "${SECURITY_LOG_PEPPER:-}"
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_catalog_db
@@ -300,6 +319,7 @@ services:
     command: php artisan chat:consume-events
     environment:
       APP_ENV: local
+      SECURITY_LOG_PEPPER: "${SECURITY_LOG_PEPPER:-}"
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_chat_db
@@ -310,7 +330,6 @@ services:
       REDIS_EVENTS_STREAM: djassa.events
       REDIS_NOTIFICATION_QUEUE: djassa:notifications:jobs
       CACHE_STORE: file
-      BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_CONNECT_TIMEOUT: 3
       BREVO_TIMEOUT: 8
       DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}
@@ -325,6 +344,7 @@ services:
     command: php artisan chat:work-notifications
     environment:
       APP_ENV: local
+      SECURITY_LOG_PEPPER: "${SECURITY_LOG_PEPPER:-}"
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_chat_db
@@ -335,7 +355,6 @@ services:
       REDIS_EVENTS_STREAM: djassa.events
       REDIS_NOTIFICATION_QUEUE: djassa:notifications:jobs
       CACHE_STORE: file
-      BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_CONNECT_TIMEOUT: 3
       BREVO_TIMEOUT: 8
       DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}
@@ -350,6 +369,7 @@ services:
     command: php artisan troc:consume-events
     environment:
       APP_ENV: local
+      SECURITY_LOG_PEPPER: "${SECURITY_LOG_PEPPER:-}"
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_troc_db
@@ -370,9 +390,12 @@ services:
     volumes:
       - .:/repo
       - ./services/notification-chat-service/.env.docker:/repo/services/notification-chat-service/.env:ro
+      - /var/log/djassa/notification-chat-service:/repo/services/notification-chat-service/storage/logs/security
     command: php artisan serve --host=0.0.0.0 --port=8080
     environment:
       APP_ENV: local
+      SECURITY_LOG_PEPPER: "${SECURITY_LOG_PEPPER:-}"
+      SECURITY_TRUSTED_REQUEST_ID_SOURCES: "172.20.0.0/16"
       DB_HOST: pgbouncer
       DB_PORT: 6432
       DB_DATABASE: djassa_chat_db
@@ -382,7 +405,6 @@ services:
       REDIS_PORT: 6379
       REDIS_EVENTS_STREAM: djassa.events
       REDIS_NOTIFICATION_QUEUE: djassa:notifications:jobs
-      BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_CONNECT_TIMEOUT: 3
       BREVO_TIMEOUT: 8
       DJASSA_INTERNAL_SIGNING_KEY: ${DJASSA_INTERNAL_SIGNING_KEY:?DJASSA_INTERNAL_SIGNING_KEY-requis}

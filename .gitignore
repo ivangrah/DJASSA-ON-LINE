@@ -24,6 +24,8 @@ mobile-app/dist/
 # Env & secrets
 .env
 .env.docker
+.env.production
+.env.staging
 *.local
 backend/gateway/validate-secret.inc
 

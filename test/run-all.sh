@@ -18,8 +18,12 @@
 #                                          simulé (exit 42) pour vérifier que le
 #                                          script sort bien en 1. Défaut : aucune.
 # Autres variables :
-#   TEST_DB_PASSWORD                       mot de passe du postgres de test
-#                                          (défaut historique du script)
+#   TEST_DB_PASSWORD                       mot de passe du postgres de test.
+#                                          Défaut : POSTGRES_PASSWORD du .env
+#                                          racine (le mot de passe « djassa_dev »
+#                                          historique ne correspondait plus au
+#                                          secret réel : les 5 suites échouaient
+#                                          en erreur d'authentification).
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -39,7 +43,17 @@ read -r -a SERVICES <<< "${RUN_ALL_SUITES-${ALL_SERVICES[*]}}"
 RUN_ALL_FRONTEND="${RUN_ALL_FRONTEND:-1}"
 RUN_ALL_SECURITY="${RUN_ALL_SECURITY:-1}"
 RUN_ALL_SIMULATE_FAILURE="${RUN_ALL_SIMULATE_FAILURE:-}"
-TEST_DB_PASSWORD="${TEST_DB_PASSWORD:-djassa_dev}"
+TEST_DB_PASSWORD="${TEST_DB_PASSWORD:-}"
+if [[ -z "$TEST_DB_PASSWORD" ]]; then
+  # Lecture du .env racine SANS l'afficher (jamais de secret dans les logs).
+  if [[ -f "$ROOT/.env" ]]; then
+    TEST_DB_PASSWORD="$(grep -E '^POSTGRES_PASSWORD=' "$ROOT/.env" | head -1 | cut -d= -f2- | tr -d '"'"'"' ')"
+  fi
+fi
+if [[ -z "$TEST_DB_PASSWORD" ]]; then
+  echo "! Mot de passe postgres de test introuvable (définir TEST_DB_PASSWORD ou POSTGRES_PASSWORD dans .env)." >&2
+  exit 1
+fi
 
 TMP_LOG_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_LOG_DIR"' EXIT
