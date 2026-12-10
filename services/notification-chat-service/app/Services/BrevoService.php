@@ -9,7 +9,7 @@ class BrevoService
 
     public function sendEmail(string $toEmail, string $toName, string $subject, string $html): bool
     {
-        if (! $this->isConfigured()) { Log::debug('[Brevo] non configuré, email ignoré'); return false; }
+        if (! $this->isConfigured()) { Log::warning('[Brevo] non configuré, email ignoré'); return false; }
         try {
             $response = Http::withHeaders([
                 'api-key' => config('services.brevo.api_key'), 'Content-Type' => 'application/json',
@@ -29,7 +29,7 @@ class BrevoService
 
     public function sendSms(string $phone, string $message): bool
     {
-        if (! $this->isConfigured()) return false;
+        if (! $this->isConfigured()) { Log::warning('[Brevo] non configuré, SMS ignoré'); return false; }
         try {
             $response = Http::withHeaders(['api-key'=>config('services.brevo.api_key'),'Content-Type'=>'application/json'])
                 ->connectTimeout(3)->timeout(8)

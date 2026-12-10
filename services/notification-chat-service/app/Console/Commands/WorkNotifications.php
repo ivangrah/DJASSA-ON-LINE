@@ -51,6 +51,12 @@ class WorkNotifications extends Command
             return;
         }
 
+        // Service client : accusé de réception et réponse de l'admin.
+        if (str_starts_with($job->type(), 'support.ticket.')) {
+            $this->traiterSupport($job->type(), $payload);
+            return;
+        }
+
         // Jobs génériques existants (événements chat) : une adresse/un numéro unique.
         // Seules des chaînes sont envoyées : jamais un booléen comme destinataire.
         $email = $payload['email'] ?? null;
@@ -61,6 +67,32 @@ class WorkNotifications extends Command
         if (is_string($phone) && $phone !== '') {
             $this->brevo->sendSms($phone, (string) ($payload['corps'] ?? 'Notification Djassa'));
         }
+    }
+
+    /**
+     * Service client — envoi de l'email au demandeur (accusé ou réponse).
+     * L'email est un CANAL DE SORTIE : le suivi du ticket reste dans l'app.
+     */
+    private function traiterSupport(string $type, array $payload): void
+    {
+        $email = $payload['email'] ?? null;
+        if (! is_string($email) || $email === '') {
+            return;
+        }
+
+        $nom = (string) ($payload['nom'] ?? '');
+        $sujet = (string) ($payload['sujet'] ?? 'Demande');
+        $message = (string) ($payload['message'] ?? '');
+
+        $titre = $type === 'support.ticket.reponse'
+            ? 'Djassa Online — réponse du service client'
+            : 'Djassa Online — votre demande a bien été reçue';
+
+        $corps = $type === 'support.ticket.reponse'
+            ? '<p>Bonjour '.e($nom).',</p><p>Le service client a répondu à votre demande « '.e($sujet).' » :</p><blockquote>'.nl2br(e($message)).'</blockquote><p>Vous pouvez suivre la conversation depuis votre espace Djassa Online.</p>'
+            : '<p>Bonjour '.e($nom).',</p><p>Nous avons bien reçu votre demande « '.e($sujet).' ».</p><p>Notre équipe support vous répondra dans votre espace Djassa Online.</p>';
+
+        $this->brevo->sendEmail($email, $nom !== '' ? $nom : 'Djassa Online', $titre, $corps);
     }
 
     /** @param array<string,mixed> $payload */
@@ -75,6 +107,16 @@ class WorkNotifications extends Command
         $titre = (string) ($payload['titre'] ?? 'Notification');
         $corps = (string) ($payload['corps'] ?? '');
         $emails = array_values(array_filter((array) ($payload['emails'] ?? []), 'is_string'));
+
+        // Brevo non configuré : diagnostic explicite sur la campagne, conservé
+        // par terminer() (qui ne met à jour que `statut`). La boucle ci-dessous
+        // continue inchangée : les compteurs failed_count par email sont les mêmes.
+        if ($emails !== [] && ! $this->brevo->isConfigured()) {
+            AdminCampaign::query()->whereKey($campaignId)->update([
+                'error_message' => 'Brevo non configuré : clé API absente côté serveur.',
+            ]);
+            Log::warning('[Brevo] non configuré, campagne email ignorée', ['campaign_id' => $campaignId]);
+        }
 
         foreach ($emails as $email) {
             $envoye = $this->brevo->sendEmail($email, 'Djassa Online', $titre, $corps);

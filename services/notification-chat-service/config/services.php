@@ -10,6 +10,13 @@ return [
     'internal' => [
         'signing_key' => env('DJASSA_INTERNAL_SIGNING_KEY'),
         'auth_url' => env('INTERNAL_AUTH_URL', 'http://auth-subscription-service:8080'),
+        // Escrow : LECTURE SEULE depuis le support (statut d'une transaction).
+        // Aucune écriture dans le séquestre depuis ce service : les fonds ne
+        // sont libérés ou remboursés que par le workflow escrow.
+        'escrow_url' => env('INTERNAL_ESCROW_URL', ''),
+        // Timeouts stricts sur les API internes (règle 18).
+        'connect_timeout' => (int) env('INTERNAL_CONNECT_TIMEOUT', 3),
+        'timeout' => (int) env('INTERNAL_TIMEOUT', 8),
     ],
     'gateway_identity' => [
         'public_key' => env('DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY'),

@@ -6,6 +6,7 @@ use Tests\Support\FakeRedisQueue;
 abstract class TestCase extends BaseTestCase
 {
     protected FakeRedisQueue $queue;
+    protected string $gatewayIdentitySecretKey;
     protected const USER = '11111111-1111-4111-8111-111111111111';
     protected const OTHER = '22222222-2222-4222-8222-222222222222';
     protected function setUp(): void
