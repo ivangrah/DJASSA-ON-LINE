@@ -93,7 +93,18 @@ class PaymentController extends Controller
         $communeEnlevement = null;
 
         if ($type === Transaction::TYPE_ACHAT) {
-            $article = $this->internal->getArticle((string) $request->validated('article_id'));
+            try {
+                $article = $this->internal->getArticle((string) $request->validated('article_id'));
+            } catch (\RuntimeException|ConnectionException $e) {
+                // 404 catalogue (article inexistant) = refus métier propre ;
+                // toute autre erreur = catalogue indisponible. Le message
+                // interne (« Appel interne … ») ne remonte jamais au client.
+                if ($e->getCode() === 404) {
+                    return response()->json(['message' => 'Article introuvable.'], 404);
+                }
+
+                return response()->json(['message' => 'Catalogue momentanément indisponible. Réessayez dans quelques instants.'], 502);
+            }
             if (($article['statut'] ?? 'published') !== 'published') {
                 return response()->json(['message' => 'Article indisponible.'], 409);
             }
@@ -111,7 +122,18 @@ class PaymentController extends Controller
             $villeArticle = trim((string) ($article['ville'] ?? $article['commune'] ?? ''));
             $communeEnlevement = $villeArticle !== '' ? $villeArticle : null;
         } else {
-            $offre = $this->internal->getOffre((string) $request->validated('offre_troc_id'));
+            try {
+                $offre = $this->internal->getOffre((string) $request->validated('offre_troc_id'));
+            } catch (\RuntimeException|ConnectionException $e) {
+                // Même patron que l'article ci-dessus : 404 = offre
+                // introuvable, autre erreur = troc indisponible, sans
+                // jamais exposer le message interne au client.
+                if ($e->getCode() === 404) {
+                    return response()->json(['message' => 'Offre de troc introuvable.'], 404);
+                }
+
+                return response()->json(['message' => 'Service de troc momentanément indisponible. Réessayez dans quelques instants.'], 502);
+            }
             if (($offre['acheteur_id'] ?? null) !== $userId) {
                 return response()->json(['message' => 'Seul l’auteur de la proposition peut régler la soulte.'], 403);
             }
