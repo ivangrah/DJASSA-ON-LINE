@@ -5,8 +5,8 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { gsap } from 'gsap';
 import {
   ArrowLeftRight, BadgeCheck, Camera, CheckCheck, ChevronLeft, ChevronRight, ExternalLink,
-  Handshake, Image as ImageIcon, LockKeyhole, MessageCircle, Plus, Search, SendHorizonal, ShoppingBag,
-  ShieldCheck, Tag, X, Zap,
+  Handshake, Image as ImageIcon, LockKeyhole, MessageCircle, MessagesSquare, Plus, Search, SendHorizonal, ShoppingBag,
+  ShieldCheck, SlidersHorizontal, Tag, X, Zap,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -183,6 +183,62 @@ export default function Messages() {
   });
   const recentArticles = (Array.isArray(recentData?.data) ? recentData.data : []).slice(0, 3);
 
+  // Rangée auxiliaire « rendez-vous cash vendeur » : échec silencieux, jamais d'erreur de page
+  // (même patron que recentData ci-dessus). CashHandoffCard invalide ['transactions'] après
+  // acceptation/confirmation (refresh(), sans exact) : la clé ['transactions', 'cash-vendeur']
+  // est couverte par préfixe et la transaction acceptée sort alors du filtre ci-dessous.
+  const { data: cashTransactionsData } = useQuery({
+    queryKey: ['transactions', 'cash-vendeur'],
+    queryFn: async () => (await api.get('/transactions', { params: { escrow_status: 'initiated', per_page: 100 } })).data,
+    enabled: Boolean(user?.id),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const pendingCashTransactions = useMemo(() => {
+    const raw = Array.isArray(cashTransactionsData?.data) ? cashTransactionsData.data : [];
+    const linkedTransactionIds = new Set(
+      conversations.map((c) => c.transaction_id).filter(Boolean).map(String),
+    );
+    return raw.filter((tx) => (
+      tx.mode_paiement === 'cod'
+      && tx.escrow_status === 'initiated'
+      && tx.vendeur_id === user?.id
+      && (tx.point_rendez_vous || tx.rendez_vous_at)
+      && !tx.rendez_vous_accepte_at
+      && !linkedTransactionIds.has(String(tx.id))
+    ));
+  }, [cashTransactionsData, conversations, user?.id]);
+
+  // Historique des rendez-vous cash (deux rôles) : aucune transaction ne disparaît
+  // après acceptation/refus/clôture. Même patron silencieux que ci-dessus : en cas
+  // d'échec, `data` reste indéfini et la section n'affiche simplement rien.
+  // refresh() de CashHandoffCard invalide ['transactions'] par préfixe, donc cette
+  // clé ['transactions', 'cash-historique'] est rafraîchie après chaque mutation.
+  const { data: cashHistoryData } = useQuery({
+    queryKey: ['transactions', 'cash-historique'],
+    queryFn: async () => (await api.get('/transactions', { params: { per_page: 100 } })).data,
+    enabled: Boolean(user?.id),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const cashHistoryTransactions = useMemo(() => {
+    const raw = Array.isArray(cashHistoryData?.data) ? cashHistoryData.data : [];
+    // Dédup visuelle : une tx encore « à traiter » (vendeur) ne réapparaît pas en historique.
+    const pendingIds = new Set(pendingCashTransactions.map((tx) => String(tx.id)));
+    return raw
+      .filter((tx) => (
+        tx.mode_paiement === 'cod'
+        && (tx.point_rendez_vous || tx.rendez_vous_at)
+        && (tx.acheteur_id === user?.id || tx.vendeur_id === user?.id)
+        && !pendingIds.has(String(tx.id))
+      ))
+      .sort((a, b) => {
+        const dateA = new Date(a.rendez_vous_at ?? a.created_at).getTime();
+        const dateB = new Date(b.rendez_vous_at ?? b.created_at).getTime();
+        return (Number.isNaN(dateB) ? 0 : dateB) - (Number.isNaN(dateA) ? 0 : dateA);
+      });
+  }, [cashHistoryData, pendingCashTransactions, user?.id]);
+
   const open = (to, article) => { setSearchParams({ to, article: article ?? '' }); setSummaryOpen(false); };
   const back = () => { setSearchParams({}); setSummaryOpen(false); };
 
@@ -192,11 +248,11 @@ export default function Messages() {
   const status = active ? conversationStatus(active) : 'En cours';
 
   return (
-    <div className="mx-auto max-w-[1500px] md:my-4 md:h-[calc(100vh-7.5rem)] md:px-4" style={{ fontFamily: FONT_BODY }}>
-      <div className={`grid h-full overflow-hidden bg-white shadow-card md:rounded-[5px] md:grid-cols-[300px_minmax(0,1fr)]${active ? ' xl:grid-cols-[300px_minmax(0,1fr)_296px]' : ''}`}>
+    <div className="mx-auto w-full max-w-7xl md:my-4 md:h-[calc(100vh-7.5rem)] md:px-6" style={{ fontFamily: FONT_BODY }}>
+      <div className={`grid h-full overflow-hidden bg-white shadow-card md:rounded-[5px] md:grid-cols-[340px_minmax(0,1fr)] lg:grid-cols-[420px_minmax(0,1fr)]${active ? ' xl:grid-cols-[420px_minmax(0,1fr)_296px]' : ''}`}>
         {/* Colonne gauche — liste des discussions */}
         <div className={`${partnerId ? 'hidden md:flex' : 'flex'} h-full min-h-0 min-w-0`}>
-          <Inbox conversations={conversations} isLoading={!data && !conversationsError} isError={conversationsError} onRetry={() => refetchConversations()} partnerId={partnerId} articleId={articleId} onSelect={open} />
+          <Inbox conversations={conversations} pendingCashTransactions={pendingCashTransactions} cashHistoryTransactions={cashHistoryTransactions} isLoading={!data && !conversationsError} isError={conversationsError} onRetry={() => refetchConversations()} partnerId={partnerId} articleId={articleId} onSelect={open} />
         </div>
 
         {/* Zone centrale — fil de discussion */}
@@ -212,51 +268,66 @@ export default function Messages() {
             />
           ) : (
             <div className="flex h-full min-h-0 w-full justify-center overflow-y-auto px-4 py-8 sm:px-6">
-              <div className="m-auto flex w-full max-w-[560px] flex-col items-center gap-4 text-center">
-                <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#EFEFEF] text-[#780000] shadow-card">
-                  <MessageCircle size={30} strokeWidth={1.7} />
+              <div className="m-auto flex w-full max-w-3xl flex-col items-center gap-5 text-center">
+                {/* Illustration existante réutilisée (bulles) + étiquettes Lucide décoratives */}
+                <span className="relative flex h-44 w-44 shrink-0 items-center justify-center rounded-full bg-[#EFEFEF]" aria-hidden="true">
+                  <img src="/images/illustrations/chat-bubbles.webp" alt="" className="h-28 w-auto select-none object-contain" loading="lazy" decoding="async" />
+                  <span className="absolute -left-3 top-7 flex -rotate-6 items-center gap-1 rounded-[5px] bg-[#780000] px-2 py-1 text-xs font-extrabold text-white shadow-card">
+                    <Tag size={16} /> FCFA
+                  </span>
+                  <span className="absolute -right-3 bottom-8 flex rotate-3 items-center gap-1 rounded-[5px] bg-white px-2 py-1 text-xs font-extrabold text-[#121212] shadow-card">
+                    <ArrowLeftRight size={16} className="text-[#780000]" /> Troc
+                  </span>
                 </span>
                 <div>
-                  <h2 className="text-[17px] font-extrabold tracking-tight text-[#121212]" style={{ fontFamily: FONT_TITLE }}>
+                  <h2 className="text-2xl font-extrabold tracking-tight text-[#121212]" style={{ fontFamily: FONT_TITLE }}>
                     Vos négociations Djassa
                   </h2>
-                  <p className="mx-auto mt-1 max-w-xs text-[12px] leading-relaxed text-[#121212]/55">
-                    Sélectionnez une conversation pour reprendre l’échange, ou ouvrez une fiche article pour proposer un troc.
+                  <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#121212]/60">
+                    Sélectionnez une conversation pour reprendre l’échange, ou explorez le catalogue pour proposer un troc ou une offre d’achat.
                   </p>
                 </div>
-                <Link to="/" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] bg-[#780000] px-4 py-2 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-[#121212]">
-                  Explorer le marché <ExternalLink size={16} />
+                <Link to="/" className="inline-flex min-h-[44px] items-center gap-2 rounded-[5px] bg-[#780000] px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-white shadow-card transition hover:bg-[#121212] motion-safe:active:scale-95">
+                  Explorer le marché <ExternalLink size={18} aria-hidden="true" />
                 </Link>
                 <div className="flex flex-wrap items-center justify-center gap-2">
-                  <Link to="/publier" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] bg-white px-4 py-2 text-xs font-extrabold text-[#121212] shadow-card transition hover:bg-[#EFEFEF] motion-safe:active:scale-95">
+                  <Link to="/publier" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] bg-[#EFEFEF] px-4 py-2 text-xs font-extrabold text-[#121212] transition hover:bg-white motion-safe:active:scale-95">
                     <Plus size={16} aria-hidden="true" /> Publier une annonce
                   </Link>
-                  <Link to="/souhaits" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] bg-white px-4 py-2 text-xs font-extrabold text-[#121212] shadow-card transition hover:bg-[#EFEFEF] motion-safe:active:scale-95">
+                  <Link to="/souhaits" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[5px] bg-[#EFEFEF] px-4 py-2 text-xs font-extrabold text-[#121212] transition hover:bg-white motion-safe:active:scale-95">
                     <Tag size={16} aria-hidden="true" /> Mes souhaits
                   </Link>
                 </div>
                 {recentLoading ? (
-                  <div className="grid w-full grid-cols-3 gap-2" aria-busy="true">
+                  <div className="grid w-full grid-cols-1 gap-3 xl:grid-cols-3" aria-busy="true">
                     <span className="sr-only">Chargement des articles récents…</span>
-                    {[0, 1, 2].map((i) => <div key={i} className="skeleton h-24 w-full" aria-hidden="true" />)}
+                    {[0, 1, 2].map((i) => <div key={i} className="skeleton h-20 w-full" aria-hidden="true" />)}
                   </div>
                 ) : !recentError && recentArticles.length > 0 && (
                   <div className="w-full text-left">
-                    <h3 className="text-xs font-extrabold text-[#121212]" style={{ fontFamily: FONT_TITLE }}>Articles récents</h3>
-                    <ul className="mt-2 grid grid-cols-3 gap-2">
+                    <h3 className="text-sm font-extrabold text-[#121212]" style={{ fontFamily: FONT_TITLE }}>Articles récents pour vous</h3>
+                    <ul className="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-3">
                       {recentArticles.map((a) => {
                         const img = a.image_principale || a.images?.[0]?.url || (typeof a.images?.[0] === 'string' ? a.images[0] : null);
+                        const titre = a.titre ?? 'Article';
                         return (
                           <li key={a.id} className="min-w-0">
                             <Link
                               to={`/article/${a.id}`}
-                              title={a.titre ?? undefined}
-                              aria-label={`${a.titre ?? 'Article'} — ${formatFCFA(a.prix_actuel ?? a.prix)}`}
-                              className="block min-h-[44px] rounded-[5px] bg-white p-2 shadow-card transition hover:bg-[#EFEFEF] motion-safe:hover:-translate-y-0.5 motion-safe:hover:shadow-pop"
+                              title={titre}
+                              aria-label={`${titre} — ${formatFCFA(a.prix_actuel ?? a.prix)}`}
+                              className="flex min-h-[44px] items-center gap-3 rounded-[5px] bg-white p-2.5 shadow-card transition hover:bg-[#EFEFEF] motion-safe:hover:-translate-y-0.5 motion-safe:hover:shadow-pop"
                             >
-                              <ArticleThumb article={{ ...a, image_principale: img }} className="h-16 w-full" />
-                              <span className="mt-1.5 block truncate text-xs font-semibold text-[#121212]">{a.titre}</span>
-                              <span className="block text-xs font-extrabold text-[#780000]">{formatFCFA(a.prix_actuel ?? a.prix)}</span>
+                              <ArticleThumb article={{ ...a, image_principale: img }} className="h-16 w-16 rounded-[5px]" />
+                              <span className="min-w-0 flex-1">
+                                {a.categorie && (
+                                  <span className="inline-block max-w-full truncate rounded-[5px] bg-[#EFEFEF] px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-[#121212]/70">
+                                    {a.categorie}
+                                  </span>
+                                )}
+                                <span className="mt-1 block truncate text-xs font-semibold text-[#121212]" title={titre}>{titre}</span>
+                                <span className="block text-xs font-extrabold text-[#780000] [font-variant-numeric:tabular-nums] [overflow-wrap:anywhere]">{formatFCFA(a.prix_actuel ?? a.prix)}</span>
+                              </span>
                             </Link>
                           </li>
                         );
@@ -289,7 +360,7 @@ export default function Messages() {
    Inbox — liste des discussions
    ================================================================ */
 
-function Inbox({ conversations, isLoading, isError, onRetry, partnerId, articleId, onSelect }) {
+function Inbox({ conversations, pendingCashTransactions = [], cashHistoryTransactions = [], isLoading, isError, onRetry, partnerId, articleId, onSelect }) {
   const listRef = useRef(null);
   const [query, setQuery] = useState('');
   const [onlyUnread, setOnlyUnread] = useState(false);
@@ -308,37 +379,42 @@ function Inbox({ conversations, isLoading, isError, onRetry, partnerId, articleI
   return (
     <div ref={listRef} className="flex h-full w-full flex-col">
       <div className="shrink-0 bg-[#F6F6F6] px-4 pb-3 pt-4 text-[#121212]">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h1 className="text-[17px] font-extrabold tracking-tight text-[#121212]" style={{ fontFamily: FONT_TITLE }}>
-              Messages <span className="text-[#121212]/60">& Négociations</span>
-            </h1>
-            <p className="mt-0.5 text-xs text-[#121212]/60">
-              {conversations.length} conversation{conversations.length > 1 ? 's' : ''}
-              {totalUnread > 0 && <> · {totalUnread} non lue{totalUnread > 1 ? 's' : ''}</>}
-            </p>
-          </div>
-          {totalUnread > 0 && (
-            <span className="mt-0.5 flex h-6 min-w-6 items-center justify-center rounded-[5px] bg-[#780000] px-1.5 text-xs font-extrabold text-white shadow-sm">
-              {totalUnread}
-            </span>
-          )}
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-xl font-extrabold tracking-tight text-[#121212]" style={{ fontFamily: FONT_TITLE }}>
+            Messages &amp; Négociations
+          </h1>
+          <span className="inline-flex items-center rounded-full bg-[#EFEFEF] px-2.5 py-1 text-xs font-bold text-[#121212]/70">
+            {conversations.length} active{conversations.length > 1 ? 's' : ''}
+          </span>
         </div>
 
-        <div className="mt-3 flex h-11 min-h-[44px] items-center gap-2 rounded-[5px] bg-white px-3 shadow-card transition focus-within:ring-2 focus-within:ring-[#780000]/30">
-          <Search size={16} className="shrink-0 text-[#121212]/50" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Rechercher une conversation…"
-            aria-label="Rechercher une conversation"
-            className="min-w-0 flex-1 bg-transparent text-xs text-[#121212] outline-none placeholder:text-[#121212]/45"
-          />
-          {query && (
-            <button type="button" onClick={() => setQuery('')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] text-[#121212]/60 transition hover:bg-[#EFEFEF] hover:text-[#780000]" aria-label="Effacer la recherche">
-              <X size={16} />
-            </button>
-          )}
+        <div className="mt-3 flex items-center gap-2">
+          <div className="flex h-11 min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-[5px] bg-white px-3 shadow-card transition focus-within:ring-2 focus-within:ring-[#780000]/30">
+            <Search size={16} className="shrink-0 text-[#121212]/50" aria-hidden="true" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Rechercher une conversation…"
+              aria-label="Rechercher une conversation"
+              className="min-w-0 flex-1 bg-transparent text-xs text-[#121212] outline-none placeholder:text-[#121212]/45"
+            />
+            {query && (
+              <button type="button" onClick={() => setQuery('')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[5px] text-[#121212]/60 transition hover:bg-[#EFEFEF] hover:text-[#780000]" aria-label="Effacer la recherche">
+                <X size={16} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          {/* Bouton filtre rond : pilote le filtre existant « Non lues uniquement » (même état que le segmented) */}
+          <button
+            type="button"
+            onClick={() => { setOnlyUnread((v) => !v); playButtonClick(); }}
+            aria-pressed={onlyUnread}
+            aria-label="Conversations non lues uniquement"
+            title="Conversations non lues uniquement"
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full shadow-card transition motion-safe:active:scale-95 ${onlyUnread ? 'bg-[#780000] text-white' : 'bg-white text-[#121212]/70 hover:text-[#780000]'}`}
+          >
+            <SlidersHorizontal size={20} aria-hidden="true" />
+          </button>
         </div>
 
         <div className="mt-2.5 flex gap-1 rounded-[5px] bg-[#EFEFEF] p-1" role="tablist" aria-label="Filtrer les conversations">
@@ -363,6 +439,32 @@ function Inbox({ conversations, isLoading, isError, onRetry, partnerId, articleI
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
+        {pendingCashTransactions.length > 0 && (
+          <section className="px-4 pb-3 pt-4" aria-label="Rendez-vous en espèces à traiter">
+            <h2 className="flex items-center gap-2 text-sm font-extrabold tracking-tight text-[#121212]" style={{ fontFamily: FONT_TITLE }}>
+              <Handshake size={16} className="shrink-0 text-[#780000]" aria-hidden="true" />
+              Rendez-vous en espèces à traiter
+            </h2>
+            <div className="mt-3 grid gap-3">
+              {pendingCashTransactions.map((tx) => (
+                <CashHandoffCard key={tx.id} transactionId={tx.id} />
+              ))}
+            </div>
+          </section>
+        )}
+        {cashHistoryTransactions.length > 0 && (
+          <section className="px-4 pb-3 pt-4" aria-label="Historique des rendez-vous">
+            <h2 className="flex items-center gap-2 text-sm font-extrabold tracking-tight text-[#121212]" style={{ fontFamily: FONT_TITLE }}>
+              <Handshake size={16} className="shrink-0 text-[#780000]" aria-hidden="true" />
+              Historique des rendez-vous
+            </h2>
+            <div className="mt-3 grid gap-3">
+              {cashHistoryTransactions.map((tx) => (
+                <CashHandoffCard key={tx.id} transactionId={tx.id} />
+              ))}
+            </div>
+          </section>
+        )}
         {isLoading ? (
           <div className="space-y-3 p-4">
             {[0, 1, 2, 3].map((i) => (
@@ -386,12 +488,21 @@ function Inbox({ conversations, isLoading, isError, onRetry, partnerId, articleI
           </div>
         ) : visible.length === 0 ? (
           <div className="px-4 py-10">
-            <img src="/images/illustrations/chat-bubbles.webp" alt="" aria-hidden="true" className="art-warm pointer-events-none mx-auto mb-2 h-24 w-auto shrink-0 select-none object-contain opacity-80 sm:h-28" loading="lazy" decoding="async" />
-            <EmptyState
-              art={query ? 'search' : 'message'}
-              title={query ? 'Aucun résultat' : onlyUnread ? 'Tout est lu' : 'Aucune conversation'}
-              hint={query ? 'Essayez un autre nom ou un autre mot-clé.' : onlyUnread ? 'Vous n’avez aucun message non lu.' : 'Proposez un troc ou écrivez à un vendeur depuis une fiche article.'}
-            />
+            {!query && !onlyUnread ? (
+              <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+                <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#EFEFEF] text-[#121212]/45">
+                  <MessagesSquare size={28} strokeWidth={1.8} aria-hidden="true" />
+                </span>
+                <p className="text-sm font-extrabold text-[#121212]" style={{ fontFamily: FONT_TITLE }}>Aucune conversation active</p>
+                <p className="max-w-[240px] text-xs leading-relaxed text-[#121212]/60">Vos futurs échanges apparaîtront ici</p>
+              </div>
+            ) : (
+              <EmptyState
+                art={query ? 'search' : 'message'}
+                title={query ? 'Aucun résultat' : 'Tout est lu'}
+                hint={query ? 'Essayez un autre nom ou un autre mot-clé.' : 'Vous n’avez aucun message non lu.'}
+              />
+            )}
           </div>
         ) : (
           visible.map((conv) => {
