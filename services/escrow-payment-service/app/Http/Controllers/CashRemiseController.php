@@ -51,6 +51,24 @@ class CashRemiseController extends Controller
         return response()->json(['data' => TransactionResource::make($tx)->resolve()]);
     }
 
+    /** POST /transactions/{transaction}/rendez-vous/refuser {motif?} */
+    public function refuser(Request $request, string $transaction): JsonResponse
+    {
+        $data = $request->validate([
+            'motif' => ['sometimes', 'nullable', 'string', 'max:500'],
+        ]);
+
+        try {
+            $tx = $this->cash->refuserRendezVous(
+                $transaction, $this->acteurId($request), $data['motif'] ?? null,
+            );
+        } catch (RuntimeException $e) {
+            return $this->erreurMetier($e);
+        }
+
+        return response()->json(['data' => TransactionResource::make($tx)->resolve()]);
+    }
+
     /** POST /transactions/{transaction}/cash/confirmer */
     public function confirmer(Request $request, string $transaction): JsonResponse
     {

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\InitPaymentRequest;
 use App\Models\EncaissementCod;
 use App\Models\Transaction;
+use App\Services\CashRemiseService;
 use App\Services\FraisService;
 use App\Services\GeniusPayService;
 use App\Services\InternalApiClient;
@@ -20,6 +21,7 @@ class PaymentController extends Controller
         private readonly GeniusPayService $geniusPay,
         private readonly InternalApiClient $internal,
         private readonly FraisService $frais,
+        private readonly CashRemiseService $cash,
     ) {
     }
 
@@ -36,13 +38,28 @@ class PaymentController extends Controller
         }
         $existing = Transaction::where('idempotency_key', $idempotencyKey)->first();
         if ($existing) {
-            return response()->json($this->detailFinancier($existing) + [
-                'payment_url' => null,
-                'mock' => false,
-                'geniuspay_ref' => $existing->geniuspay_ref,
-                'transaction_id' => $existing->id,
-                'idempotent' => true,
-            ] + $this->resumeCod($existing) + $this->resumeCash($existing));
+            $modeExistant = $existing->mode_paiement ?? Transaction::MODE_PLATEFORME;
+            if ($modeExistant === Transaction::MODE_PLATEFORME && ! $this->sessionGeniusPayReelle($existing)) {
+                // MOYENNE-2 : rejeu sur une transaction plateforme SANS vraie
+                // session (initiation GeniusPay échouée → `failed`, ou
+                // `initiated` orpheline sans référence). Jamais de faux
+                // succès 200/payment_url null : on libère la clé (la tx
+                // échouée reste en base en trace terminale — `failed` est
+                // terminal dans Transaction::TRANSITIONS, aucune résurrection)
+                // et on repart dans le flux de création normal ci-dessous,
+                // qui créera une nouvelle transaction et une nouvelle
+                // référence GeniusPay propre. COD/livraison, sans session
+                // GeniusPay par construction, gardent le rejeu idempotent.
+                $this->libererCleIdempotence($existing, $idempotencyKey);
+            } else {
+                return response()->json($this->detailFinancier($existing) + [
+                    'payment_url' => $this->paymentUrlIdempotente($existing),
+                    'mock' => false,
+                    'geniuspay_ref' => $existing->geniuspay_ref,
+                    'transaction_id' => $existing->id,
+                    'idempotent' => true,
+                ] + $this->resumeCod($existing) + $this->resumeCash($existing));
+            }
         }
 
         // Lot 2 — COD direct vendeur : type achat + livreur assigné AVANT
@@ -255,6 +272,16 @@ class PaymentController extends Controller
                 'rendez_vous_at' => $request->validated('rendez_vous_at'),
             ]);
 
+            // Rendez-vous proposé dès le checkout : le vendeur doit être
+            // signalé (audit + e-mail + événement in-app). Nouvelle
+            // transaction uniquement — le rejeu idempotent en tête de
+            // init() est déjà retourné ci-dessus sans signalisation.
+            $pointRendezVous = $request->validated('point_rendez_vous');
+            $rendezVousAt = $request->validated('rendez_vous_at');
+            if ($pointRendezVous !== null && $pointRendezVous !== '' && $rendezVousAt !== null && $rendezVousAt !== '') {
+                $this->cash->signalerRendezVousPropose($transaction, $userId);
+            }
+
             return response()->json([
                 'payment_url' => null,
                 'mock' => false,
@@ -376,11 +403,34 @@ class PaymentController extends Controller
         }
 
         $reference = 'DJASSA-'.strtoupper($type).'-'.$transaction->id;
-        // GeniusPay encaisse T (prix + part livraison acheteur + frais), converti en centimes par le service.
-        $session = $this->geniusPay->initiate((float) $montantTotal, $reference, [
-            'description' => 'Séquestre Djassa Online',
-            'metadata' => ['transaction_id' => $transaction->id],
-        ]);
+        try {
+            // GeniusPay encaisse T (prix + part livraison acheteur + frais), converti en centimes par le service.
+            $session = $this->geniusPay->initiate((float) $montantTotal, $reference, [
+                'description' => 'Séquestre Djassa Online',
+                'metadata' => ['transaction_id' => $transaction->id],
+            ]);
+            if (! filled($session['payment_url'] ?? null) || ! filled($session['geniuspay_ref'] ?? null)) {
+                throw new \RuntimeException('Session GeniusPay incomplète (référence ou URL de paiement absente).');
+            }
+        } catch (\Throwable $e) {
+            // MOYENNE-2 : initiation échouée → la transaction créée en amont
+            // passe `failed` (transition autorisée depuis `initiated`) au
+            // lieu de rester orpheline, et la réponse est un 502 JSON
+            // structuré du service — jamais un 500 HTML. Aucun montant n'a
+            // été encaissé : le client peut réessayer avec la même
+            // Idempotency-Key, le rejeu repartira en création propre.
+            $this->marquerTransactionFailed($transaction);
+            Log::warning('[Checkout] Initialisation GeniusPay échouée — transaction passée en failed', [
+                'transaction_id' => $transaction->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'message' => 'Le service de paiement est momentanément indisponible. Réessayez dans quelques instants.',
+                'erreur' => 'geniuspay_indisponible',
+                'transaction_id' => $transaction->id,
+            ], 502);
+        }
         $transaction->update(['geniuspay_ref' => $session['geniuspay_ref']]);
 
         return response()->json([
@@ -390,6 +440,73 @@ class PaymentController extends Controller
             'geniuspay_ref' => $session['geniuspay_ref'],
             'transaction_id' => $transaction->id,
         ] + $this->detailFinancier($transaction));
+    }
+
+    /**
+     * Vraie session de paiement GeniusPay pour un rejeu idempotent : une
+     * référence opérateur non vide sur une transaction qui n'est pas
+     * `failed` (état terminal d'une initiation refusée, sans session
+     * utilisable). L'URL n'est pas persistée en base : seule la référence
+     * fait foi pour décider qu'une session a réellement été créée.
+     */
+    private function sessionGeniusPayReelle(Transaction $tx): bool
+    {
+        return filled($tx->geniuspay_ref)
+            && $tx->escrow_status !== Transaction::ESCROW_FAILED;
+    }
+
+    /**
+     * URL de session à renvoyer sur un rejeu idempotent. Elle n'est pas
+     * persistée (aucune colonne) : en mode mock elle est déterministe
+     * depuis la référence (cf. GeniusPayService::initiateAvecCentimes) ;
+     * hors mock, elle n'est pas reconstruisible sans nouvel appel
+     * opérateur — on renvoie alors null avec la référence réelle plutôt
+     * qu'une URL inventée ou une seconde initiation silencieuse.
+     */
+    private function paymentUrlIdempotente(Transaction $tx): ?string
+    {
+        if ($this->geniusPay->isMock() && filled($tx->geniuspay_ref)) {
+            return rtrim((string) config('app.url'), '/').'/dev/fake-checkout/'.$tx->geniuspay_ref;
+        }
+
+        return null;
+    }
+
+    /**
+     * Libère la clé d'idempotence d'une transaction sans session réelle
+     * (rejeu après échec d'initiation) pour permettre une relance propre.
+     * La ligne reste en base avec une clé dérivée de son id (unique,
+     * ≤ 64 caractères) : `failed` reste la trace terminale de la tentative
+     * échouée, et la relance crée une nouvelle transaction portant la clé
+     * d'origine. Verrouillée et re-vérifiée en transaction courte.
+     */
+    private function libererCleIdempotence(Transaction $tx, string $cleIdempotence): void
+    {
+        DB::transaction(function () use ($tx, $cleIdempotence) {
+            $verrouillee = Transaction::query()->lockForUpdate()->find($tx->id);
+            if ($verrouillee !== null && $verrouillee->idempotency_key === $cleIdempotence) {
+                $prefixe = $verrouillee->escrow_status === Transaction::ESCROW_FAILED
+                    ? 'failed-'
+                    : 'sans-session-';
+                $verrouillee->update(['idempotency_key' => $prefixe.$verrouillee->id]);
+            }
+        });
+    }
+
+    /**
+     * Passe la transaction en `failed` après un échec d'initiation
+     * GeniusPay : transaction courte, état relu sous verrou, transition
+     * gardée par la table du modèle (`initiated → failed` uniquement —
+     * un webhook déjà passé en `held` ne sera jamais écrasé).
+     */
+    private function marquerTransactionFailed(Transaction $transaction): void
+    {
+        DB::transaction(function () use ($transaction) {
+            $tx = Transaction::query()->lockForUpdate()->find($transaction->id);
+            if ($tx !== null && $tx->peutTransitionnerVers(Transaction::ESCROW_FAILED)) {
+                $tx->update(['escrow_status' => Transaction::ESCROW_FAILED]);
+            }
+        });
     }
 
     /** Résumé COD pour les réponses de checkout (nouvelle ou idempotente). */
@@ -426,6 +543,8 @@ class PaymentController extends Controller
             'point_rendez_vous' => $tx->point_rendez_vous,
             'rendez_vous_at' => $tx->rendez_vous_at?->toIso8601String(),
             'rendez_vous_accepte_at' => $tx->rendez_vous_accepte_at?->toIso8601String(),
+            'rendez_vous_refuse_at' => $tx->rendez_vous_refuse_at?->toIso8601String(),
+            'rendez_vous_refus_motif' => $tx->rendez_vous_refus_motif,
             'cash_confirme_acheteur_at' => $tx->cash_confirme_acheteur_at?->toIso8601String(),
             'cash_confirme_vendeur_at' => $tx->cash_confirme_vendeur_at?->toIso8601String(),
         ];

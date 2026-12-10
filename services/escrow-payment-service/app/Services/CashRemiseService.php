@@ -25,6 +25,7 @@ class CashRemiseService
 {
     public const ACTION_RENDEZ_VOUS = 'cash.rendez_vous_fixe';
     public const ACTION_RENDEZ_VOUS_ACCEPTE = 'cash.rendez_vous_accepte';
+    public const ACTION_RENDEZ_VOUS_REFUSE = 'cash.rendez_vous_refuse';
     public const ACTION_CONFIRMATION_ACHETEUR = 'cash.confirme_acheteur';
     public const ACTION_CONFIRMATION_VENDEUR = 'cash.confirme_vendeur';
     public const ACTION_TERMINE = 'cash.termine';
@@ -32,7 +33,67 @@ class CashRemiseService
     public function __construct(
         private readonly InternalApiClient $internal,
         private readonly BrevoNotificationService $brevo,
+        private readonly RedisStreamPublisher $events,
     ) {
+    }
+
+    /**
+     * Signale un rendez-vous déjà porté par une transaction nouvellement
+     * créée au checkout cash (MODE_COD) : audit, e-mail vendeur
+     * (best-effort, jamais bloquant) puis événement Redis in-app.
+     *
+     * À appeler APRÈS la création réussie, jamais sur un rejeu
+     * idempotent. Le chemin Messages (fixerRendezVous) audite déjà dans
+     * sa transaction et ne passe que par la notification/publication
+     * ci-dessous : exactement une ligne d'audit par transition.
+     */
+    public function signalerRendezVousPropose(Transaction $tx, string $acteurId): void
+    {
+        if ($tx->point_rendez_vous === null || $tx->point_rendez_vous === '' || $tx->rendez_vous_at === null) {
+            return;
+        }
+
+        $this->auditer($tx->id, self::ACTION_RENDEZ_VOUS, $acteurId, ['rendez_vous_at' => $tx->rendez_vous_at->toIso8601String()]);
+        $this->notifierEtPublierRendezVousPropose($tx, $this->nombrePropositionsFixees($tx->id));
+    }
+
+    /**
+     * Nombre d'audits cash.rendez_vous_fixe déjà écrits pour la transaction.
+     * Sert de suffixe déterministe à la référence de déduplication de
+     * l'événement proposed : après un refus puis une reproposition
+     * identique (même lieu, même date), la seconde proposition doit
+     * produire une référence DISTINCTE de la première, sinon le
+     * consommateur chat la dédupliquerait et le vendeur ne serait pas
+     * renotifié. Calculé après l'audit de la transition (sous verrou
+     * dans fixerRendezVous) : rejeu = aucun publish, donc aucune
+     * collision introduite. La première proposition garde le format
+     * historique sans suffixe (références déjà notifiées inchangées).
+     */
+    private function nombrePropositionsFixees(string $transactionId): int
+    {
+        return (int) DB::table('escrow_audit_logs')
+            ->where('transaction_id', $transactionId)
+            ->where('action', self::ACTION_RENDEZ_VOUS)
+            ->count();
+    }
+
+    /** E-mail vendeur (best-effort) + événement proposé, après commit. */
+    private function notifierEtPublierRendezVousPropose(Transaction $tx, int $nombrePropositions): void
+    {
+        $this->notifier($tx->vendeur_id, fn (object $vendeur) => $this->brevo->rendezVousProposeEmail(
+            $vendeur, (string) $tx->point_rendez_vous, $this->dateLisible($tx),
+        ));
+
+        $this->events->publish('escrow.cash_rendezvous_proposed', [
+            'transaction_id' => $tx->id,
+            'user_id' => $tx->vendeur_id,
+            'acheteur_id' => $tx->acheteur_id,
+            'vendeur_id' => $tx->vendeur_id,
+            'point_rendez_vous' => $tx->point_rendez_vous,
+            'rendez_vous_at' => $tx->rendez_vous_at?->toIso8601String(),
+            'reference' => 'cash-rdv:'.$tx->id.':'.$tx->rendez_vous_at?->getTimestamp()
+                .($nombrePropositions > 1 ? ':'.$nombrePropositions : ''),
+        ]);
     }
 
     /** L'acheteur fixe (ou remplace avant acceptation) le point et la date. */
@@ -48,7 +109,8 @@ class CashRemiseService
         }
 
         $transition = false;
-        $tx = DB::transaction(function () use ($transactionId, $acteurId, $point, $moment, &$transition): Transaction {
+        $nombrePropositions = 0;
+        $tx = DB::transaction(function () use ($transactionId, $acteurId, $point, $moment, &$transition, &$nombrePropositions): Transaction {
             $tx = Transaction::query()->lockForUpdate()->findOrFail($transactionId);
             $this->assertCashOuverte($tx);
             if ($acteurId !== $tx->acheteur_id) {
@@ -59,22 +121,36 @@ class CashRemiseService
             }
             // Rejeu identique : aucun nouvel événement, aucune notification.
             // (Comparaison à la seconde : la colonne timestamptz stocke sans microseconde.)
+            // Mais si le rendez-vous courant a été REFUSÉ, la même proposition
+            // est une vraie transition : l'acheteur repropose après refus,
+            // le refus est effacé et le vendeur est renotifié.
             if ($tx->point_rendez_vous === $point
-                && $tx->rendez_vous_at?->getTimestamp() === $moment->getTimestamp()) {
+                && $tx->rendez_vous_at?->getTimestamp() === $moment->getTimestamp()
+                && $tx->rendez_vous_refuse_at === null) {
                 return $tx;
             }
 
-            $tx->update(['point_rendez_vous' => $point, 'rendez_vous_at' => $moment]);
+            $tx->update([
+                'point_rendez_vous' => $point,
+                'rendez_vous_at' => $moment,
+                'rendez_vous_refuse_at' => null,
+                'rendez_vous_refus_motif' => null,
+            ]);
             $this->auditer($tx->id, self::ACTION_RENDEZ_VOUS, $acteurId, ['rendez_vous_at' => $moment->toIso8601String()]);
+            // Compté sous verrou, après l'audit : suffixe déterministe de la
+            // référence de déduplication de l'événement proposed (voir
+            // nombrePropositionsFixees). Le calcul hors verrou risquerait
+            // une collision avec une reproposition concurrente déjà committée.
+            $nombrePropositions = $this->nombrePropositionsFixees($tx->id);
             $transition = true;
 
             return $tx->refresh();
         });
 
         if ($transition) {
-            $this->notifier($tx->vendeur_id, fn (object $vendeur) => $this->brevo->rendezVousProposeEmail(
-                $vendeur, (string) $tx->point_rendez_vous, $this->dateLisible($tx),
-            ));
+            // Audit déjà écrit dans la transaction ci-dessus : ici,
+            // uniquement e-mail + événement, après commit.
+            $this->notifierEtPublierRendezVousPropose($tx, $nombrePropositions);
         }
 
         return $tx;
@@ -89,6 +165,9 @@ class CashRemiseService
             $this->assertCashOuverte($tx);
             if ($acteurId !== $tx->vendeur_id) {
                 throw new RuntimeException('Seul le vendeur accepte le rendez-vous.', 403);
+            }
+            if ($tx->rendez_vous_refuse_at !== null) {
+                throw new RuntimeException('Rendez-vous refusé : l’acheteur doit proposer un nouveau rendez-vous.', 409);
             }
             if ($tx->point_rendez_vous === null || $tx->rendez_vous_at === null) {
                 throw new RuntimeException('Aucun rendez-vous à accepter.', 409);
@@ -106,6 +185,88 @@ class CashRemiseService
             $this->notifier($tx->acheteur_id, fn (object $acheteur) => $this->brevo->rendezVousAccepteEmail(
                 $acheteur, (string) $tx->point_rendez_vous, $this->dateLisible($tx),
             ));
+
+            $this->events->publish('escrow.cash_rendezvous_accepted', [
+                'transaction_id' => $tx->id,
+                'user_id' => $tx->acheteur_id,
+                'acheteur_id' => $tx->acheteur_id,
+                'vendeur_id' => $tx->vendeur_id,
+                'point_rendez_vous' => $tx->point_rendez_vous,
+                'rendez_vous_at' => $tx->rendez_vous_at?->toIso8601String(),
+                'reference' => 'cash-rdv-ok:'.$tx->id,
+            ]);
+        }
+
+        return $tx;
+    }
+
+    /**
+     * Le vendeur refuse le rendez-vous proposé (idempotent) : refuse_at et
+     * motif optionnel persistés, audit cash.rendez_vous_refuse, puis après
+     * commit e-mail acheteur + événement escrow.cash_rendezvous_refused.
+     * L'acheteur repropose ensuite via fixerRendezVous, qui efface le refus.
+     */
+    public function refuserRendezVous(string $transactionId, string $acteurId, ?string $motif = null): Transaction
+    {
+        $motifNormalise = $motif === null ? null : trim($motif);
+        if ($motifNormalise === '') {
+            $motifNormalise = null;
+        }
+        if ($motifNormalise !== null && mb_strlen($motifNormalise) > 500) {
+            throw new RuntimeException('Le motif du refus ne peut pas dépasser 500 caractères.', 422);
+        }
+
+        $transition = false;
+        $tx = DB::transaction(function () use ($transactionId, $acteurId, $motifNormalise, &$transition): Transaction {
+            $tx = Transaction::query()->lockForUpdate()->findOrFail($transactionId);
+            $this->assertCashOuverte($tx);
+            if ($acteurId !== $tx->vendeur_id) {
+                throw new RuntimeException('Seul le vendeur refuse le rendez-vous.', 403);
+            }
+            if ($tx->point_rendez_vous === null || $tx->rendez_vous_at === null) {
+                throw new RuntimeException('Aucun rendez-vous à refuser.', 409);
+            }
+            if ($tx->rendez_vous_accepte_at !== null) {
+                throw new RuntimeException('Rendez-vous déjà accepté : refus impossible.', 409);
+            }
+            // Rejeu : déjà refusé ⇒ retour idempotent, aucun nouvel audit,
+            // aucun nouvel événement, motif d'origine inchangé (patron accepter).
+            if ($tx->rendez_vous_refuse_at !== null) {
+                return $tx;
+            }
+
+            $tx->update([
+                'rendez_vous_refuse_at' => now(),
+                'rendez_vous_refus_motif' => $motifNormalise,
+            ]);
+            $this->auditer(
+                $tx->id,
+                self::ACTION_RENDEZ_VOUS_REFUSE,
+                $acteurId,
+                $motifNormalise !== null ? ['motif' => $motifNormalise] : [],
+            );
+            $transition = true;
+
+            return $tx->refresh();
+        });
+
+        if ($transition) {
+            $this->notifier($tx->acheteur_id, fn (object $acheteur) => $this->brevo->rendezVousRefuseEmail(
+                $acheteur, (string) $tx->point_rendez_vous, $this->dateLisible($tx), $tx->rendez_vous_refus_motif,
+            ));
+
+            $this->events->publish('escrow.cash_rendezvous_refused', [
+                'transaction_id' => $tx->id,
+                'user_id' => $tx->acheteur_id,
+                'acheteur_id' => $tx->acheteur_id,
+                'vendeur_id' => $tx->vendeur_id,
+                'point_rendez_vous' => $tx->point_rendez_vous,
+                'rendez_vous_at' => $tx->rendez_vous_at?->toIso8601String(),
+                'motif' => $tx->rendez_vous_refus_motif,
+                // Unique par refus (horodatage du refus) : un second refus
+                // après reproposition ne doit pas être dédupliqué par le consommateur.
+                'reference' => 'cash-rdv-ko:'.$tx->id.':'.$tx->rendez_vous_refuse_at?->getTimestamp(),
+            ]);
         }
 
         return $tx;

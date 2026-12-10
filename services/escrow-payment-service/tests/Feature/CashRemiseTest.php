@@ -62,6 +62,17 @@ class CashRemiseTest extends TestCase
         return $tx->refresh();
     }
 
+    /** Rendez-vous proposé mais non encore accepté (état de départ des tests de refus). */
+    private function rendezVousPropose(Transaction $tx): Transaction
+    {
+        $tx->update([
+            'point_rendez_vous' => 'Marché de Cocody, entrée principale',
+            'rendez_vous_at' => now()->addDay()->seconds(0),
+        ]);
+
+        return $tx->refresh();
+    }
+
     private function url(Transaction $tx, string $action): string
     {
         return '/api/v1/escrow/transactions/'.$tx->id.'/'.$action;
@@ -391,5 +402,369 @@ class CashRemiseTest extends TestCase
         // Rejeu : ni nouvel e-mail ni nouvel effet.
         $this->withGatewayIdentity(self::ACHETEUR)->postJson($this->url($tx, 'cash/confirmer'))->assertOk();
         $this->assertCount(2, $this->brevo->emails);
+    }
+
+    /* ------------------------------------------------------------------
+     |  Signalisation du rendez-vous proposé au checkout (audit +
+     |  e-mail vendeur + événement Redis), une seule fois par transition
+     * ------------------------------------------------------------------ */
+
+    public function test_checkout_cash_signale_le_rendez_vous_au_vendeur(): void
+    {
+        $this->profils();
+        $date = now()->addDay()->seconds(0);
+        $cle = (string) Str::uuid();
+        $payload = [
+            'type' => 'achat',
+            'article_id' => (string) Str::uuid(),
+            'mode_paiement' => 'cod',
+            'point_rendez_vous' => 'Marché de Cocody, entrée principale',
+            'rendez_vous_at' => $date->toIso8601String(),
+        ];
+
+        $this->withGatewayIdentity(self::ACHETEUR)
+            ->withHeader('Idempotency-Key', $cle)
+            ->postJson('/api/v1/escrow/checkout', $payload)
+            ->assertOk()
+            ->assertJsonPath('mode_paiement', 'cod');
+
+        $tx = Transaction::firstOrFail();
+        $this->assertSame(1, DB::table('escrow_audit_logs')->where('transaction_id', $tx->id)->where('action', 'cash.rendez_vous_fixe')->count());
+        $this->assertCount(1, $this->brevo->emails);
+        $this->assertSame('vendeur@example.ci', $this->brevo->emails[0]['to']);
+
+        $proposes = array_values(array_filter($this->events->events, fn (array $e) => $e['event'] === 'escrow.cash_rendezvous_proposed'));
+        $this->assertCount(1, $proposes);
+        $this->assertSame($tx->id, $proposes[0]['payload']['transaction_id']);
+        $this->assertSame(self::VENDEUR, $proposes[0]['payload']['user_id']);
+        $this->assertSame(self::ACHETEUR, $proposes[0]['payload']['acheteur_id']);
+        $this->assertSame(self::VENDEUR, $proposes[0]['payload']['vendeur_id']);
+        $this->assertSame('Marché de Cocody, entrée principale', $proposes[0]['payload']['point_rendez_vous']);
+        $this->assertSame($tx->rendez_vous_at->toIso8601String(), $proposes[0]['payload']['rendez_vous_at']);
+        $this->assertSame('cash-rdv:'.$tx->id.':'.$tx->rendez_vous_at->timestamp, $proposes[0]['payload']['reference']);
+
+        // Rejeu idempotent du checkout : aucun second audit/e-mail/événement.
+        $this->withGatewayIdentity(self::ACHETEUR)
+            ->withHeader('Idempotency-Key', $cle)
+            ->postJson('/api/v1/escrow/checkout', $payload)
+            ->assertOk()
+            ->assertJsonPath('idempotent', true);
+
+        $this->assertSame(1, Transaction::count());
+        $this->assertSame(1, DB::table('escrow_audit_logs')->where('transaction_id', $tx->id)->where('action', 'cash.rendez_vous_fixe')->count());
+        $this->assertCount(1, $this->brevo->emails);
+        $this->assertCount(1, array_filter($this->events->events, fn (array $e) => $e['event'] === 'escrow.cash_rendezvous_proposed'));
+    }
+
+    public function test_checkout_cash_sans_rendez_vous_ne_signale_rien(): void
+    {
+        $this->profils();
+
+        $this->withGatewayIdentity(self::ACHETEUR)
+            ->postJson('/api/v1/escrow/checkout', [
+                'type' => 'achat',
+                'article_id' => (string) Str::uuid(),
+                'mode_paiement' => 'cod',
+            ])
+            ->assertOk()
+            ->assertJsonPath('mode_paiement', 'cod');
+
+        $tx = Transaction::firstOrFail();
+        $this->assertSame(0, DB::table('escrow_audit_logs')->where('transaction_id', $tx->id)->count());
+        $this->assertSame([], $this->events->events);
+        $this->assertCount(0, $this->brevo->emails);
+    }
+
+    public function test_fixer_rendez_vous_publie_l_evenement_proposed_une_seule_fois(): void
+    {
+        $this->profils();
+        $tx = $this->transactionCash();
+        $date = now()->addDays(2)->seconds(0);
+        $payload = [
+            'point_rendez_vous' => 'Devant la pharmacie de Yopougon',
+            'rendez_vous_at' => $date->toIso8601String(),
+        ];
+
+        $this->withGatewayIdentity(self::ACHETEUR)->postJson($this->url($tx, 'rendez-vous'), $payload)->assertOk();
+        // Rejeu identique : ni second audit, ni second e-mail, ni second événement.
+        $this->withGatewayIdentity(self::ACHETEUR)->postJson($this->url($tx, 'rendez-vous'), $payload)->assertOk();
+
+        $tx->refresh();
+        $this->assertSame(1, DB::table('escrow_audit_logs')->where('transaction_id', $tx->id)->where('action', 'cash.rendez_vous_fixe')->count());
+        $this->assertCount(1, $this->brevo->emails);
+        $this->assertSame('vendeur@example.ci', $this->brevo->emails[0]['to']);
+
+        $proposes = array_values(array_filter($this->events->events, fn (array $e) => $e['event'] === 'escrow.cash_rendezvous_proposed'));
+        $this->assertCount(1, $proposes);
+        $this->assertSame($tx->id, $proposes[0]['payload']['transaction_id']);
+        $this->assertSame(self::VENDEUR, $proposes[0]['payload']['user_id']);
+        $this->assertSame(self::ACHETEUR, $proposes[0]['payload']['acheteur_id']);
+        $this->assertSame(self::VENDEUR, $proposes[0]['payload']['vendeur_id']);
+        $this->assertSame('Devant la pharmacie de Yopougon', $proposes[0]['payload']['point_rendez_vous']);
+        $this->assertSame($tx->rendez_vous_at->toIso8601String(), $proposes[0]['payload']['rendez_vous_at']);
+        $this->assertSame('cash-rdv:'.$tx->id.':'.$tx->rendez_vous_at->timestamp, $proposes[0]['payload']['reference']);
+    }
+
+    public function test_accepter_rendez_vous_publie_l_evenement_accepted_une_seule_fois(): void
+    {
+        $this->profils();
+        $tx = $this->transactionCash();
+        $tx->update(['point_rendez_vous' => 'Devant le marché', 'rendez_vous_at' => now()->addDay()->seconds(0)]);
+        $tx->refresh();
+
+        $this->withGatewayIdentity(self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/accepter'))->assertOk();
+        // Rejeu : aucun second événement, aucun second e-mail, aucun second audit.
+        $this->withGatewayIdentity(self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/accepter'))->assertOk();
+
+        $this->assertSame(1, DB::table('escrow_audit_logs')->where('transaction_id', $tx->id)->where('action', 'cash.rendez_vous_accepte')->count());
+        $this->assertCount(1, $this->brevo->emails);
+        $this->assertSame('acheteur@example.ci', $this->brevo->emails[0]['to']);
+
+        $acceptes = array_values(array_filter($this->events->events, fn (array $e) => $e['event'] === 'escrow.cash_rendezvous_accepted'));
+        $this->assertCount(1, $acceptes);
+        $this->assertSame($tx->id, $acceptes[0]['payload']['transaction_id']);
+        $this->assertSame(self::ACHETEUR, $acceptes[0]['payload']['user_id']);
+        $this->assertSame(self::ACHETEUR, $acceptes[0]['payload']['acheteur_id']);
+        $this->assertSame(self::VENDEUR, $acceptes[0]['payload']['vendeur_id']);
+        $this->assertSame('Devant le marché', $acceptes[0]['payload']['point_rendez_vous']);
+        $this->assertSame($tx->rendez_vous_at->toIso8601String(), $acceptes[0]['payload']['rendez_vous_at']);
+        $this->assertSame('cash-rdv-ok:'.$tx->id, $acceptes[0]['payload']['reference']);
+    }
+
+    /* ------------------------------------------------------------------
+     |  Consultation : un vendeur non-admin filtre escrow_status dans son
+     |  périmètre et reçoit les champs cash/rendez-vous (contrat frontend
+     |  Messages.jsx pendingCashTransactions + CashHandoffCard)
+     * ------------------------------------------------------------------ */
+
+    public function test_liste_vendeur_filtre_escrow_status_et_expose_le_cash(): void
+    {
+        $cash = $this->transactionCash();
+        $cash->update([
+            'point_rendez_vous' => 'Marché de Cocody, entrée principale',
+            'rendez_vous_at' => now()->addDay(),
+        ]);
+
+        // Même vendeur, hors filtre : plateforme terminée, jamais retournée
+        // avec ?escrow_status=initiated.
+        $released = $this->transactionCash([
+            'mode_paiement' => Transaction::MODE_PLATEFORME,
+            'escrow_status' => Transaction::ESCROW_RELEASED,
+            'released_at' => now(),
+        ]);
+
+        // Périmètre : le filtre ne doit jamais élargir au-delà des parties.
+        $autre = $this->transactionCash(['vendeur_id' => self::TIERS]);
+        $autre->update([
+            'point_rendez_vous' => 'Marché de Yopougon',
+            'rendez_vous_at' => now()->addDay(),
+        ]);
+
+        $response = $this->withGatewayIdentity(self::VENDEUR, 'vendeur_pro')
+            ->getJson('/api/v1/escrow/transactions?escrow_status=initiated')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.id', $cash->id)
+            ->assertJsonPath('data.0.mode_paiement', 'cod')
+            ->assertJsonPath('data.0.escrow_status', 'initiated')
+            ->assertJsonPath('data.0.point_rendez_vous', 'Marché de Cocody, entrée principale');
+
+        $this->assertArrayHasKey('rendez_vous_at', $response->json('data.0'));
+        $this->assertNotNull($response->json('data.0.rendez_vous_at'));
+        $this->assertArrayHasKey('rendez_vous_accepte_at', $response->json('data.0'));
+
+        $ids = array_column($response->json('data'), 'id');
+        $this->assertNotContains($released->id, $ids);
+        $this->assertNotContains($autre->id, $ids);
+    }
+
+    /* ------------------------------------------------------------------
+     |  Refus du rendez-vous par le vendeur (contrat gelé frontend)
+     * ------------------------------------------------------------------ */
+
+    public function test_vendeur_refuse_le_rendez_vous(): void
+    {
+        $this->profils();
+        $tx = $this->rendezVousPropose($this->transactionCash());
+
+        $this->withGatewayIdentity(self::VENDEUR)
+            ->postJson($this->url($tx, 'rendez-vous/refuser'), ['motif' => 'Je ne suis pas disponible ce jour-là.'])
+            ->assertOk()
+            ->assertJsonPath('data.rendez_vous_refus_motif', 'Je ne suis pas disponible ce jour-là.');
+
+        $tx->refresh();
+        $this->assertNotNull($tx->rendez_vous_refuse_at);
+        $this->assertSame('Je ne suis pas disponible ce jour-là.', $tx->rendez_vous_refus_motif);
+        $this->assertNull($tx->rendez_vous_accepte_at);
+
+        // Audit unique, avec le motif en métadonnées.
+        $this->assertSame(1, DB::table('escrow_audit_logs')->where('transaction_id', $tx->id)->where('action', 'cash.rendez_vous_refuse')->count());
+        $metadata = json_decode((string) DB::table('escrow_audit_logs')->where('transaction_id', $tx->id)->where('action', 'cash.rendez_vous_refuse')->value('metadata'), true);
+        $this->assertSame('Je ne suis pas disponible ce jour-là.', $metadata['motif'] ?? null);
+
+        // E-mail acheteur (Brevo simulé) avec le motif.
+        $this->assertCount(1, $this->brevo->emails);
+        $this->assertSame('acheteur@example.ci', $this->brevo->emails[0]['to']);
+        $this->assertStringContainsString('refusé', mb_strtolower($this->brevo->emails[0]['sujet']));
+        $this->assertStringContainsString('Je ne suis pas disponible ce jour-là.', $this->brevo->emails[0]['html']);
+
+        // Événement Redis vers la notification in-app de l'acheteur.
+        $refuses = array_values(array_filter($this->events->events, fn (array $e) => $e['event'] === 'escrow.cash_rendezvous_refused'));
+        $this->assertCount(1, $refuses);
+        $payload = $refuses[0]['payload'];
+        $this->assertSame($tx->id, $payload['transaction_id']);
+        $this->assertSame(self::ACHETEUR, $payload['user_id']);
+        $this->assertSame(self::ACHETEUR, $payload['acheteur_id']);
+        $this->assertSame(self::VENDEUR, $payload['vendeur_id']);
+        $this->assertSame('Marché de Cocody, entrée principale', $payload['point_rendez_vous']);
+        $this->assertSame($tx->rendez_vous_at->toIso8601String(), $payload['rendez_vous_at']);
+        $this->assertSame('Je ne suis pas disponible ce jour-là.', $payload['motif']);
+        $this->assertSame('cash-rdv-ko:'.$tx->id.':'.$tx->rendez_vous_refuse_at->getTimestamp(), $payload['reference']);
+
+        // Exposition sur le détail GET /transactions/{id} (Resource + colonnes consultation).
+        $this->withGatewayIdentity(self::ACHETEUR)
+            ->getJson('/api/v1/escrow/transactions/'.$tx->id)
+            ->assertOk()
+            ->assertJsonPath('data.rendez_vous_refus_motif', 'Je ne suis pas disponible ce jour-là.')
+            ->assertJsonPath('data.rendez_vous_refuse_at', $tx->rendez_vous_refuse_at->toIso8601String());
+    }
+
+    public function test_refus_par_acheteur_ou_tiers_refuse_403(): void
+    {
+        $tx = $this->rendezVousPropose($this->transactionCash());
+
+        $this->withGatewayIdentity(self::ACHETEUR)->postJson($this->url($tx, 'rendez-vous/refuser'))->assertStatus(403);
+        $this->withGatewayIdentity(self::TIERS)->postJson($this->url($tx, 'rendez-vous/refuser'))->assertStatus(403);
+
+        $this->assertNull($tx->refresh()->rendez_vous_refuse_at);
+        $this->assertSame(0, DB::table('escrow_audit_logs')->where('action', 'cash.rendez_vous_refuse')->count());
+        $this->assertCount(0, $this->brevo->emails);
+    }
+
+    public function test_refus_sans_rendez_vous_refuse_409(): void
+    {
+        $tx = $this->transactionCash();
+
+        $this->withGatewayIdentity(self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/refuser'))->assertStatus(409);
+
+        $this->assertNull($tx->refresh()->rendez_vous_refuse_at);
+    }
+
+    public function test_refus_apres_acceptation_refuse_409(): void
+    {
+        $tx = $this->rendezVousAccepte($this->transactionCash());
+
+        $this->withGatewayIdentity(self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/refuser'))->assertStatus(409);
+
+        $this->assertNull($tx->refresh()->rendez_vous_refuse_at);
+        $this->assertNotNull($tx->rendez_vous_accepte_at);
+    }
+
+    public function test_double_refus_idempotent(): void
+    {
+        $this->profils();
+        $tx = $this->rendezVousPropose($this->transactionCash());
+
+        $this->withGatewayIdentity(self::VENDEUR)
+            ->postJson($this->url($tx, 'rendez-vous/refuser'), ['motif' => 'Premier motif.'])
+            ->assertOk();
+        $refuseLe = $tx->refresh()->rendez_vous_refuse_at->toIso8601String();
+
+        // Rejeu : aucun nouvel audit, événement ni e-mail, motif inchangé.
+        $this->withGatewayIdentity(self::VENDEUR)
+            ->postJson($this->url($tx, 'rendez-vous/refuser'), ['motif' => 'Second motif.'])
+            ->assertOk()
+            ->assertJsonPath('data.rendez_vous_refus_motif', 'Premier motif.');
+
+        $this->assertSame($refuseLe, $tx->refresh()->rendez_vous_refuse_at->toIso8601String());
+        $this->assertSame(1, DB::table('escrow_audit_logs')->where('action', 'cash.rendez_vous_refuse')->count());
+        $this->assertCount(1, array_filter($this->events->events, fn (array $e) => $e['event'] === 'escrow.cash_rendezvous_refused'));
+        $this->assertCount(1, $this->brevo->emails);
+    }
+
+    public function test_accepter_ou_confirmer_apres_refus_refuse_409(): void
+    {
+        $tx = $this->rendezVousPropose($this->transactionCash());
+
+        $this->withGatewayIdentity(self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/refuser'))->assertOk();
+        $this->withGatewayIdentity(self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/accepter'))->assertStatus(409);
+        $this->withGatewayIdentity(self::ACHETEUR)->postJson($this->url($tx, 'cash/confirmer'))->assertStatus(409);
+
+        $tx->refresh();
+        $this->assertNull($tx->rendez_vous_accepte_at);
+        $this->assertNull($tx->cash_confirme_acheteur_at);
+        $this->assertSame(0, DB::table('escrow_audit_logs')->where('action', 'cash.rendez_vous_accepte')->count());
+    }
+
+    public function test_reproposition_apres_refus_efface_le_refus_puis_acceptation_possible(): void
+    {
+        $this->profils();
+        $tx = $this->transactionCash();
+        $date = now()->addDays(2)->seconds(0);
+        $payload = [
+            'point_rendez_vous' => 'Devant la pharmacie de Yopougon',
+            'rendez_vous_at' => $date->toIso8601String(),
+        ];
+
+        $this->withGatewayIdentity(self::ACHETEUR)->postJson($this->url($tx, 'rendez-vous'), $payload)->assertOk();
+        $this->withGatewayIdentity(self::VENDEUR)
+            ->postJson($this->url($tx, 'rendez-vous/refuser'), ['motif' => 'Trop loin pour moi.'])
+            ->assertOk();
+        $this->assertNotNull($tx->refresh()->rendez_vous_refuse_at);
+
+        // Reproposition identique (même lieu, même date) : vraie transition,
+        // le refus est effacé et le vendeur est renotifié (référence distincte).
+        $this->withGatewayIdentity(self::ACHETEUR)
+            ->postJson($this->url($tx, 'rendez-vous'), $payload)
+            ->assertOk()
+            ->assertJsonPath('data.rendez_vous_refuse_at', null)
+            ->assertJsonPath('data.rendez_vous_refus_motif', null);
+
+        $tx->refresh();
+        $this->assertNull($tx->rendez_vous_refuse_at);
+        $this->assertNull($tx->rendez_vous_refus_motif);
+
+        $proposes = array_values(array_filter($this->events->events, fn (array $e) => $e['event'] === 'escrow.cash_rendezvous_proposed'));
+        $this->assertCount(2, $proposes);
+        $this->assertNotSame($proposes[0]['payload']['reference'], $proposes[1]['payload']['reference']);
+        $this->assertSame($proposes[0]['payload']['reference'].':2', $proposes[1]['payload']['reference']);
+        $this->assertSame(2, DB::table('escrow_audit_logs')->where('action', 'cash.rendez_vous_fixe')->count());
+
+        // Le nouveau rendez-vous peut être accepté normalement.
+        $this->withGatewayIdentity(self::VENDEUR)->postJson($this->url($tx, 'rendez-vous/accepter'))->assertOk();
+        $this->assertNotNull($tx->refresh()->rendez_vous_accepte_at);
+    }
+
+    public function test_motif_refus_plus_de_500_caracteres_refuse_422(): void
+    {
+        $tx = $this->rendezVousPropose($this->transactionCash());
+
+        $this->withGatewayIdentity(self::VENDEUR)
+            ->postJson($this->url($tx, 'rendez-vous/refuser'), ['motif' => str_repeat('a', 501)])
+            ->assertStatus(422);
+
+        $this->assertNull($tx->refresh()->rendez_vous_refuse_at);
+    }
+
+    public function test_motif_vide_ou_espaces_persiste_null(): void
+    {
+        $this->profils();
+        $tx = $this->rendezVousPropose($this->transactionCash());
+
+        $this->withGatewayIdentity(self::VENDEUR)
+            ->postJson($this->url($tx, 'rendez-vous/refuser'), ['motif' => '   '])
+            ->assertOk()
+            ->assertJsonPath('data.rendez_vous_refus_motif', null);
+
+        $tx->refresh();
+        $this->assertNotNull($tx->rendez_vous_refuse_at);
+        $this->assertNull($tx->rendez_vous_refus_motif);
+
+        // Ni motif dans l'e-mail, ni motif dans l'événement publié.
+        $this->assertCount(1, $this->brevo->emails);
+        $this->assertStringNotContainsString('Motif', $this->brevo->emails[0]['html']);
+        $refuses = array_values(array_filter($this->events->events, fn (array $e) => $e['event'] === 'escrow.cash_rendezvous_refused'));
+        $this->assertCount(1, $refuses);
+        $this->assertNull($refuses[0]['payload']['motif']);
     }
 }

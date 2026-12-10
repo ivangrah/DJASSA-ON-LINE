@@ -32,6 +32,8 @@ class TransactionResource extends JsonResource
             'point_rendez_vous' => $this->point_rendez_vous,
             'rendez_vous_at' => $this->rendez_vous_at?->toIso8601String(),
             'rendez_vous_accepte_at' => $this->rendez_vous_accepte_at?->toIso8601String(),
+            'rendez_vous_refuse_at' => $this->rendez_vous_refuse_at?->toIso8601String(),
+            'rendez_vous_refus_motif' => $this->rendez_vous_refus_motif,
             'cash_confirme_acheteur_at' => $this->cash_confirme_acheteur_at?->toIso8601String(),
             'cash_confirme_vendeur_at' => $this->cash_confirme_vendeur_at?->toIso8601String(),
         ];

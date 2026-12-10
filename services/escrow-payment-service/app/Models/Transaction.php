@@ -22,6 +22,7 @@ class Transaction extends Model
         'commission_encaissee', 'rembourse', 'statut_remboursement', 'mode_paiement',
         'remise_requise', 'remise_confirmee_at', 'disputed_at', 'motif_litige',
         'point_rendez_vous', 'rendez_vous_at', 'rendez_vous_accepte_at',
+        'rendez_vous_refuse_at', 'rendez_vous_refus_motif',
         'cash_confirme_acheteur_at', 'cash_confirme_vendeur_at',
     ];
 
@@ -41,6 +42,7 @@ class Transaction extends Model
             'released_at' => 'datetime', 'refunded_at' => 'datetime',
             'remise_confirmee_at' => 'datetime', 'disputed_at' => 'datetime',
             'rendez_vous_at' => 'datetime', 'rendez_vous_accepte_at' => 'datetime',
+            'rendez_vous_refuse_at' => 'datetime',
             'cash_confirme_acheteur_at' => 'datetime', 'cash_confirme_vendeur_at' => 'datetime',
         ];
     }

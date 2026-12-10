@@ -29,6 +29,7 @@ Route::prefix('api/v1/escrow')->group(function () {
     // Cash à la remise en main propre : rendez-vous puis confirmations croisées.
     Route::post('/transactions/{transaction}/rendez-vous', [CashRemiseController::class, 'store']);
     Route::post('/transactions/{transaction}/rendez-vous/accepter', [CashRemiseController::class, 'accepter']);
+    Route::post('/transactions/{transaction}/rendez-vous/refuser', [CashRemiseController::class, 'refuser']);
     Route::post('/transactions/{transaction}/cash/confirmer', [CashRemiseController::class, 'confirmer']);
 
     // Mouvements d'argent réservés à l'administration (X-User-Role injecté par le gateway).

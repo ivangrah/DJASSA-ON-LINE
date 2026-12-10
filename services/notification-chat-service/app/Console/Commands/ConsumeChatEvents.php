@@ -33,17 +33,24 @@ class ConsumeChatEvents extends Command
             'escrow.released'   => ['Fonds libérés', 'Les fonds de votre transaction ont été libérés.', 'email'],
             'troc.offre_created'=> ['Nouvelle proposition de troc', 'Vous avez reçu une proposition de troc.', 'push'],
             'souhait.created'   => ['Souhait publié', 'Votre souhait est en ligne.', 'in_app'],
+            'escrow.cash_rendezvous_proposed' => ['Rendez-vous en espèces proposé', 'Un acheteur vous propose un rendez-vous en espèces. Ouvrez vos messages pour l’accepter.', 'in_app'],
+            'escrow.cash_rendezvous_accepted' => ['Rendez-vous en espèces accepté', 'Le vendeur a accepté votre rendez-vous. Confirmez la remise après le paiement en espèces sur place.', 'in_app'],
+            'escrow.cash_rendezvous_refused' => ['Rendez-vous en espèces refusé', 'Le vendeur a refusé votre rendez-vous. Ouvrez vos messages pour proposer un nouveau lieu et une nouvelle date.', 'in_app'],
         ];
         if (! isset($templates[$event])) return;
         [$titre,$corps,$canal] = $templates[$event];
         $userId = (string)($payload['user_id'] ?? $payload['acheteur_id'] ?? $payload['destinataire_id'] ?? '');
         if ($userId === '') return;
         $reference = (string)($payload['reference'] ?? '');
+        // Type = nom complet de l'événement (31 car. pour les cash-rdv).
+        // Colonne élargie par la migration DBA 2026_12_10_000004 (varchar 64) :
+        // aucune troncature, la dédup compare la même valeur des deux côtés.
+        $type = $event;
 
-        if ($reference !== '' && Notification::where('source_reference', $reference)->where('type', $event)->exists()) return; // idempotent
+        if ($reference !== '' && Notification::where('source_reference', $reference)->where('type', $type)->exists()) return; // idempotent
 
         $notification = Notification::create([
-            'user_id'=>$userId,'type'=>$event,'titre'=>$titre,'corps'=>$corps,
+            'user_id'=>$userId,'type'=>$type,'titre'=>$titre,'corps'=>$corps,
             'canal'=>$canal,'source_reference'=>$reference !== '' ? $reference : null,
         ]);
         $jobPayload = [

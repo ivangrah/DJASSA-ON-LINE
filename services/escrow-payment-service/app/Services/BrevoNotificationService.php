@@ -238,6 +238,25 @@ class BrevoNotificationService
         );
     }
 
+    /** Rendez-vous refusé par le vendeur : informe l'acheteur (motif seulement s'il est non vide). */
+    public function rendezVousRefuseEmail(object $acheteur, string $lieu, string $date, ?string $motif): bool
+    {
+        return $this->sendEmail(
+            (string) ($acheteur->email ?? ''),
+            (string) ($acheteur->nom ?? 'Acheteur'),
+            'Djassa Online — Rendez-vous en espèces refusé',
+            [],
+            $this->renderCash(
+                'Rendez-vous en espèces refusé',
+                'Le vendeur a refusé le rendez-vous proposé pour la remise en main propre. Proposez un nouveau lieu et une nouvelle date dans vos messages.',
+                $lieu,
+                $date,
+                'Ne partagez jamais votre code PIN avant la remise effective de l’article.',
+                $motif !== null && trim($motif) !== '' ? trim($motif) : null,
+            )
+        );
+    }
+
     /** Paiement cash confirmé par les deux parties : clôture. */
     public function cashClotureEmail(object $utilisateur, string $lieu, string $date): bool
     {
@@ -256,9 +275,9 @@ class BrevoNotificationService
         );
     }
 
-    private function renderCash(string $titre, string $intro, string $lieu, string $date, string $avertissement): string
+    private function renderCash(string $titre, string $intro, string $lieu, string $date, string $avertissement, ?string $motif = null): string
     {
-        return view('emails.cash', compact('titre', 'intro', 'lieu', 'date', 'avertissement'))->render();
+        return view('emails.cash', compact('titre', 'intro', 'lieu', 'date', 'avertissement', 'motif'))->render();
     }
 
     /* ------------------------------------------------------------------ */

@@ -15,6 +15,12 @@
           <td style="padding:4px 12px 4px 0;color:#555555">Date</td>
           <td style="padding:4px 0"><strong>{{ $date }}</strong></td>
         </tr>
+        @if(! empty($motif))
+        <tr>
+          <td style="padding:4px 12px 4px 0;color:#555555">Motif</td>
+          <td style="padding:4px 0"><strong>{{ $motif }}</strong></td>
+        </tr>
+        @endif
       </table>
       @if(! empty($avertissement))
         <p style="margin:0 0 16px;padding:12px;background:#F6F6F6;border-left:4px solid #780000;color:#121212">{{ $avertissement }}</p>
