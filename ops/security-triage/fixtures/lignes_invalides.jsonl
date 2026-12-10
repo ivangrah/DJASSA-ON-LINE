@@ -1,0 +1,6 @@
+{"message": "access.denied", "context": {"schema_version": 1, "event": "access.denied", "service": "Djassa Test", "request_id": "36b5f6c2-1ffe-4a62-b21f-1da419bc3bcf", "ip": "203.0.113.13", "user_id": null, "method": "GET", "route": "api/v1/test", "user_agent": "Symfony", "data": {}}, "level": 300, "level_name": "WARNING", "channel": "security", "datetime": "2026-12-09T03:04:10+00:00"}
+
+{"message":"tronque","context":{"event":"access.de
+[1,2,3]
+{"message": "sans horodatage", "context": {"event": "access.denied"}}
+{"message": "date invalide", "context": {"event": "access.denied"}, "datetime": "pas-une-date"}

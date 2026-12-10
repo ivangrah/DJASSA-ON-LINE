@@ -1,0 +1,15 @@
+[Unit]
+Description=Triage local des journaux de sécurité Djassa Online
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/djassa/ops/security-triage
+EnvironmentFile=/etc/djassa/security-triage.env
+ExecStart=/usr/bin/python3 security_triage.py
+Nice=10
+# Lecture seule des journaux, écriture limitée au dossier d'état.
+ProtectSystem=strict
+ReadOnlyPaths=/opt/djassa/services
+ReadWritePaths=/var/lib/djassa-security-triage
+StateDirectory=djassa-security-triage

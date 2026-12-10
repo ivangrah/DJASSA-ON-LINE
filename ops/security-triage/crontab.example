@@ -1,0 +1,4 @@
+# Triage sécurité Djassa toutes les 5 minutes (NE PAS installer sans validation).
+# Journaux montés en LECTURE SEULE ; l'état du triage vit hors du dépôt.
+# Les variables sont chargées depuis un fichier hors dépôt (aucune valeur ici).
+*/5 * * * * cd /opt/djassa/ops/security-triage && set -a && . /etc/djassa/security-triage.env && set +a && /usr/bin/python3 security_triage.py >> /var/log/djassa-security-triage.log 2>&1
