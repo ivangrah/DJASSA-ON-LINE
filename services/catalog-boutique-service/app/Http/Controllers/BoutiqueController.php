@@ -2,6 +2,8 @@
 namespace App\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BoutiqueResource;
+use App\Http\Resources\ProductResource;
+use App\Models\Article;
 use App\Models\Boutique;
 use App\Services\RedisCache;
 use Illuminate\Http\JsonResponse;
@@ -15,17 +17,35 @@ class BoutiqueController extends Controller
     {
         $data = $this->cache->remember('boutiques:index', fn () => [
             'data' => BoutiqueResource::collection(Boutique::select([
-                'id','utilisateur_id','slug','nom_boutique','description','logo','ville','verifie','note_moyenne','created_at',
+                'id','utilisateur_id','slug','nom_boutique','description','logo','banniere','ville','verifie','note_moyenne','created_at',
             ])->where('is_active', true)->latest()->paginate(20)->items())->resolve(),
         ]);
         return response()->json($data);
     }
 
-    public function show(string $slug): BoutiqueResource
+    public function show(string $slug): JsonResponse
     {
-        $boutique = $this->cache->remember('boutique:'.$slug,
+        $boutiqueArray = $this->cache->remember('boutique:'.$slug,
             fn () => Boutique::where('slug', $slug)->firstOrFail()->toArray(), 600);
-        return BoutiqueResource::make((new Boutique())->forceFill($boutique));
+        $boutique = (new Boutique())->forceFill($boutiqueArray);
+        $articles = Article::query()
+            ->select(['id','utilisateur_id','boutique_id','titre','prix','prix_flash',
+                'prix_negociable','condition','mode_transaction','est_trocable','stock','categorie',
+                'specs','images','ville','quartier','statut','vente_flash','flash_fin_at','vues','favoris','created_at'])
+            ->published()
+            ->where('boutique_id', $boutique->id)
+            ->latest()
+            ->paginate(12);
+        return response()->json([
+            'boutique' => BoutiqueResource::make($boutique)->resolve(),
+            'articles' => [
+                'data' => ProductResource::collection($articles->items())->resolve(),
+                'meta' => [
+                    'current_page' => $articles->currentPage(), 'last_page' => $articles->lastPage(),
+                    'per_page' => $articles->perPage(), 'total' => $articles->total(),
+                ],
+            ],
+        ]);
     }
 
     public function store(Request $request): JsonResponse
@@ -59,11 +79,37 @@ class BoutiqueController extends Controller
             'nom_boutique'=>'sometimes|string|min:3|max:150','description'=>'nullable|string|max:2000',
             'telephone'=>['sometimes','nullable','string', new \App\Rules\TelephoneIvoirien()],
             'ville'=>'sometimes|string|max:100','accepte_troc'=>'sometimes|boolean',
+            // Chemin /uploads/... renvoyé par l'upload ou URL https : chaîne bornée simple.
+            'banniere'=>['nullable','string','max:2048'],
         ]);
         if (array_key_exists('telephone', $data)) {
             $data['telephone'] = $data['telephone'] !== null ? \App\Rules\TelephoneIvoirien::normaliser($data['telephone']) : null;
         }
         $boutique->update($data);
+        $this->cache->forget('boutiques:');
+        $this->cache->forget('boutique:');
+        return BoutiqueResource::make($boutique->refresh());
+    }
+
+    public function uploadBanniere(Request $request, string $id): BoutiqueResource
+    {
+        $boutique = Boutique::findOrFail($id);
+        abort_unless($boutique->utilisateur_id === (string) $request->header('X-User-Id'), 403);
+        $request->validate([
+            'banniere' => ['required','file','mimes:jpg,jpeg,png,webp,avif','max:3072'],
+        ]);
+        // Même patron de stockage que ProductController (public/uploads, uuid,
+        // extension dérivée du mime réel du fichier, jamais du nom client).
+        $file = $request->file('banniere');
+        $mime = (string) $file->getMimeType();
+        $ext = match ($mime) {
+            'image/webp' => 'webp', 'image/jpeg' => 'jpg', 'image/png' => 'png',
+            'image/avif' => 'avif', default => 'img',
+        };
+        \Illuminate\Support\Facades\File::ensureDirectoryExists(public_path('uploads'));
+        $name = Str::uuid()->toString().'.'.$ext;
+        $file->move(public_path('uploads'), $name);
+        $boutique->update(['banniere' => '/uploads/'.$name]);
         $this->cache->forget('boutiques:');
         $this->cache->forget('boutique:');
         return BoutiqueResource::make($boutique->refresh());

@@ -8,7 +8,12 @@ use Illuminate\Support\Facades\Route;
 
 // Catalogue public (aucun JWT, cache Redis)
 Route::get('/api/v1/products', [ProductController::class, 'index']);
-Route::get('/api/v1/products/flash', [ProductController::class, 'index']);
+// Variantes flash : la route force le filtre `flash=1` (la route littérale ne
+// capture pas le paramètre de requête du front sur cette URL).
+Route::get('/api/v1/products/flash', fn (\Illuminate\Http\Request $r) => app(ProductController::class)->index($r->merge(['flash' => true])));
+Route::get('/api/v1/products/populaires', fn (\Illuminate\Http\Request $r) => app(ProductController::class)->index($r->merge(['sort' => 'popular'])));
+// Agrégats réels du catalogue (barre de réassurance de l'accueil).
+Route::get('/api/v1/products/stats', [ProductController::class, 'stats']);
 // Route littérale AVANT {product} (sinon « mine » capturé comme UUID → 500).
 Route::get('/api/v1/products/mine', function (Illuminate\Http\Request $request) {
     $page = \App\Models\Article::where('utilisateur_id', (string) $request->header('X-User-Id'))
@@ -60,5 +65,6 @@ Route::get('/api/v1/boutiques/me/dashboard', function (Illuminate\Http\Request $
 });
 Route::post('/api/v1/boutiques', [BoutiqueController::class, 'store']);
 Route::put('/api/v1/boutiques/{boutique}', [BoutiqueController::class, 'update']);
+Route::post('/api/v1/boutiques/{boutique}/banniere', [BoutiqueController::class, 'uploadBanniere']);
 Route::post('/api/v1/souhaits', [SouhaitController::class, 'store']);
 Route::delete('/api/v1/souhaits/{souhait}', [SouhaitController::class, 'destroy']);

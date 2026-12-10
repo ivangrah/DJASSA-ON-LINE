@@ -9,6 +9,7 @@ abstract class TestCase extends BaseTestCase
 {
     protected FakeRedisCache $cache;
     protected FakeRedisStreamPublisher $events;
+    protected string $gatewayIdentitySecretKey;
     protected function setUp(): void
     {
         parent::setUp();
