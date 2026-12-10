@@ -77,7 +77,8 @@ return [
         'security' => [
             'name' => 'security',
             'driver' => 'daily',
-            'path' => storage_path('logs/security.log'),
+            'path' => storage_path('logs/security/security.log'),
+            'permission' => 0640,
             'level' => 'info',
             'days' => 30,
             'formatter' => \Monolog\Formatter\JsonFormatter::class,

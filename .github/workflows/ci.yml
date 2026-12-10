@@ -8,7 +8,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/**']
   pull_request:
   workflow_dispatch:
 
@@ -26,19 +26,47 @@ jobs:
     name: Compose (dev valide, prod exige ses variables)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Variables FACTICES de validation uniquement (jamais de secret) : le dev comme
-    # la prod exigent désormais ces clés (fail-closed), la CI les fournit pour tester
-    # la syntaxe des fichiers compose.
+    # Variables FACTICES de validation uniquement (jamais de secret) : le dev
+    # comme la prod exigent ces clés (fail-closed, `${VAR:?}` des compose dev
+    # ET prod mergés — liste exhaustive ci-dessous, 33 variables). La CI les
+    # fournit pour tester la syntaxe des fichiers compose. Ce bloc job et le
+    # bloc d'étape « prod valide » doivent rester complets (et identiques) :
+    # toute nouvelle `${VAR:?}` ajoutée aux compose doit être ajoutée ici
+    # avec une valeur ci- factice sous peine de casser ce job.
     env:
       POSTGRES_PASSWORD: ci-validation-only
       DJASSA_INTERNAL_SIGNING_KEY: ci-validation-only
       DJASSA_GATEWAY_VALIDATE_SECRET: ci-validation-only-0000000000000000
+      DJASSA_GATEWAY_IDENTITY_SIGNING_PRIVATE_KEY: ci-validation-only-0000000000000000
+      DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY: ci-validation-only-0000000000000000
       PIN_PEPPER: ci-validation-only-0000000000000000
+      SECURITY_LOG_PEPPER: ci-validation-only-0000000000000000
       DJASSA_DB_PASSWORD_AUTH: ci-validation-only
       DJASSA_DB_PASSWORD_CATALOG: ci-validation-only
       DJASSA_DB_PASSWORD_TROC: ci-validation-only
       DJASSA_DB_PASSWORD_ESCROW: ci-validation-only
       DJASSA_DB_PASSWORD_CHAT: ci-validation-only
+      APP_URL: https://ci-validation.invalid
+      DJASSA_AUTH_APP_KEY: base64:ci-validation-only
+      DJASSA_CATALOG_APP_KEY: base64:ci-validation-only
+      DJASSA_TROC_APP_KEY: base64:ci-validation-only
+      DJASSA_ESCROW_APP_KEY: base64:ci-validation-only
+      DJASSA_NOTIFICATION_APP_KEY: base64:ci-validation-only
+      GOOGLE_CLIENT_ID: ci-validation-only
+      GOOGLE_CLIENT_SECRET: ci-validation-only
+      GENIUSPAY_API_KEY: ci-validation-only
+      GENIUSPAY_API_SECRET: ci-validation-only
+      GENIUSPAY_WEBHOOK_SECRET: ci-validation-only
+      BREVO_API_KEY: ci-validation-only
+      BREVO_SENDER_EMAIL: ci-validation-only@example.invalid
+      FRONTEND_URL: https://ci-validation.invalid
+      OTP_PEPPER: ci-validation-only
+      AUTH_JWT_SECRET: ci-validation-only
+      ADMIN_DASHBOARD_EMAIL: ci-validation-only@example.invalid
+      ADMIN_MFA_ENCRYPTION_KEY: ci-validation-only
+      ADMIN_MFA_HASH_PEPPER: ci-validation-only
+      ADMIN_AUDIT_HMAC_KEY: ci-validation-only
+      DJASSA_AUTH_BREVO_API_KEY: ci-validation-only
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -47,8 +75,11 @@ jobs:
         run: docker compose config --quiet
 
       - name: Compose prod refuse l'absence de variables requises
+        # L'env du job est désormais complet : ce test doit donc partir d'un
+        # environnement VIDE (env -i, PATH/HOME conservés pour docker), sinon
+        # il ne prouverait plus le fail-closed des `${VAR:?}`.
         run: |
-          if docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet; then
+          if env -i PATH="$PATH" HOME="$HOME" docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet; then
             echo "ERREUR: la prod a accepté des variables absentes (défauts silencieux interdits)"
             exit 1
           fi
@@ -58,6 +89,16 @@ jobs:
         env:
           POSTGRES_PASSWORD: ci-validation-only
           DJASSA_INTERNAL_SIGNING_KEY: ci-validation-only
+          DJASSA_GATEWAY_VALIDATE_SECRET: ci-validation-only-0000000000000000
+          DJASSA_GATEWAY_IDENTITY_SIGNING_PRIVATE_KEY: ci-validation-only-0000000000000000
+          DJASSA_GATEWAY_IDENTITY_VERIFY_PUBLIC_KEY: ci-validation-only-0000000000000000
+          PIN_PEPPER: ci-validation-only-0000000000000000
+          SECURITY_LOG_PEPPER: ci-validation-only-0000000000000000
+          DJASSA_DB_PASSWORD_AUTH: ci-validation-only
+          DJASSA_DB_PASSWORD_CATALOG: ci-validation-only
+          DJASSA_DB_PASSWORD_TROC: ci-validation-only
+          DJASSA_DB_PASSWORD_ESCROW: ci-validation-only
+          DJASSA_DB_PASSWORD_CHAT: ci-validation-only
           APP_URL: https://ci-validation.invalid
           DJASSA_AUTH_APP_KEY: base64:ci-validation-only
           DJASSA_CATALOG_APP_KEY: base64:ci-validation-only
@@ -80,6 +121,39 @@ jobs:
           ADMIN_AUDIT_HMAC_KEY: ci-validation-only
           DJASSA_AUTH_BREVO_API_KEY: ci-validation-only
         run: docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
+
+      - name: Compose prod seul valide (syntaxe uniquement, jamais pour déployer)
+        # Validation de robustesse du fichier prod isolé. Le DÉPLOIEMENT reste
+        # toujours le compose mergé dev+prod (voir ops/RUNBOOK-deploiement.md).
+        run: docker compose -f docker-compose.prod.yml config --quiet
+
+  # (0b) Build des images de production SANS push : un Dockerfile cassé ou un
+  # front qui ne builde plus doit échouer ici, pas au premier déploiement.
+  # Aucune image n'est publiée (ni registry, ni tag `latest`).
+  build-images:
+    name: Build images prod (sans push)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Build gateway (+front buildé) et vérifie nginx -t / dist dans l'image
+        run: |
+          docker build --build-context frontend-src=frontend/web -f docker/gateway/Dockerfile -t djassa-nginx-gateway:ci .
+          # Secret factice hexadécimal : seul l'entrypoint le consomme pour
+          # générer l'include de /_validate, puis `nginx -t` valide la conf.
+          docker run --rm -e DJASSA_GATEWAY_VALIDATE_SECRET=0123456789abcdef0123456789abcdef djassa-nginx-gateway:ci nginx -t
+          docker run --rm --entrypoint ls djassa-nginx-gateway:ci /usr/share/nginx/html/index.html
+          docker run --rm --entrypoint sh djassa-nginx-gateway:ci -c "ls /usr/share/nginx/html/assets | grep -Eq '.+-[A-Za-z0-9_-]+\\.(js|css)\$'"
+
+      - name: Build PHP-FPM de production et vérifie php-fpm dans l'image
+        run: |
+          docker build -f docker/php/Dockerfile -t djassa-php-fpm:ci .
+          docker run --rm --entrypoint sh djassa-php-fpm:ci -c 'command -v php-fpm'
+
+      - name: Build backup
+        run: docker build -f docker/backup/Dockerfile -t djassa-db-backup:ci .
 
   # (a) Backend : un job par microservice, PostgreSQL de test dédié et jetable.
   backend:
@@ -278,3 +352,48 @@ jobs:
           verifier "app/Support/SecurityLog.php"
           verifier "app/Http/Middleware/SecurityTelemetry.php"
           verifier "config/security.php"
+
+      - name: Vérifie le canal security, SecurityTelemetry et les variables d'exemple
+        run: |
+          services="auth-subscription-service catalog-boutique-service escrow-payment-service notification-chat-service troc-engine-service"
+          echec() {
+            # $1 = service, $2 = règle : échec explicite et nominatif
+            echo "ECHEC: service=$1 regle=$2"
+            exit 1
+          }
+          for service in $services; do
+            # Règle 1 : canal 'security' avec 'name' => 'security' dans config/logging.php
+            fichier="services/$service/config/logging.php"
+            [ -f "$fichier" ] || echec "$service" "config/logging.php: fichier absent"
+            grep -qE "^[[:space:]]*'security' => \[" "$fichier" \
+              || echec "$service" "config/logging.php: canal 'security' absent"
+            grep -qE "^[[:space:]]*'name' => 'security'," "$fichier" \
+              || echec "$service" "config/logging.php: 'name' => 'security' absent"
+
+            # Règle 2 : SecurityTelemetry prepended dans bootstrap/app.php
+            fichier="services/$service/bootstrap/app.php"
+            [ -f "$fichier" ] || echec "$service" "bootstrap/app.php: fichier absent"
+            grep -qF '$middleware->prepend(\App\Http\Middleware\SecurityTelemetry::class);' "$fichier" \
+              || echec "$service" "bootstrap/app.php: prepend SecurityTelemetry absent"
+
+            # Règle 3 : variables documentées dans .env.example
+            fichier="services/$service/.env.example"
+            [ -f "$fichier" ] || echec "$service" ".env.example: fichier absent"
+            for variable in SECURITY_LOG_PEPPER SECURITY_TRUSTED_REQUEST_ID_SOURCES; do
+              grep -qE "^${variable}=" "$fichier" \
+                || echec "$service" ".env.example: ${variable} absent"
+            done
+
+            # Règle 4 : le canal security écrit dans storage/logs/security/security.log
+            # (sous-dossier monté vers /var/log/djassa/<service> pour fail2ban)
+            fichier="services/$service/config/logging.php"
+            grep -qF "storage_path('logs/security/security.log')" "$fichier" \
+              || echec "$service" "config/logging.php:chemin security/security.log absent"
+
+            # Règle 5 : le canal security crée ses fichiers en 0640 (défense en profondeur)
+            fichier="services/$service/config/logging.php"
+            grep -qF "'permission' => 0640" "$fichier" \
+              || echec "$service" "config/logging.php:permission 0640 canal security absente"
+
+            echo "PASS: $service (logging.security, SecurityTelemetry, env.example, chemin security)"
+          done
