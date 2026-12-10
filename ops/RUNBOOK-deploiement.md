@@ -216,3 +216,76 @@ d'abord le cron **sans IA** (`--no-ai`, règles déterministes seules) à
 partir de `ops/security-triage/crontab.example`, valider les alertes, puis
 seulement envisager l'IA. Aucun bannissement automatique par le triage :
 fail2ban seul bannit.
+
+## 9. Sauvegardes : restauration et PITR
+
+État actuel (voir `database/backups/README.md`, qui fait foi) : dumps
+quotidiens `pg_dump --format=custom --no-owner` par le service `db-backup`
+(volume `pgbackups`, rétention 7 jours par défaut), et
+**`archive_mode=off` : le PITR n'est pas actif aujourd'hui**. Avec les dumps
+seuls, le RPO est l'intervalle entre deux dumps (24 h par défaut) ; un retour
+à un instant intermédiaire n'est pas possible. Ne pas présenter le PITR
+comme déjà en place tant que l'archivage WAL ci-dessous n'est pas configuré
+et testé.
+
+### Drill de restauration de référence (sur base scratch, jamais sur la base live)
+
+Toujours restaurer dans une base **scratch** temporaire, comparer, puis
+supprimer — jamais sur une base live ou existante (détail et drill automatisé
+`database/scripts/backup_restore_test.sh` : `database/backups/README.md`) :
+
+1. Choisir un dump daté `<horodatage>` et la base `<base>` concernée, puis
+   copier le dump hors du volume de sauvegarde, par exemple
+   `docker cp djassa-db-backup-1:/backups/<base>_<horodatage>.dump /tmp/<base>.dump`
+   puis `docker cp /tmp/<base>.dump djassa-postgres-1:/tmp/<base>.dump`.
+2. Créer la base scratch :
+   `docker exec djassa-postgres-1 psql -U postgres -c 'CREATE DATABASE <base>_restore_test TEMPLATE template0;'`
+3. Restaurer dans la scratch uniquement :
+   `docker exec djassa-postgres-1 pg_restore --exit-on-error --no-owner -U postgres -d <base>_restore_test /tmp/<base>.dump`
+   (un échec de `pg_restore` arrête le drill : ne pas basculer).
+4. Comparer scratch et référence (comptages et, si besoin, `md5` du contenu
+   table par table), puis seulement décider d'une bascule éventuelle,
+   documentée, sur la base concernée.
+5. Supprimer la scratch :
+   `docker exec djassa-postgres-1 psql -U postgres -c 'DROP DATABASE <base>_restore_test WITH (FORCE);'`
+   et retirer la copie temporaire du dump.
+
+### PITR : prérequis et procédure cible (à mettre en place)
+
+Prérequis, tous à définir et à tester sur le serveur avant tout usage
+(destinations et commandes avec placeholders `<...>` uniquement, jamais de
+secret dans ce fichier ni dans les journaux) :
+
+- Archivage WAL activé (`archive_mode=on`, `archive_command` vers
+  `<destination_wal>`) sur un stockage durable distinct des dumps, ou outil
+  dédié équivalent (par ex. pgBackRest/WAL-G) choisi par l'exploitant.
+- Une **base de référence** récente : sauvegarde de base physique
+  (`pg_basebackup`) antérieure à l'instant cible — un dump `pg_dump` seul ne
+  suffit pas pour un rejeu WAL entre deux dumps.
+- La chaîne complète de segments WAL depuis cette base de référence jusqu'à
+  l'instant cible `<instant_cible>`, vérifiée avant restauration.
+
+Étapes numérotées d'une restauration PITR (sur instance/base scratch) :
+
+1. Choisir la base de référence `<base_de_reference>` et l'instant cible
+   `<instant_cible>` ; vérifier que les WAL archivés couvrent l'intervalle.
+2. Restaurer la base de référence sur l'instance scratch (jamais sur la base
+   live) et préparer la récupération vers l'instant cible (fichier
+   `recovery.signal`, `recovery_target_time='<instant_cible>'`,
+   `recovery_target_action='promote'`).
+3. Démarrer la scratch, laisser le rejeu WAL atteindre l'instant cible et
+   la promotion se terminer ; en cas d'erreur, ne pas basculer.
+4. Comparer la scratch restaurée à la référence attendue, documenter le
+   résultat, puis supprimer la scratch si aucune bascule n'est décidée.
+
+### Copie hors site chiffrée
+
+Aujourd'hui les dumps vivent sur le même hôte que PostgreSQL : un sinistre
+disque emporte base et sauvegardes. Mettre en place une copie hors site
+**chiffrée** avant transfert, vers une destination **à définir par
+l'exploitant** (`<destination_hors_site>`, dépôt externe distinct du
+serveur) ; la clé de chiffrement se renseigne sur le serveur via le
+gestionnaire de secrets de l'exploitant, jamais dans ce fichier, le dépôt
+ni les journaux. Après copie, vérifier présence, horodatage et intégrité
+du fichier copié (par ex. `pg_restore --list` sur la copie déchiffrée en
+scratch) avant de considérer la copie valide.

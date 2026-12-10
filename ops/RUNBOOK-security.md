@@ -24,6 +24,24 @@ sudo usermod -aG djassa-logs "$USER"   # se reconnecter pour appliquer
 `2750` : le groupe peut lire, les autres non. Les conteneurs montent
 `/var/log/djassa/<service>` sur `storage/logs/security` (voir compose).
 
+## 1bis. Préparation des dossiers de logs (serveur)
+
+Sur le serveur, **avant le premier démarrage** des conteneurs, lancer en
+root le script du dépôt (il crée le groupe `djassa-logs` seulement s'il est
+absent, crée les 5 dossiers, puis réapplique propriétaire `10001:djassa-logs`
+et mode `2750` ; il est idempotent et ne contient aucun `sudo` lui-même) :
+
+```bash
+sudo bash ops/prepare-log-dirs.sh   # à lancer en root sur le serveur, avant le premier démarrage
+ls -ld /var/log/djassa/*
+```
+
+Vérification attendue : les 5 dossiers sont en `10001:djassa-logs`, mode
+`2750` (`drwxr-s---`) — `auth-subscription-service`, `catalog-boutique-service`,
+`escrow-payment-service`, `notification-chat-service`, `troc-engine-service`.
+Relancer le script corrige notamment un dossier resté avec un mauvais UID
+(propriétaire réappliqué à chaque passage).
+
 ## 2. Vérifier l'UID qui écrit les journaux (PHP-FPM)
 
 ```bash
@@ -148,6 +166,20 @@ Optionnelles du triage : `SECURITY_TRIAGE_WINDOW_MINUTES`,
 `SECURITY_TRIAGE_THRESHOLDS`, `SECURITY_TRIAGE_MAX_APPELS_JOUR`,
 `SECURITY_TRIAGE_TIMEOUT`, `SECURITY_TRIAGE_DEDUP_MINUTES`,
 `SECURITY_TRIAGE_STATE_DIR`.
+
+## 8bis. Triage : journal d'accès gateway et règle de fraîcheur
+
+Pour activer la règle de fraîcheur du triage, renseigner sur le serveur
+(chaîne de chemin uniquement, **aucune valeur secrète**) :
+
+```
+SECURITY_TRIAGE_GATEWAY_ACCESS_LOG=/var/log/djassa-gateway/access.log
+```
+
+Ce fichier est le journal d'accès monté depuis la gateway prod. Sans cette
+variable renseignée, la règle de fraîcheur reste désactivée : les autres
+règles du triage restent inchangées, mais l'absence de journaux récents ne
+sera pas signalée par cette règle.
 
 ## 9. Rappels
 
