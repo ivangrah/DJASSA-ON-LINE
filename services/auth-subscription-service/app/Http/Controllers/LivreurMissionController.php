@@ -65,6 +65,12 @@ class LivreurMissionController extends Controller
         return $this->action(fn (): Livraison => $this->missions->signalerEchec($id, (string) $request->user()->id));
     }
 
+    /** POST /api/v1/livreur/missions/{id}/livree — en_cours → livree (remise confirmée à escrow, PIN saisi ensuite par le vendeur). */
+    public function marquerLivree(Request $request, string $id): JsonResponse
+    {
+        return $this->action(fn (): Livraison => $this->missions->marquerLivree($id, (string) $request->user()->id));
+    }
+
     /** POST /api/v1/livreur/missions/{id}/reprise — echec → en_cours. */
     public function reprendre(Request $request, string $id): JsonResponse
     {

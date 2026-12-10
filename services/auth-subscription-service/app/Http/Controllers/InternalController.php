@@ -345,12 +345,42 @@ class InternalController extends Controller
     }
 
     /**
+     * Désignation auto lecture seule (lot livreur auto, appelée par l'escrow
+     * AVANT création de TX) : POST /internal/livreur/designe-auto
+     * {commune_destination requis, commune_enlevement?} → 200 {data: {livreur_id,
+     * tarif_snapshot_fcfa}} du meilleur candidat éligible, 422 si aucun.
+     * Aucune écriture : la mission sera créée ensuite avec ce livreur_id.
+     */
+    public function designeLivreurAuto(Request $request): JsonResponse
+    {
+        $this->verify($request);
+        $data = $request->validate([
+            'commune_destination' => ['required', 'string', 'max:100'],
+            'commune_enlevement' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $designe = app(\App\Services\MissionLivreurService::class)->designerAutomatiquement(
+            $data['commune_enlevement'] ?? null,
+            $data['commune_destination']
+        );
+        if ($designe === null) {
+            return response()->json(['message' => 'Aucun livreur disponible pour cette commune.', 'code' => 'livreur_auto_introuvable'], 422);
+        }
+
+        return response()->json(['data' => [
+            'livreur_id' => $designe['livreur_id'],
+            'tarif_snapshot_fcfa' => $designe['tarif_snapshot_fcfa'],
+        ]]);
+    }
+
+    /**
      * Création SYSTÈME d'une mission (Lot 3, appelée par l'escrow au checkout
      * livraison) : POST /internal/livreur/missions {transaction_ref UUID,
-     * commune_enlevement?, commune_destination?} → moteur d'attribution
-     * automatique existant. 201 si la ligne vient d'être créée (proposee ou
-     * en_attente persistée), 200 si une ligne active existait déjà pour
-     * cette transaction (idempotent, ligne gagnante).
+     * commune_enlevement?, commune_destination?, livreur_id?} → livreur_id
+     * présent : attribution explicite (attribuer, revalidée sous verrou) ;
+     * absent : moteur d'attribution automatique existant. 201 si la ligne vient
+     * d'être créée (proposee ou en_attente persistée), 200 si une ligne active
+     * existait déjà pour cette transaction (idempotent, ligne gagnante).
      */
     public function creerMissionSysteme(Request $request): JsonResponse
     {
@@ -359,17 +389,28 @@ class InternalController extends Controller
             'transaction_ref' => ['required', 'uuid'],
             'commune_enlevement' => ['nullable', 'string', 'max:80'],
             'commune_destination' => ['nullable', 'string', 'max:80'],
+            'livreur_id' => ['nullable', 'uuid'],
         ]);
         $avant = $this->missionActivePour($data['transaction_ref']);
 
         try {
-            $mission = app(\App\Services\MissionLivreurService::class)->creerAutomatique(
-                $data['transaction_ref'],
-                $data['commune_enlevement'] ?? null,
-                $data['commune_destination'] ?? null
-            );
+            $service = app(\App\Services\MissionLivreurService::class);
+            $mission = ! empty($data['livreur_id'])
+                ? $service->attribuer(
+                    $data['transaction_ref'],
+                    $data['livreur_id'],
+                    $data['commune_enlevement'] ?? null,
+                    $data['commune_destination'] ?? null
+                )
+                : $service->creerAutomatique(
+                    $data['transaction_ref'],
+                    $data['commune_enlevement'] ?? null,
+                    $data['commune_destination'] ?? null
+                );
         } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
             return response()->json(['message' => 'Transaction escrow introuvable.', 'code' => 'transaction_introuvable'], 404);
+        } catch (\Symfony\Component\HttpKernel\Exception\ConflictHttpException $e) {
+            return response()->json(['message' => $e->getMessage(), 'code' => 'mission_en_conflit'], 409);
         } catch (RuntimeException) {
             return response()->json(['message' => 'Service escrow indisponible.', 'code' => 'escrow_indisponible'], 503);
         }

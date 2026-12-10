@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\AbonnementResource;
+use App\Models\Abonnement;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Rules\TelephoneIvoirien;
@@ -9,7 +11,9 @@ use App\Services\AuditService;
 use App\Services\MaintenanceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /** Super Dashboard Admin — utilisateurs, audit, maintenance, profil (base auth). */
@@ -87,6 +91,93 @@ class AdminController extends Controller
             array_intersect_key($data, ['role' => true, 'statut' => true])
         ));
         return response()->json(['data' => $user->select(self::USER_COLUMNS)->find($id)]);
+    }
+
+    /**
+     * Octroi admin d'un forfait pro ou livreur (sans paiement).
+     * Chaînage général : debut = fin future d'une ligne active même formule,
+     * sinon now ; fin = debut + duree_mois. Pro sur livreur/admin : ligne
+     * créée sans toucher role/plan (jamais de dégradation, cf. ConsumeAuthEvents).
+     * Livreur : ni role ni plan touchés ; retry missions best-effort post-commit.
+     */
+    public function grantAbonnement(Request $request, string $id): JsonResponse
+    {
+        $data = $request->validate([
+            'formule' => ['required', 'in:'.Abonnement::FORMULE_PRO.','.Abonnement::FORMULE_LIVREUR],
+            'duree_mois' => ['nullable', 'integer', 'min:1', 'max:12'],
+        ]);
+        $formule = $data['formule'];
+        $duree = (int) ($data['duree_mois'] ?? 1);
+        $user = User::findOrFail($id);
+
+        if ($formule === Abonnement::FORMULE_LIVREUR && $user->statut_livreur !== 'approved') {
+            return response()->json([
+                'message' => 'Candidature livreur non approuvée : le paiement ne peut pas précéder l’approbation admin.',
+                'code' => 'livreur_non_approuve',
+            ], 422);
+        }
+
+        $prefixe = $formule === Abonnement::FORMULE_LIVREUR ? 'DJASSA-LIV-' : 'DJASSA-PRO-';
+        $abonnement = DB::transaction(function () use ($user, $formule, $duree, $prefixe) {
+            $now = now();
+            $finActive = Abonnement::query()
+                ->where('utilisateur_id', $user->id)
+                ->where('formule', $formule)
+                ->where('statut', Abonnement::STATUT_ACTIVE)
+                ->whereNotNull('fin_at')
+                ->where('fin_at', '>', $now)
+                ->max('fin_at');
+            $debut = $finActive !== null ? \Illuminate\Support\Carbon::parse($finActive) : $now;
+            if ($debut->lessThanOrEqualTo($now)) {
+                $debut = $now;
+            }
+            $fin = $debut->copy()->addMonths($duree);
+
+            $abonnement = Abonnement::create([
+                'utilisateur_id' => $user->id,
+                'formule' => $formule,
+                'montant_fcfa' => Abonnement::prixPour($formule),
+                'statut' => Abonnement::STATUT_ACTIVE,
+                'reference' => $prefixe.strtoupper(bin2hex(random_bytes(6))),
+                'debut_at' => $debut,
+                'fin_at' => $fin,
+                'cancelled_at' => null,
+            ]);
+
+            if ($formule === Abonnement::FORMULE_PRO
+                && ! in_array($user->role, [User::ROLE_LIVREUR, User::ROLE_ADMIN], true)) {
+                $user->forceFill([
+                    'plan_abonnement' => User::PLAN_PRO,
+                    'role' => User::ROLE_VENDEUR_PRO,
+                    'abonnement_actif_jusqu_au' => $fin,
+                ])->save();
+            }
+
+            return $abonnement;
+        });
+
+        if ($formule === Abonnement::FORMULE_LIVREUR) {
+            try {
+                app(\App\Services\MissionLivreurService::class)
+                    ->retenterMissionsEnAttentePourLivreur((string) $user->id);
+            } catch (\Throwable $e) {
+                Log::warning('[Admin] Retry missions livreur échoué après octroi admin', [
+                    'user_id' => $user->id, 'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        $this->audit->record('admin.plan_granted', $this->adminId($request), $request, [
+            'user_id' => $user->id,
+            'formule' => $formule,
+            'duree_mois' => $duree,
+            'fin_at' => $abonnement->fin_at?->toIso8601String(),
+        ]);
+
+        return response()->json(['data' => [
+            'abonnement' => AbonnementResource::make($abonnement->fresh())->resolve(),
+            'user' => User::select(self::USER_COLUMNS)->findOrFail($user->id),
+        ]], 201);
     }
 
     /** Suppression sécurisée : impossible de supprimer un admin. */

@@ -368,6 +368,34 @@ class MissionLivreurService
         return $attente;
     }
 
+    /**
+     * Désignation auto lecture seule (lot livreur auto) : meilleur candidat
+     * éligible pour une destination donnée, sans aucune écriture — l'appelant
+     * (escrow, avant création de TX) fige livreur + tarif snapshoté, puis la
+     * mission sera créée avec ce même livreur (attribuer() revalide sous verrou).
+     * Mêmes gates que tenterCreationAssigne : candidatsAutoClasses (rôle,
+     * approuvé, actif, plan, tier) puis tarif actif et charge < MAX.
+     *
+     * @return array{livreur_id: string, tarif_snapshot_fcfa: int}|null
+     */
+    public function designerAutomatiquement(?string $communeEnlevement, string $communeDestination): ?array
+    {
+        foreach ($this->candidatsAutoClasses($communeEnlevement, $communeDestination, []) as $candidat) {
+            if ($candidat['charge'] >= Livraison::MAX_MISSIONS_ACTIVES) {
+                continue;
+            }
+            $tarif = $this->tarifActif($candidat['livreur_id'], $communeDestination);
+            if ($tarif !== null) {
+                return [
+                    'livreur_id' => $candidat['livreur_id'],
+                    'tarif_snapshot_fcfa' => (int) $tarif,
+                ];
+            }
+        }
+
+        return null;
+    }
+
     /** Ligne d'attente persistée sous verrou ; course → ligne gagnante relue, jamais de 500. */
     private function creerLigneEnAttente(
         string $transactionRef,
@@ -908,6 +936,33 @@ class MissionLivreurService
             [Livraison::STATUT_EN_COURS],
             true
         );
+    }
+
+    /**
+     * Marquer livrée par le livreur assigné : en_cours → livree (idempotent,
+     * plan non exigé — sortie de clôture), puis confirmation de remise
+     * poussée à escrow APRÈS commit (best-effort idempotent comme
+     * transition()) ; aucun PIN/montant — le PIN reste saisi par le vendeur.
+     */
+    public function marquerLivree(string $missionId, string $livreurId): Livraison
+    {
+        $mission = $this->transitionLivreur(
+            $missionId,
+            $livreurId,
+            Livraison::STATUT_LIVREE,
+            [Livraison::STATUT_EN_COURS],
+            true
+        );
+
+        if ($mission->statut === Livraison::STATUT_LIVREE) {
+            $this->appelerEscrow(
+                fn () => $this->internal->confirmerRemise($mission->transaction_ref),
+                'remise-confirmee',
+                (string) $mission->transaction_ref
+            );
+        }
+
+        return $mission;
     }
 
     /**

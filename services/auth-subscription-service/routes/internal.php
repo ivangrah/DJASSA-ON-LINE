@@ -9,6 +9,7 @@ Route::get('/internal/auth/users/count', [InternalController::class, 'countUsers
 // AVANT users/{id} : sinon « emails » serait interprété comme un id.
 Route::get('/internal/auth/users/emails', [InternalController::class, 'userEmails']);
 Route::get('/internal/auth/users/{id}', [InternalController::class, 'getUser']);
+Route::post('/internal/livreur/designe-auto', [InternalController::class, 'designeLivreurAuto']);
 Route::post('/internal/livreur/missions', [InternalController::class, 'creerMissionSysteme']);
 Route::get('/internal/livreur/missions/par-transaction/{transaction_ref}', [InternalController::class, 'missionParTransaction']);
 Route::get('/internal/auth/livreur-tarifs/{livreur_id}', [InternalController::class, 'livreurTarif']);

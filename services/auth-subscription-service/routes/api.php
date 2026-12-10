@@ -38,6 +38,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('/api/v1/admin')->group(fun
     Route::put('/users/{id}', [App\Http\Controllers\AdminController::class, 'updateUser']);
     Route::delete('/users/{id}', [App\Http\Controllers\AdminController::class, 'destroyUser']);
     Route::post('/users/{id}/reset-password', [App\Http\Controllers\AdminController::class, 'resetPassword']);
+    Route::post('/users/{id}/abonnement', [App\Http\Controllers\AdminController::class, 'grantAbonnement']);
     Route::get('/profile', [App\Http\Controllers\AdminController::class, 'profile']);
     Route::patch('/profile', [App\Http\Controllers\AdminController::class, 'updateProfile']);
     // MFA admin authentifiée (jeton complet) : statut sans secret, désactivation confirmée détruisant le secret.
@@ -95,6 +96,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/api/v1/livreur/missions/{id}/start', [LivreurMissionController::class, 'demarrer'])->middleware(['auth:sanctum', 'livreur']);
     Route::post('/api/v1/livreur/missions/{id}/echec', [LivreurMissionController::class, 'signalerEchec'])->middleware(['auth:sanctum', 'livreur']);
     Route::post('/api/v1/livreur/missions/{id}/reprise', [LivreurMissionController::class, 'reprendre'])->middleware(['auth:sanctum', 'livreur']);
+    Route::post('/api/v1/livreur/missions/{id}/livree', [LivreurMissionController::class, 'marquerLivree'])->middleware(['auth:sanctum', 'livreur']);
     Route::post('/api/v1/auth/select-plan', [AuthController::class, 'selectPlan']);
     Route::get('/api/v1/abonnements/formules', [AbonnementController::class, 'index']);
     Route::get('/api/v1/abonnements/me', [AbonnementController::class, 'me']);

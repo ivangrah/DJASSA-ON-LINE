@@ -23,7 +23,7 @@ final class SecurityTelemetry
     private const SUSPICIOUS = [
         'path_traversal' => '#(\.\./|\.\.\\\\|%2e%2e)#i',
         'sql_injection'  => '#(union\s+select|sleep\s*\(|or\s+1\s*=\s*1)#i',
-        'xss'            => '#(<script|javascript:|onerror\s*=)#i',
+        'xss'            => '#(<script|javascript:|<svg(?=[\s>/]|$)|<iframe(?=[\s>/]|$)|<math(?=[\s>/]|$)|<body(?=[\s>/]|$)|\bon\w+\s*=)#i',
     ];
 
     public function handle(Request $request, Closure $next): Response
