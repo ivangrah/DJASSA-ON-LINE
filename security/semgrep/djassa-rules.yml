@@ -19,7 +19,13 @@ rules:
       Un code PIN à 4 chiffres semble journalisé. Le PIN doit rester haché (bcrypt)
       dans djassa_escrow_db et ne jamais apparaître dans un log ou une réponse.
     patterns:
-      - pattern-regex: '(?i)(Log::|logger->|console\.)\w+\([^)]*\bpin\b[^)]*\)'
+      # BANKAI tour 1 (2026-12-10) : même affinage que djassa-secret-jamais-logger.
+      # Le mot « pin » en littéral (« pin incorrect ») ou en nom descriptif
+      # (pin_count) ne déclenche plus : il faut une vraie donnée — variable
+      # ($pinTest, "{$pin}"), propriété (->pin, .pin en argument/valeur d'objet
+      # JS), clé de contexte (['pin' => ...], { pin: ... }), argument nu JS ou
+      # interpolation ${pin...}. Corpus témoin : T1-T4 + T6 détectés, F1/F3 ignorés.
+      - pattern-regex: '(?i)(Log::\w+|logger\(\)->\w+|logger\.\w+|error_log|console\.\w+)\s*\([^;]*(\$[a-z0-9_]*pin[a-z0-9_]*|->pin\b|["'']pin["'']\s*=>|\{\s*pin\s*:|[(,]\s*pin\b\s*[,)]|\$\{\s*pin[a-z0-9_]*|[(,]\s*[a-zA-Z_$][a-zA-Z0-9_$]*(\.[a-zA-Z_$][a-zA-Z0-9_$]*)*\.pin\b\s*[,)]|:\s*[a-zA-Z_$][a-zA-Z0-9_$]*(\.[a-zA-Z_$][a-zA-Z0-9_$]*)*\.pin\b\s*[,}])'
     metadata:
       category: security
       cwe: "CWE-532: Insertion of Sensitive Information into Log File"
@@ -67,7 +73,12 @@ rules:
       # interpolation ${token}. Un mot dans un littéral (« token validé » + user_id
       # seul, « webhook_secret absent », « token scale » d'un script design) n'est
       # plus signalé. Validation synthétique : 8 vrais logs détectés / 7 littéraux ignorés.
-      - pattern-regex: '(?i)(Log::\w+|logger\(\)->\w+|error_log|console\.\w+)\s*\([^;]*(\$[a-z0-9_]*(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)[a-z0-9_]*|->(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)\b|["''](pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)["'']\s*=>|\{\s*(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)\s*:|[(,]\s*(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)\s*[,)]|\$\{\s*(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)\b)'
+      # BANKAI tour 1 (2026-12-10) : accès propriété JS couvert — argument nu
+      # (console.log(user.token)) ou valeur d'objet ({ token: payload.token }),
+      # ancrés sur [(,] / ":" pour ne pas matcher une interpolation de template
+      # (${hero.h1.token}, token typographique). Starter étendu à logger.info(...).
+      # Corpus témoin tour 1 : T5-T8 détectés, F4-F7 toujours ignorés.
+      - pattern-regex: '(?i)(Log::\w+|logger\(\)->\w+|logger\.\w+|error_log|console\.\w+)\s*\([^;]*(\$[a-z0-9_]*(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)[a-z0-9_]*|->(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)\b|["''](pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)["'']\s*=>|\{\s*(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)\s*:|[(,]\s*(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)\b\s*[,)]|\$\{\s*(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)[a-z0-9_]*|[(,]\s*[a-zA-Z_$][a-zA-Z0-9_$]*(\.[a-zA-Z_$][a-zA-Z0-9_$]*)*\.(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)\b\s*[,)]|:\s*[a-zA-Z_$][a-zA-Z0-9_$]*(\.[a-zA-Z_$][a-zA-Z0-9_$]*)*\.(pin|password|mot_?de_?passe|passwd|secret|token|pepper|api_?key)\b\s*[,}])'
     metadata:
       category: security
       cwe: "CWE-532: Insertion of Sensitive Information into Log File"
