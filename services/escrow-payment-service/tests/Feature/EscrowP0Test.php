@@ -320,10 +320,11 @@ class EscrowP0Test extends TestCase
     private function callWebhook(array $payload): TestResponse
     {
         $body = json_encode($payload);
-        $signature = hash_hmac('sha256', $body, self::SECRET);
+        $horodatage = (string) time();
+        $signature = hash_hmac('sha256', $horodatage.'.'.$body, self::SECRET);
 
         return $this->call('POST', '/api/v1/escrow/webhooks/geniuspay', [], [], [],
-            ['CONTENT_TYPE' => 'application/json', 'HTTP_X_GENIUSPAY_SIGNATURE' => $signature], $body);
+            ['CONTENT_TYPE' => 'application/json', 'HTTP_X_WEBHOOK_SIGNATURE' => $signature, 'HTTP_X_WEBHOOK_TIMESTAMP' => $horodatage], $body);
     }
 
     private function transaction(array $overrides = []): Transaction

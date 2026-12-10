@@ -25,10 +25,12 @@ class GeniusPayWebhookTest extends TestCase
 
     private function callWebhook(string $body): \Illuminate\Testing\TestResponse
     {
-        $signature = hash_hmac('sha256', $body, self::SECRET);
+        // Formule doc legacy : HMAC-SHA256(timestamp + '.' + corps brut).
+        $horodatage = (string) time();
+        $signature = hash_hmac('sha256', $horodatage.'.'.$body, self::SECRET);
 
         return $this->call('POST', '/api/v1/escrow/webhooks/geniuspay', [], [], [],
-            ['CONTENT_TYPE' => 'application/json', 'HTTP_X_GENIUSPAY_SIGNATURE' => $signature], $body);
+            ['CONTENT_TYPE' => 'application/json', 'HTTP_X_WEBHOOK_SIGNATURE' => $signature, 'HTTP_X_WEBHOOK_TIMESTAMP' => $horodatage], $body);
     }
 
     public function test_signature_invalide_est_refusee(): void
@@ -77,6 +79,54 @@ class GeniusPayWebhookTest extends TestCase
         $this->assertSame(Transaction::ESCROW_HELD, Transaction::first()->escrow_status);
         $this->assertContains('escrow.held', array_column($this->events->events, 'event'));
         $this->assertStringNotContainsString('pin', json_encode($this->events->events));
+    }
+
+    public function test_signature_corps_seul_rejetee_quand_timestamp_present(): void
+    {
+        // Formule doc : la signature porte sur timestamp + '.' + corps ; une
+        // signature sur le corps seul est rejetée dès qu'un timestamp est fourni.
+        $body = json_encode(['event_id' => 'evt-corps-seul', 'reference' => 'DJASSA-ACHAT-X', 'status' => 'success', 'amount' => 500000, 'currency' => 'XOF']);
+        $horodatage = (string) time();
+
+        $this->call('POST', '/api/v1/escrow/webhooks/geniuspay', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_WEBHOOK_SIGNATURE' => hash_hmac('sha256', $body, self::SECRET),
+            'HTTP_X_WEBHOOK_TIMESTAMP' => $horodatage,
+        ], $body)->assertStatus(401);
+    }
+
+    public function test_timestamp_absent_rejete_hors_mock(): void
+    {
+        // Hors mock (clé API configurée) : sans timestamp, refus même si la
+        // signature corps seul serait valide sous l'ancienne formule.
+        config(['services.geniuspay.api_key' => 'pk_test']);
+        $body = json_encode(['event_id' => 'evt-sans-ts', 'reference' => 'DJASSA-ACHAT-X', 'status' => 'success', 'amount' => 500000, 'currency' => 'XOF']);
+
+        $this->call('POST', '/api/v1/escrow/webhooks/geniuspay', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_WEBHOOK_SIGNATURE' => hash_hmac('sha256', $body, self::SECRET),
+        ], $body)->assertStatus(401);
+    }
+
+    public function test_payload_doc_payment_success_conduit_a_held(): void
+    {
+        $reference = 'MTX-DOC12345';
+        Transaction::create([
+            'acheteur_id' => (string) Str::uuid(), 'vendeur_id' => (string) Str::uuid(),
+            'article_id' => (string) Str::uuid(), 'type' => Transaction::TYPE_ACHAT,
+            'montant' => 15000, 'geniuspay_ref' => $reference, 'escrow_status' => Transaction::ESCROW_INITIATED,
+        ]);
+
+        $body = json_encode([
+            'event' => 'payment.success',
+            'timestamp' => '2025-12-08T10:32:15.000000Z',
+            'data' => ['transaction' => [
+                'id' => 456, 'reference' => $reference, 'amount' => 15000, 'status' => 'completed',
+            ]],
+        ]);
+        $this->callWebhook($body)->assertStatus(200)->assertJsonPath('received', true);
+
+        $this->assertSame(Transaction::ESCROW_HELD, Transaction::first()->escrow_status);
     }
 
     public function test_webhook_ne_convertit_jamais_le_montant_geniuspay_en_centimes_en_base(): void

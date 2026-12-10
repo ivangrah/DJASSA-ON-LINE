@@ -63,7 +63,7 @@ class RemboursementReversementTest extends TestCase
         $this->assertSame('GP-REFUND-OK', $remboursement->geniuspay_refund_ref);
 
         Http::assertSent(fn (HttpRequest $request) => str_contains($request->url(), '/refund')
-            && $request['amount'] === 2000000
+            && $request['amount'] === 20000 // XOF entier (doc legacy), plus de centimes
             && $request->hasHeader('Idempotency-Key', 'refund-total'));
     }
 
@@ -156,8 +156,8 @@ class RemboursementReversementTest extends TestCase
         sort($montants);
 
         // Le remboursement porte sur le séquestre N uniquement : ni N − F, ni T.
-        $this->assertSame([500000, 1500000], $montants);
-        $this->assertSame(2000000, array_sum($montants));
+        $this->assertSame([5000, 15000], $montants);
+        $this->assertSame(20000, array_sum($montants));
         $this->assertSame('20000.00', $tx->fresh()->rembourse);
     }
 
@@ -227,8 +227,8 @@ class RemboursementReversementTest extends TestCase
         $this->assertSame('1000.00', $livreur->montant);
         $this->assertSame($livreurId, $livreur->beneficiaire_id);
 
-        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/payouts') && $r['amount'] === 1850000);
-        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/payouts') && $r['amount'] === 100000);
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/payouts') && $r['amount'] === 18500);
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/payouts') && $r['amount'] === 1000);
     }
 
     public function test_echec_payout_est_trace_sans_changer_la_transaction(): void

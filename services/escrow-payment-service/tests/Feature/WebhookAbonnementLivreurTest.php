@@ -36,10 +36,11 @@ class WebhookAbonnementLivreurTest extends TestCase
     private function callWebhook(array $payload): \Illuminate\Testing\TestResponse
     {
         $body = json_encode($payload);
-        $signature = hash_hmac('sha256', $body, self::SECRET);
+        $horodatage = (string) time();
+        $signature = hash_hmac('sha256', $horodatage.'.'.$body, self::SECRET);
 
         return $this->call('POST', '/api/v1/escrow/webhooks/geniuspay', [], [], [],
-            ['CONTENT_TYPE' => 'application/json', 'HTTP_X_GENIUSPAY_SIGNATURE' => $signature], $body);
+            ['CONTENT_TYPE' => 'application/json', 'HTTP_X_WEBHOOK_SIGNATURE' => $signature, 'HTTP_X_WEBHOOK_TIMESTAMP' => $horodatage], $body);
     }
 
     private function creerTxAbonnement(string $reference, float $montantFcfa): Transaction
@@ -178,7 +179,7 @@ class WebhookAbonnementLivreurTest extends TestCase
         $this->assertCount(0, $this->evenementsSucceed());
     }
 
-    public function test_callback_url_geniuspay_pointe_sur_le_chemin_reel(): void
+    public function test_payload_initiate_sans_callback_url_invente(): void
     {
         config([
             'app.url' => 'http://djassa.test',
@@ -196,9 +197,13 @@ class WebhookAbonnementLivreurTest extends TestCase
         $session = app(GeniusPayService::class)->initiate(1234.56, 'DJASSA-ACHAT-TEST');
 
         $this->assertSame('GP-TEST-CALLBACK', $session['geniuspay_ref']);
+        // Doc legacy : aucun callback_url inventé (webhook configuré côté
+        // dashboard), montant XOF entier et external_reference métier.
         Http::assertSent(function ($request): bool {
             return $request->url() === 'https://geniuspay.test/v1/payments'
-                && $request['callback_url'] === 'http://djassa.test/api/v1/escrow/webhooks/geniuspay';
+                && ! isset($request['callback_url'])
+                && $request['amount'] === 1235
+                && $request['external_reference'] === 'DJASSA-ACHAT-TEST';
         });
     }
 }

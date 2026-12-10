@@ -12,8 +12,8 @@ use RuntimeException;
  *
  * Responsabilités (TRD §5.2) :
  *  - initialisation de session de paiement (checkout) avec référence unique ;
- *  - vérification de signature HMAC-SHA256 des webhooks (X-GeniusPay-Signature) ;
- *  - libération des fonds séquestrés vers le portefeuille vendeur (release) ;
+ *  - vérification de signature HMAC-SHA256 des webhooks (X-Webhook-Signature sur timestamp + '.' + corps) ;
+ *  - libération des fonds séquestrés vers le portefeuille vendeur (release : endpoint non documenté, voir releaseFunds) ;
  *  - remboursement (refund) ;
  *  - consultation d'une opération par référence (réconciliation, aucun mouvement d'argent).
  *
@@ -37,12 +37,10 @@ class GeniusPayService
     }
 
     /**
-     * Convertit un montant FCFA en centimes, unité attendue par l'API GeniusPay.
-     * 1 FCFA = 100 centimes.
-     *
-     * Double arrondi volontaire : round($montant, 2) corrige d'abord la
-     * représentation binaire (1.005 × 100 = 100.4999…), puis on arrondit au
-     * centime le plus proche.
+     * Convertit un montant FCFA local en centimes — usage INTERNE uniquement
+     * (comparaisons ledger locales des services hors frontière GeniusPay) :
+     * l'API GeniusPay legacy attend des XOF entiers, plus aucun appel sortant
+     * ne passe par cette conversion. Double arrondi anti-binaire historique.
      */
     public function fcfaVersCentimes(float $montant): int
     {
@@ -83,16 +81,44 @@ class GeniusPayService
      */
     public function initiate(float $montant, string $referenceLocale, array $meta = []): array
     {
-        return $this->initiateAvecCentimes($this->fcfaVersCentimes($montant), (string) $montant, $referenceLocale, $meta);
+        // Doc legacy : montants XOF ENTIERS (aucun centime côté API GeniusPay).
+        return $this->initiateAvecMontantEntier((int) round($montant), (string) $montant, $referenceLocale, $meta);
     }
 
     /** Même initiation, montant décimal exact en chaîne (bcmath, aucun cast flottant). */
     public function initiateExact(string $montant, string $referenceLocale, array $meta = []): array
     {
-        return $this->initiateAvecCentimes($this->fcfaVersCentimesExact($montant), $montant, $referenceLocale, $meta);
+        return $this->initiateAvecMontantEntier($this->fcfaEntierExact($montant), $montant, $referenceLocale, $meta);
     }
 
-    private function initiateAvecCentimes(int $centimes, string $montantLog, string $referenceLocale, array $meta): array
+    /**
+     * FCFA décimal → entier XOF arrondi (demi-supérieur sur la valeur absolue,
+     * bcmath sans flottant). Les montants Djassa sont déjà entiers : l'arrondi
+     * ne sert qu'à absorber une éventuelle écriture "2500.00".
+     */
+    private function fcfaEntierExact(string $montant): int
+    {
+        $montant = trim($montant);
+        if (preg_match('/^-?\d+(\.\d+)?$/', $montant) !== 1) {
+            throw new \InvalidArgumentException('Montant décimal invalide.');
+        }
+        $negatif = str_starts_with($montant, '-');
+        $absolu = bcadd(ltrim($montant, '-'), '0.5', 0);
+
+        return ($negatif ? -1 : 1) * (int) $absolu;
+    }
+
+    /** Headers d'auth doc legacy, uniques pour initiate/refund/release/consultation paiement. */
+    private function headersAuth(array $extra = []): array
+    {
+        return array_merge([
+            'X-API-Key' => config('services.geniuspay.api_key'),
+            'X-API-Secret' => config('services.geniuspay.api_secret'),
+            'Content-Type' => 'application/json',
+        ], $extra);
+    }
+
+    private function initiateAvecMontantEntier(int $montantFcfa, string $montantLog, string $referenceLocale, array $meta): array
     {
         $montant = $montantLog;
         if ($this->isMock()) {
@@ -107,23 +133,51 @@ class GeniusPayService
             ];
         }
 
+        // Payload doc legacy : amount XOF entier, external_reference métier
+        // (sert aussi d'idempotence, doublée par le header Idempotency-Key),
+        // success/error_url seulement si fournis, aucun callback_url inventé
+        // (les webhooks sont configurés côté dashboard GeniusPay).
+        $payload = [
+            'amount' => $montantFcfa,
+            'currency' => 'XOF',
+            'external_reference' => $referenceLocale,
+            'description' => $meta['description'] ?? 'Paiement Djassa Online',
+        ];
+        if (! empty($meta['success_url'])) {
+            $payload['success_url'] = $meta['success_url'];
+        }
+        if (! empty($meta['error_url'])) {
+            $payload['error_url'] = $meta['error_url'];
+        }
+        if (isset($meta['customer']) && is_array($meta['customer']) && $meta['customer'] !== []) {
+            $payload['customer'] = $meta['customer'];
+        }
+        // payment_method mappé depuis meta operateur ; moov/pal/inconnu omis
+        // (le checkout hébergé laisse alors le client choisir son moyen).
+        $paymentMethod = match (strtolower((string) ($meta['operateur'] ?? ''))) {
+            'wave' => 'wave',
+            'orange' => 'orange_money',
+            'mtn' => 'mtn_money',
+            'card' => 'card',
+            default => null,
+        };
+        if ($paymentMethod !== null) {
+            $payload['payment_method'] = $paymentMethod;
+        }
+        $metadata = array_merge(
+            isset($meta['metadata']) && is_array($meta['metadata']) ? $meta['metadata'] : [],
+            array_diff_key($meta, array_flip(['description', 'customer', 'operateur', 'success_url', 'error_url', 'metadata']))
+        );
+        if ($metadata !== []) {
+            $payload['metadata'] = $metadata;
+        }
+
         try {
             $response = Http::baseUrl(config('services.geniuspay.base_url'))
-                ->withToken(config('services.geniuspay.api_key'))
-                ->withHeaders(['X-Api-Secret' => config('services.geniuspay.api_secret')])
-                ->acceptJson()
+                ->withHeaders($this->headersAuth(['Idempotency-Key' => $referenceLocale]))
                 ->connectTimeout(3)
                 ->timeout(8)
-                ->post('/payments', [
-                    // GeniusPay attend des centimes : 1 FCFA = 100 centimes.
-                    'amount' => $centimes,
-                    'currency' => 'XOF',
-                    'reference' => $referenceLocale,
-                    'description' => $meta['description'] ?? 'Paiement Djassa Online',
-                    'callback_url' => rtrim(config('app.url'), '/').'/api/v1/escrow/webhooks/geniuspay',
-                    'customer' => $meta['customer'] ?? [],
-                    'metadata' => $meta,
-                ]);
+                ->post('/payments', $payload);
         } catch (ConnectionException $e) {
             Log::error('[GeniusPay] Indisponible', ['error' => $e->getMessage()]);
 
@@ -136,19 +190,25 @@ class GeniusPayService
             throw new RuntimeException('GeniusPay a refusé l’initialisation du paiement (HTTP '.$response->status().').');
         }
 
-        $body = $response->json();
+        $body = $response->json() ?: [];
+        $data = isset($body['data']) && is_array($body['data']) ? $body['data'] : $body;
 
         return [
-            'geniuspay_ref' => (string) ($body['reference'] ?? $body['id'] ?? $referenceLocale),
-            'payment_url' => (string) ($body['payment_url'] ?? $body['checkout_url'] ?? ''),
+            // Doc : data.reference (MTX-… en production), sinon data.id.
+            'geniuspay_ref' => (string) ($data['reference'] ?? $data['id'] ?? $body['reference'] ?? $body['id'] ?? $referenceLocale),
+            'payment_url' => (string) ($data['checkout_url'] ?? $data['payment_url'] ?? $body['checkout_url'] ?? $body['payment_url'] ?? ''),
             'mock' => false,
         ];
     }
 
     /**
-     * Vérifie la signature HMAC-SHA256 d'un webhook GeniusPay.
+     * Vérifie la signature HMAC-SHA256 d'un webhook GeniusPay, formule doc
+     * legacy : HMAC-SHA256(timestamp_header + '.' + corps brut, webhook_secret),
+     * comparée à temps constant (hash_equals) à X-Webhook-Signature.
+     * Timestamp absent : toléré uniquement en mode MOCK (comportement historique
+     * préservé là, refus partout ailleurs).
      */
-    public function verifyWebhookSignature(string $rawBody, ?string $signature): bool
+    public function verifyWebhookSignature(string $rawBody, ?string $signature, ?string $timestamp = null): bool
     {
         $secret = config('services.geniuspay.webhook_secret');
 
@@ -169,7 +229,18 @@ class GeniusPayService
             return false;
         }
 
-        $computed = hash_hmac('sha256', $rawBody, $secret);
+        if ($timestamp === null || trim($timestamp) === '') {
+            // Hors mock : refus (la doc signe toujours avec timestamp). En mock
+            // uniquement : repli sur la vérification historique corps seul, pour
+            // ne jamais accepter une mauvaise signature même en démo/test.
+            if (! $this->isMock()) {
+                return false;
+            }
+
+            return hash_equals(hash_hmac('sha256', $rawBody, $secret), $signature);
+        }
+
+        $computed = hash_hmac('sha256', trim($timestamp).'.'.$rawBody, $secret);
 
         return hash_equals($computed, $signature);
     }
@@ -220,10 +291,10 @@ class GeniusPayService
         }
 
         try {
+            // Aucun endpoint release dans la doc legacy/payout : seul l'authhelper
+            // et la base sont alignés ; un 404 éventuel reste fail-closed (false).
             $response = Http::baseUrl(config('services.geniuspay.base_url'))
-                ->withToken(config('services.geniuspay.api_key'))
-                ->withHeaders(['X-Api-Secret' => config('services.geniuspay.api_secret')])
-                ->acceptJson()
+                ->withHeaders($this->headersAuth())
                 ->connectTimeout(3)
                 ->timeout(8)
                 ->post('/payments/'.urlencode($geniuspayRef).'/release');
@@ -258,17 +329,12 @@ class GeniusPayService
 
         try {
             $response = Http::baseUrl(config('services.geniuspay.base_url'))
-                ->withToken(config('services.geniuspay.api_key'))
-                ->withHeaders([
-                    'X-Api-Secret' => config('services.geniuspay.api_secret'),
-                    'Idempotency-Key' => $idempotencyKey,
-                ])
-                ->acceptJson()
+                ->withHeaders($this->headersAuth(['Idempotency-Key' => $idempotencyKey]))
                 ->connectTimeout(3)
                 ->timeout(8)
                 ->post('/payments/'.urlencode($geniuspayRef).'/refund', array_filter([
-                    // Toujours en centimes, jamais en FCFA flottant.
-                    'amount' => $this->fcfaVersCentimes($montant),
+                    // Doc : amount XOF entier optionnel (partiel), reason libre.
+                    'amount' => (int) round($montant),
                     'reason' => $reason,
                 ], fn ($v) => $v !== null));
         } catch (ConnectionException $e) {
@@ -295,27 +361,44 @@ class GeniusPayService
             return ['statut' => 'succeeded', 'reference' => $ref, 'message' => null];
         }
 
+        // Doc payout officielle (pay.genius.ci/docs/payout-api) : base propre,
+        // auth Bearer (clé marchande), wallet_id requis, recipient{name,phone},
+        // destination{type,provider,account}, amount XOF entier, idempotency_key
+        // dans le corps. Divergence assumée vs l'auth §1 (X-API-*) : la doc payout
+        // fait foi pour ce périmètre ; wallet absent = l'API refusera (fail-closed).
+        $provider = match (strtolower((string) ($recipient['operateur'] ?? ''))) {
+            'wave' => 'wave',
+            'orange' => 'orange_money',
+            'mtn' => 'mtn_money',
+            'card' => 'card',
+            default => (string) ($recipient['operateur'] ?? ''),
+        };
+        $payloadPayout = array_filter([
+            'wallet_id' => config('services.geniuspay.payout_wallet_id') ?: null,
+            'recipient' => array_filter([
+                'name' => $recipient['titulaire'] ?? null,
+                'phone' => $recipient['numero'] ?? null,
+            ], fn ($v) => $v !== null),
+            'destination' => array_filter([
+                'type' => 'mobile_money',
+                'provider' => $provider !== '' ? $provider : null,
+                'account' => $recipient['numero'] ?? null,
+            ], fn ($v) => $v !== null),
+            'amount' => (int) round($montant),
+            'currency' => 'XOF',
+            'idempotency_key' => $idempotencyKey,
+        ], fn ($v) => $v !== null);
+
         try {
-            $response = Http::baseUrl(config('services.geniuspay.base_url'))
-                ->withToken(config('services.geniuspay.api_key'))
+            $response = Http::baseUrl(config('services.geniuspay.payout_base_url'))
                 ->withHeaders([
-                    'X-Api-Secret' => config('services.geniuspay.api_secret'),
+                    'Authorization' => 'Bearer '.config('services.geniuspay.api_key'),
+                    'Content-Type' => 'application/json',
                     'Idempotency-Key' => $idempotencyKey,
                 ])
-                ->acceptJson()
                 ->connectTimeout(3)
                 ->timeout(8)
-                ->post('/payouts', [
-                    'amount' => $this->fcfaVersCentimes($montant),
-                    'currency' => 'XOF',
-                    'reference' => $referenceLocale,
-                    'recipient' => array_filter([
-                        'type' => 'mobile_money',
-                        'operator' => $recipient['operateur'] ?? null,
-                        'phone' => $recipient['numero'] ?? null,
-                        'name' => $recipient['titulaire'] ?? null,
-                    ], fn ($v) => $v !== null),
-                ]);
+                ->post('/payouts', $payloadPayout);
         } catch (ConnectionException $e) {
             Log::error('[GeniusPay] Reversement : réponse inconnue', ['reference' => $referenceLocale, 'error' => $e->getMessage()]);
 
@@ -329,15 +412,11 @@ class GeniusPayService
      * Consulte l'état d'une opération chez GeniusPay par sa référence
      * (paiement, remboursement ou reversement) — lecture seule, aucun mouvement.
      *
-     * L'endpoint de consultation par référence n'est pas documenté dans notre
-     * intégration : aucun chemin n'est donc codé en dur. Il est fourni par la
-     * configuration `services.geniuspay.consultation.{type}` (gabarit d'URL
-     * contenant `{reference}`). Sans chemin configuré, aucune requête n'est
-     * émise et le résultat est `indisponible` (non vérifiable) plutôt que de
-     * deviner une URL.
-     *
-     * TODO : renseigner les gabarits dès que la documentation Marchand les
-     * confirme, puis couvrir chaque réponse réelle par un test HTTP.
+     * Gabarits doc officielle (legacy + payout) dans
+     * `services.geniuspay.consultation.{type}` (env prioritaire) : paiement et
+     * remboursement relisent le paiement d'origine (référence MTX, jamais la
+     * refund_reference TXN — aucun GET refund dans la doc), reversement lit le
+     * payout (PYT-…). Sans gabarit, aucune requête et résultat `indisponible`.
      *
      * @param  string  $type  paiement | remboursement | reversement
      * @return array{statut: string, statut_distant: ?string, reference: string, montant: ?float, message: ?string}
@@ -368,10 +447,14 @@ class GeniusPayService
         }
 
         try {
-            $response = Http::baseUrl(config('services.geniuspay.base_url'))
-                ->withToken(config('services.geniuspay.api_key'))
-                ->withHeaders(['X-Api-Secret' => config('services.geniuspay.api_secret')])
-                ->acceptJson()
+            // Auth par périmètre doc : payout (reversement) en Bearer sur sa
+            // propre base, paiement/remboursement en X-API-Key/Secret legacy.
+            $requete = $type === 'reversement'
+                ? Http::baseUrl(config('services.geniuspay.payout_base_url'))
+                    ->withHeaders(['Authorization' => 'Bearer '.config('services.geniuspay.api_key'), 'Content-Type' => 'application/json'])
+                : Http::baseUrl(config('services.geniuspay.base_url'))
+                    ->withHeaders($this->headersAuth());
+            $response = $requete
                 ->connectTimeout(3)
                 ->timeout(8)
                 ->get(str_replace('{reference}', rawurlencode($reference), $gabarit));
@@ -410,15 +493,21 @@ class GeniusPayService
         }
 
         $body = $response->json() ?: [];
-        $brut = strtolower(trim((string) ($body['status'] ?? $body['state'] ?? data_get($body, 'data.status', ''))));
-        $montant = $body['amount'] ?? data_get($body, 'data.amount');
+        $data = isset($body['data']) && is_array($body['data']) ? $body['data'] : $body;
+        $brut = strtolower(trim((string) ($body['status'] ?? $body['state'] ?? $data['status'] ?? $data['payout']['status'] ?? '')));
+        // Montants doc : XOF entiers tels quels (plus de conversion centimes).
+        // Remboursement (relecture du paiement) : amount_refunded prioritaire.
+        $montant = null;
+        if ($type === 'remboursement') {
+            $montant = $data['amount_refunded'] ?? $body['amount_refunded'] ?? null;
+        }
+        $montant ??= $data['amount'] ?? $data['payout']['amount'] ?? $body['amount'] ?? null;
 
         return [
             'statut' => $this->normaliserStatutDistant($type, $brut),
             'statut_distant' => $brut !== '' ? $brut : null,
-            'reference' => (string) ($body['reference'] ?? data_get($body, 'data.reference') ?? $reference),
-            // L'API GeniusPay exprime ses montants en centimes : 1 FCFA = 100 centimes.
-            'montant' => is_numeric($montant) ? $this->centimesVersFcfa((int) $montant) : null,
+            'reference' => (string) ($data['payout']['reference'] ?? $data['reference'] ?? $body['reference'] ?? $reference),
+            'montant' => is_numeric($montant) ? (float) $montant : null,
             'message' => null,
         ];
     }
@@ -467,10 +556,21 @@ class GeniusPayService
     {
         if ($response->successful()) {
             $body = $response->json() ?: [];
+            $data = isset($body['data']) && is_array($body['data']) ? $body['data'] : $body;
+            // Ordres doc : refund → refund_reference (TXN-…) d'abord ; payout →
+            // data.payout.reference (PYT-…) ; sinon reference puis id.
+            $reference = null;
+            if ($mouvement === 'remboursement') {
+                $reference = $data['refund_reference'] ?? $body['refund_reference'] ?? $data['reference'] ?? $body['reference'] ?? $data['id'] ?? $body['id'] ?? null;
+            } elseif ($mouvement === 'reversement') {
+                $reference = $data['payout']['reference'] ?? $data['reference'] ?? $body['reference'] ?? $data['id'] ?? $body['id'] ?? null;
+            } else {
+                $reference = $data['reference'] ?? $body['reference'] ?? $data['id'] ?? $body['id'] ?? null;
+            }
 
             return [
                 'statut' => 'succeeded',
-                'reference' => isset($body['reference']) ? (string) $body['reference'] : (isset($body['id']) ? (string) $body['id'] : null),
+                'reference' => $reference !== null ? (string) $reference : null,
                 'message' => null,
             ];
         }

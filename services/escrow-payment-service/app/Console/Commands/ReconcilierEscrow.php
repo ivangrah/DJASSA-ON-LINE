@@ -279,11 +279,14 @@ class ReconcilierEscrow extends Command
 
     private function examinerRemboursement(Remboursement $remboursement, GeniusPayService $geniusPay, EscrowService $escrow): void
     {
-        $reference = (string) ($remboursement->geniuspay_refund_ref ?? '');
+        // Doc legacy : aucun GET refund dédié → relecture du paiement d'origine.
+        // La référence consultée est donc la MTX (Transaction.geniuspay_ref),
+        // jamais la refund_reference TXN du remboursement.
+        $reference = (string) (Transaction::query()->whereKey($remboursement->transaction_id)->value('geniuspay_ref') ?? '');
         $local = $remboursement->statut;
 
         if ($reference === '') {
-            $this->enregistrer('remboursement', $remboursement->id, null, $local, null, 'non_verifiable', null, self::ACTION_AUCUNE, false, 'Référence de remboursement absente : vérification manuelle chez GeniusPay.');
+            $this->enregistrer('remboursement', $remboursement->id, null, $local, null, 'non_verifiable', null, self::ACTION_AUCUNE, false, 'Référence du paiement d\'origine absente : vérification manuelle chez GeniusPay.');
 
             return;
         }

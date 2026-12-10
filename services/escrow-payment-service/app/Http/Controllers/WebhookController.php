@@ -48,19 +48,19 @@ class WebhookController extends Controller
     public function geniuspay(Request $request): JsonResponse
     {
         $raw = $request->getContent();
-        if (! $this->geniusPay->verifyWebhookSignature($raw, $request->header('X-GeniusPay-Signature'))) {
+        $payload = json_decode($raw, true) ?: [];
+
+        // Doc legacy : X-Webhook-Signature sur HMAC(timestamp + '.' + corps brut),
+        // X-Webhook-Timestamp en header (anciens noms X-GeniusPay-* tolérés en
+        // lecture). Timestamp absent = refus hors mock (dans verifyWebhookSignature).
+        $signature = $request->header('X-Webhook-Signature') ?? $request->header('X-GeniusPay-Signature');
+        $timestamp = $request->header('X-Webhook-Timestamp') ?? $request->header('X-GeniusPay-Timestamp')
+            ?? $payload['timestamp'] ?? $payload['created_at'] ?? data_get($payload, 'data.timestamp');
+        if (! $this->geniusPay->verifyWebhookSignature($raw, $signature, $timestamp !== null ? (string) $timestamp : null)) {
             Log::warning('[Webhook] Signature invalide');
 
             return response()->json(['message' => 'Signature invalide.'], 401);
         }
-
-        $payload = json_decode($raw, true) ?: [];
-
-        // Anti-rejeu : l'horodatage est facultatif (les payloads existants sans
-        // timestamp restent acceptés), mais s'il est fourni il doit être dans la
-        // tolérance configurée.
-        $timestamp = $request->header('X-GeniusPay-Timestamp')
-            ?? $payload['timestamp'] ?? $payload['created_at'] ?? data_get($payload, 'data.timestamp');
         if ($timestamp !== null && ! $this->geniusPay->verifyWebhookTimestamp((string) $timestamp)) {
             Log::warning('[Webhook] Horodatage hors tolérance', ['timestamp' => (string) $timestamp]);
 
@@ -101,7 +101,7 @@ class WebhookController extends Controller
     private function process(string $reference, array $candidats, array $payload): JsonResponse
     {
         $type = $this->typeEvenement($payload);
-        $status = strtolower(trim((string) ($payload['status'] ?? data_get($payload, 'data.status', ''))));
+        $status = strtolower(trim((string) ($payload['status'] ?? data_get($payload, 'data.status') ?? data_get($payload, 'data.transaction.status') ?? data_get($payload, 'data.payout.status') ?? '')));
 
         // COD direct vendeur : aucun encaissement COD ne transite par la
         // plateforme en v1 — webhook ignoré et loggé (trace WebhookLog
@@ -299,6 +299,14 @@ class WebhookController extends Controller
         // sous verrou, avant tout comptage (422 si divergent).
         $centimesWebhook = $this->centimesDepuisPayload($payload);
         $deviseWebhook = $this->deviseDepuisPayload($payload);
+        // Payload doc : montant XOF entier sous data.transaction.amount, sans
+        // champ devise → XOF par contrat legacy ; conversion en centimes pour
+        // l'appel interne existant (EscrowService, signature inchangée).
+        $docEntierRemboursement = $this->montantEntierDocDepuisPayload($payload);
+        if ($docEntierRemboursement !== null) {
+            $centimesWebhook = $docEntierRemboursement * 100;
+            $deviseWebhook ??= 'XOF';
+        }
         if ($centimesWebhook === null || $deviseWebhook === null) {
             Log::warning('[Webhook] payment.refunded rejeté : montant ou devise absent', [
                 'transaction_id' => $transaction->id,
@@ -471,6 +479,10 @@ class WebhookController extends Controller
             data_get($payload, 'data.payment_reference'),
             data_get($payload, 'data.payout_reference'),
             data_get($payload, 'data.refund_reference'),
+            // Payload doc legacy : data.transaction{reference MTX-…} ; payout doc : data.payout{reference PYT-…}.
+            data_get($payload, 'data.transaction.reference'),
+            data_get($payload, 'data.transaction.refund_reference'),
+            data_get($payload, 'data.payout.reference'),
         ];
 
         $candidats = [];
@@ -577,10 +589,29 @@ class WebhookController extends Controller
         return null;
     }
 
+    /**
+     * Montant XOF entier au format doc (data.transaction.amount ou
+     * data.payout.amount), ou null si absent/non entier. Distinct du chemin
+     * historique en centimes (data.amount) encore accepté hors forme doc.
+     */
+    private function montantEntierDocDepuisPayload(array $payload): ?int
+    {
+        $brut = data_get($payload, 'data.transaction.amount') ?? data_get($payload, 'data.payout.amount');
+        if (is_int($brut)) {
+            return $brut;
+        }
+        if (is_string($brut) && preg_match('/^-?\d+$/', trim($brut)) === 1) {
+            return (int) trim($brut);
+        }
+
+        return null;
+    }
+
     /** Devise du webhook normalisée (majuscules), ou null si absente/vide. */
     private function deviseDepuisPayload(array $payload): ?string
     {
         $brute = $payload['currency'] ?? data_get($payload, 'data.currency')
+            ?? data_get($payload, 'data.transaction.currency') ?? data_get($payload, 'data.payout.currency')
             ?? $payload['devise'] ?? data_get($payload, 'data.devise');
 
         if (! is_string($brute) || trim($brute) === '') {
@@ -599,6 +630,21 @@ class WebhookController extends Controller
     {
         if ($montantAttenduFcfa === null) {
             return false;
+        }
+
+        // Forme doc : montant XOF entier (data.transaction.amount), devise
+        // absente = XOF par contrat legacy, présente divergente = rejet.
+        $docEntier = $this->montantEntierDocDepuisPayload($payload);
+        if ($docEntier !== null) {
+            $deviseDoc = $this->deviseDepuisPayload($payload);
+            if ($deviseDoc !== null && $deviseDoc !== 'XOF') {
+                return false;
+            }
+            try {
+                return $docEntier * 100 === $this->geniusPay->fcfaVersCentimesExact((string) $montantAttenduFcfa);
+            } catch (\InvalidArgumentException) {
+                return false;
+            }
         }
 
         $centimes = $this->centimesDepuisPayload($payload);

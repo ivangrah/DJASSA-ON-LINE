@@ -178,7 +178,7 @@ class WalletRegistreUniqueTest extends TestCase
         $this->assertSame(307, $wave['frais_geniuspay']);
     }
 
-    public function test_payload_payout_en_centimes_et_conversions_fcfa_centimes(): void
+    public function test_payload_payout_doc_et_conversions_internes_conservees(): void
     {
         Http::fake(['*/payouts' => Http::response(['reference' => 'GP-PAYOUT-PAYLOAD'])]);
         $geniusPay = app(GeniusPayService::class);
@@ -192,14 +192,18 @@ class WalletRegistreUniqueTest extends TestCase
 
         $this->assertSame('succeeded', $resultat['statut']);
         $this->assertSame('GP-PAYOUT-PAYLOAD', $resultat['reference']);
+        // Doc payout officielle : amount XOF entier, recipient{name,phone},
+        // destination{type,provider,account}, idempotency_key dans le corps.
         Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/payouts')
-            && $r['amount'] === 123456
+            && $r['amount'] === 1235
             && $r['currency'] === 'XOF'
-            && $r['reference'] === 'DJASSA-PAYOUT-VENDEUR-TEST'
-            && $r['recipient']['type'] === 'mobile_money'
-            && $r['recipient']['operator'] === 'wave'
+            && ! isset($r['reference'])
+            && $r['idempotency_key'] === 'cle-payout-payload'
             && $r['recipient']['phone'] === '+2250102030405'
             && $r['recipient']['name'] === 'Awa Koné'
+            && $r['destination']['type'] === 'mobile_money'
+            && $r['destination']['provider'] === 'wave'
+            && $r['destination']['account'] === '+2250102030405'
             && $r->hasHeader('Idempotency-Key', 'cle-payout-payload'));
 
         $this->assertSame(1, $geniusPay->fcfaVersCentimes(0.01));
@@ -223,10 +227,11 @@ class WalletRegistreUniqueTest extends TestCase
     private function callWebhook(array $payload): TestResponse
     {
         $body = json_encode($payload);
-        $signature = hash_hmac('sha256', $body, self::SECRET);
+        $horodatage = (string) time();
+        $signature = hash_hmac('sha256', $horodatage.'.'.$body, self::SECRET);
 
         return $this->call('POST', '/api/v1/escrow/webhooks/geniuspay', [], [], [],
-            ['CONTENT_TYPE' => 'application/json', 'HTTP_X_GENIUSPAY_SIGNATURE' => $signature], $body);
+            ['CONTENT_TYPE' => 'application/json', 'HTTP_X_WEBHOOK_SIGNATURE' => $signature, 'HTTP_X_WEBHOOK_TIMESTAMP' => $horodatage], $body);
     }
 
     private function transaction(array $overrides = []): Transaction

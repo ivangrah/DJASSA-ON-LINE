@@ -7,19 +7,28 @@ return [
         'webhook_secret' => env('GENIUSPAY_WEBHOOK_SECRET'),
         // Tolérance anti-rejeu de l'horodatage des webhooks (secondes).
         'webhook_tolerance_seconds' => (int) env('GENIUSPAY_WEBHOOK_TOLERANCE_SECONDS', 300),
-        'base_url' => env('GENIUSPAY_BASE_URL', 'https://api.geniuspay.ci/v1'),
+        // API Marchand legacy V1 (doc fournisseur) : base + montants XOF entiers.
+        'base_url' => env('GENIUSPAY_BASE_URL', 'https://geniuspay.ci/api/v1/merchant'),
         /*
          * Réconciliation : gabarits d'URL de consultation par référence
-         * (`{reference}` est remplacé par la référence encodée). Volontairement
-         * vides tant que la documentation Marchand ne les confirme pas : sans
+         * (`{reference}` est remplacé par la référence encodée). Défauts issus de la doc officielle :
+         * env prioritaire (vide = défaut) ; sans gabarit l'élément reste
          * chemin, l'élément est « non vérifiable » plutôt que d'inventer une URL.
-         * TODO : renseigner dès que les endpoints de consultation sont documentés.
+         * paiement / remboursement = relecture /payments/{reference} (MTX d'origine).
          */
         'consultation' => [
-            'paiement' => env('GENIUSPAY_CONSULTATION_PAIEMENT'),
-            'remboursement' => env('GENIUSPAY_CONSULTATION_REMBOURSEMENT'),
-            'reversement' => env('GENIUSPAY_CONSULTATION_REVERSEMENT'),
+            'paiement' => env('GENIUSPAY_CONSULTATION_PAIEMENT') ?: '/payments/{reference}',
+            // Remboursement : aucun GET refund dédié dans la doc → relecture du
+            // paiement d'origine ; passer la référence MTX, jamais la TXN.
+            'remboursement' => env('GENIUSPAY_CONSULTATION_REMBOURSEMENT') ?: '/payments/{reference}',
+            // Reversement : GET /payouts/{reference} (doc payout officielle,
+            // hôte pay.genius.ci → gabarit absolu par défaut).
+            'reversement' => env('GENIUSPAY_CONSULTATION_REVERSEMENT') ?: 'https://pay.genius.ci/api/v1/merchant/payouts/{reference}',
         ],
+        // Payout (doc officielle pay.genius.ci/docs/payout-api) : base propre et
+        // wallet requis par l'API ; sans wallet configuré, l'appel échouera (fail-closed).
+        'payout_base_url' => env('GENIUSPAY_PAYOUT_BASE_URL', 'https://pay.genius.ci/api/v1/merchant'),
+        'payout_wallet_id' => env('GENIUSPAY_PAYOUT_WALLET_ID'),
     ],
     /*
      * Tarification Djassa : frais GeniusPay payés par l'acheteur et commission

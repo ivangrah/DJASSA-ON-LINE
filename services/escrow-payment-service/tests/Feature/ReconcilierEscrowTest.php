@@ -155,7 +155,8 @@ class ReconcilierEscrowTest extends TestCase
             'statut' => Remboursement::STATUT_INCONNU,
             'geniuspay_refund_ref' => 'GP-R-MONTANT',
         ]);
-        $this->geniusPay->reponses['remboursement|GP-R-MONTANT'] = array_merge(
+        // Bankai §3 : la consultation remboursement relit le paiement d'origine (MTX).
+        $this->geniusPay->reponses['remboursement|GP-TX-R4'] = array_merge(
             $this->distant('reussi', 'succeeded'),
             ['montant' => 4000.0]
         );
@@ -188,7 +189,7 @@ class ReconcilierEscrowTest extends TestCase
             'statut' => Remboursement::STATUT_INCONNU,
             'geniuspay_refund_ref' => 'GP-R-OK',
         ]);
-        $this->geniusPay->reponses['remboursement|GP-R-OK'] = $this->distant('reussi', 'succeeded');
+        $this->geniusPay->reponses['remboursement|GP-TX-R'] = $this->distant('reussi', 'succeeded');
 
         // Lecture seule : rien ne bouge.
         $this->artisan('escrow:reconcilier')->assertSuccessful();
@@ -206,7 +207,7 @@ class ReconcilierEscrowTest extends TestCase
     {
         $tx = $this->transaction(['escrow_status' => Transaction::ESCROW_HELD, 'geniuspay_ref' => 'GP-TX-R2']);
         $remboursement = $this->remboursement($tx, ['geniuspay_refund_ref' => 'GP-R-KO']);
-        $this->geniusPay->reponses['remboursement|GP-R-KO'] = $this->distant('echoue', 'failed');
+        $this->geniusPay->reponses['remboursement|GP-TX-R2'] = $this->distant('echoue', 'failed');
 
         $this->artisan('escrow:reconcilier', ['--corriger' => true])->assertSuccessful();
 

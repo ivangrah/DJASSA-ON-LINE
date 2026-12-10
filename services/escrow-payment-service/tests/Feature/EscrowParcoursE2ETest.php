@@ -177,14 +177,16 @@ class EscrowParcoursE2ETest extends TestCase
         return $tx;
     }
 
-    /** Webhook GeniusPay signé HMAC-SHA256 sur le corps brut. */
+    /** Webhook GeniusPay signé HMAC-SHA256(timestamp + '.' + corps brut), formule doc legacy. */
     private function webhook(array $payload): TestResponse
     {
         $body = json_encode($payload);
+        $horodatage = (string) time();
 
         return $this->call('POST', '/api/v1/escrow/webhooks/geniuspay', [], [], [], [
             'CONTENT_TYPE' => 'application/json',
-            'HTTP_X_GENIUSPAY_SIGNATURE' => hash_hmac('sha256', $body, self::SECRET),
+            'HTTP_X_WEBHOOK_SIGNATURE' => hash_hmac('sha256', $horodatage.'.'.$body, self::SECRET),
+            'HTTP_X_WEBHOOK_TIMESTAMP' => $horodatage,
         ], $body);
     }
 

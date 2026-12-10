@@ -235,27 +235,40 @@ class WebhookFiabiliteTest extends TestCase
     {
         $tx = $this->transaction(['escrow_status' => Transaction::ESCROW_INITIATED]);
 
-        $this->callWebhook([
+        // En-tête X-Webhook-Timestamp trop ancien, signé avec ce timestamp :
+        // la signature est valide mais la tolérance anti-rejeu rejette (401).
+        $bodyVieux = json_encode([
             'event' => 'payment.completed', 'event_id' => 'evt-ts-vieux',
-            'reference' => $tx->geniuspay_ref, 'timestamp' => time() - 3600,
-        ])->assertStatus(401);
+            'reference' => $tx->geniuspay_ref, 'amount' => 2030400, 'currency' => 'XOF',
+        ]);
+        $tsVieux = (string) (time() - 3600);
+        $this->call('POST', '/api/v1/escrow/webhooks/geniuspay', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_WEBHOOK_SIGNATURE' => hash_hmac('sha256', $tsVieux.'.'.$bodyVieux, self::SECRET),
+            'HTTP_X_WEBHOOK_TIMESTAMP' => $tsVieux,
+        ], $bodyVieux)->assertStatus(401);
 
         $this->assertSame(0, WebhookLog::count());
         $this->assertSame(Transaction::ESCROW_INITIATED, $tx->fresh()->escrow_status);
 
-        // Payload sans horodatage : toujours accepté (rétro-compatible).
-        $this->callWebhook([
+        // Sans en-tête d'horodatage, signature corps seul historique : accepté
+        // uniquement en mode mock (environnement de test, clé API absente).
+        $bodySansTs = json_encode([
             'event' => 'payment.completed', 'event_id' => 'evt-sans-ts',
             'reference' => $tx->geniuspay_ref, 'amount' => 2030400, 'currency' => 'XOF',
-        ])->assertOk();
+        ]);
+        $this->call('POST', '/api/v1/escrow/webhooks/geniuspay', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_WEBHOOK_SIGNATURE' => hash_hmac('sha256', $bodySansTs, self::SECRET),
+        ], $bodySansTs)->assertOk();
 
         $this->assertSame(Transaction::ESCROW_HELD, $tx->fresh()->escrow_status);
 
-        // Horodatage récent : accepté.
+        // Horodatage récent (helper doc) : accepté.
         $tx2 = $this->transaction(['escrow_status' => Transaction::ESCROW_INITIATED]);
         $this->callWebhook([
             'event' => 'payment.completed', 'event_id' => 'evt-ts-frais',
-            'reference' => $tx2->geniuspay_ref, 'timestamp' => time(), 'amount' => 2030400, 'currency' => 'XOF',
+            'reference' => $tx2->geniuspay_ref, 'amount' => 2030400, 'currency' => 'XOF',
         ])->assertOk();
 
         $this->assertSame(Transaction::ESCROW_HELD, $tx2->fresh()->escrow_status);
@@ -352,10 +365,11 @@ class WebhookFiabiliteTest extends TestCase
     private function callWebhook(array $payload): TestResponse
     {
         $body = json_encode($payload);
-        $signature = hash_hmac('sha256', $body, self::SECRET);
+        $horodatage = (string) time();
+        $signature = hash_hmac('sha256', $horodatage.'.'.$body, self::SECRET);
 
         return $this->call('POST', '/api/v1/escrow/webhooks/geniuspay', [], [], [],
-            ['CONTENT_TYPE' => 'application/json', 'HTTP_X_GENIUSPAY_SIGNATURE' => $signature], $body);
+            ['CONTENT_TYPE' => 'application/json', 'HTTP_X_WEBHOOK_SIGNATURE' => $signature, 'HTTP_X_WEBHOOK_TIMESTAMP' => $horodatage], $body);
     }
 
     private function transaction(array $overrides = []): Transaction
